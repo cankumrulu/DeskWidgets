@@ -14,7 +14,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>DeskWidgets</AssemblyName>
     <RootNamespace>DeskWidgets</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <ApplicationIcon>Assets\DeskWidgets.ico</ApplicationIcon>
   </PropertyGroup>
 
