@@ -1,0 +1,140 @@
+using System.Text.Json;
+
+namespace DeskWidgets.Core;
+
+/// <summary>Masaüstündeki tek bir widget örneğinin kayıtlı durumu.</summary>
+public sealed class WidgetConfig
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Type { get; set; } = "";
+    public double Left { get; set; }
+    public double Top { get; set; }
+    public double Opacity { get; set; } = 1.0;
+    public bool Topmost { get; set; }
+
+    /// <summary>Widget'a özel ayarlar (şehir, saniye gösterimi vb.).</summary>
+    public Dictionary<string, string> Settings { get; set; } = new();
+}
+
+/// <summary>Bir düzendeki tek widget'ın yeri. İçerik (not, liste) düzene dahil değildir.</summary>
+public sealed record ProfileItem(string Id, string Type, double Left, double Top, double Opacity, bool Topmost);
+
+public sealed record DockItem(string Name, string Id);
+
+public sealed record Reminder(DateTime When, string Text);
+
+public sealed class AppSettings
+{
+    public bool FirstRunDone { get; set; }
+
+    /// <summary>Karşılama turu gösterildi mi.</summary>
+    public bool TourDone { get; set; }
+    public bool Locked { get; set; }
+    public string Accent { get; set; } = "#1DB954";
+    public string CardColor { get; set; } = "#D91C1C22";
+    public double Scale { get; set; } = 1.0;
+    /// <summary>Widget kartlarının köşe yuvarlaklığı.</summary>
+    public int CardRadius { get; set; } = 16;
+    /// <summary>Widget ve üst çubuk yazı tipi; boş = Segoe.</summary>
+    public string FontName { get; set; } = "";
+    /// <summary>Üst çubuk ve Dock zemini: boş = kartla aynı, "accent" = vurgu rengi, aksi halde renk kodu.</summary>
+    public string BarColor { get; set; } = "";
+    public bool HideOnFullscreen { get; set; }
+    public bool TopBar { get; set; } = true;
+    public bool Dock { get; set; } = true;
+    public bool DockAutoHide { get; set; } = true;
+
+    public int DockIconSize { get; set; } = 46;
+
+    /// <summary>Dock açıkken Windows görev çubuğunu tamamen gizle.</summary>
+    public bool HideTaskbar { get; set; }
+
+    /// <summary>Gizlemeden önceki görev çubuğu durumu; geri getirmek için saklanır.</summary>
+    public int? TaskbarStateBeforeHide { get; set; }
+
+    /// <summary>Dock'a sabitlenenler; null ise ilk açılışta varsayılanlar eklenir.</summary>
+    public List<DockItem>? DockItems { get; set; }
+    public bool ClipboardHistory { get; set; } = true;
+
+    /// <summary>Raftaki dosya yolları. Dosyaların kendisi değil, yalnızca yolları tutulur.</summary>
+    public List<string> Shelf { get; set; } = new();
+
+    /// <summary>Birleşik üst panelde son açık kalan sekme.</summary>
+    public string IslandTab { get; set; } = "music";
+
+    /// <summary>Programlar panelinde "arka plan" listesinden gizlenen programlar (exe yolu).</summary>
+    public List<string> HiddenProcesses { get; set; } = new();
+
+    /// <summary>Explorer ve masaüstünde Space ile dosya önizleme.</summary>
+    public bool SpacePreview { get; set; } = true;
+    public bool ScreenTimeEnabled { get; set; } = true;
+    /// <summary>Takvimin gizli ICS adresi. Gizli bilgidir: günlüğe yazılmaz, hiçbir yere gönderilmez.</summary>
+    public string CalendarUrl { get; set; } = "";
+    public bool CalendarAlerts { get; set; } = true;
+
+    /// <summary>Claude kullanım göstergesi için kendi belirlediğin limitler (token). 0 = belirsiz; yalnızca süre ve miktar gösterilir.</summary>
+    public long UsageSessionLimit { get; set; }
+    public long UsageWeekLimit { get; set; }
+
+    /// <summary>Claude ayarlarından elle girilen gerçek yüzdeler (otomatik veri yoksa kullanılır); süre dolunca düşer.</summary>
+    public double ManualSessionPercent { get; set; }
+    public DateTime ManualSessionResets { get; set; }
+    public double ManualWeekPercent { get; set; }
+    public DateTime ManualWeekResets { get; set; }
+
+    /// <summary>Üst çubukta gizlenen öğeler (ör. "weather"). Araç düğmeleri denetim merkezinde de olduğu için varsayılan gizli.</summary>
+    public List<string> HiddenBarItems { get; set; } = new() { "tools" };
+    public bool BreakReminder { get; set; }
+    public bool WaterReminder { get; set; }
+    public bool BatteryWarning { get; set; } = true;
+    public List<Reminder> Reminders { get; set; } = new();
+
+    /// <summary>Adlandırılmış düzenler (ör. "Çalışma", "Oyun").</summary>
+    public Dictionary<string, List<ProfileItem>> Profiles { get; set; } = new();
+    public List<WidgetConfig> Widgets { get; set; } = new();
+
+    /// <summary>Kaldırılan widget'lar: yeniden eklenince içerik ve konum geri gelir.</summary>
+    public List<WidgetConfig> Removed { get; set; } = new();
+}
+
+/// <summary>Ayarları %AppData%\DeskWidgets\settings.json dosyasında tutar.</summary>
+public static class SettingsStore
+{
+    public static string Folder { get; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskWidgets");
+
+    private static string FilePath => Path.Combine(Folder, "settings.json");
+
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+
+    public static AppSettings Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Options) ?? new AppSettings();
+        }
+        catch (Exception ex)
+        {
+            // Bozuk dosyayı yedekleyip temiz başla; kullanıcının ayarları kaybolmasın.
+            Logger.Error("Ayarlar okunamadı, yedeklenip sıfırlanıyor", ex);
+            try { File.Copy(FilePath, FilePath + ".bak", overwrite: true); } catch { /* yoksay */ }
+        }
+        return new AppSettings();
+    }
+
+    public static void Save(AppSettings settings)
+    {
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            var tmp = FilePath + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(settings, Options));
+            File.Move(tmp, FilePath, overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Ayarlar kaydedilemedi", ex);
+        }
+    }
+}

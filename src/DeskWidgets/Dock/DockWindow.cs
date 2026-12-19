@@ -1,0 +1,725 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using DeskWidgets.Core;
+using DeskWidgets.Tools;
+using Forms = System.Windows.Forms;
+
+namespace DeskWidgets.Docking;
+
+/// <summary>macOS tarzı Dock: sabitlenen uygulamalar, açık olanlar, fare yaklaşınca büyüyen ikonlar.</summary>
+public sealed class DockWindow : Window
+{
+    private const double Magnify = 0.45;
+    private const string ReorderFormat = "DeskWidgets.DockSlot";
+    private const string RecycleBin = "::{645FF040-5081-101B-9F08-00AA002F954E}";
+
+    private double IconSize => Math.Clamp(_manager.Settings.DockIconSize, 32, 64);
+    private double Slot => IconSize + 12;
+    private double Reach => Slot * 1.9;
+
+    private sealed record Entry(DockItem? Pinned, RunningApp? Running)
+    {
+        public string Name => Pinned?.Name ?? Running!.Name;
+    }
+
+    /// <summary>Ekrandaki bir ikon. Açık/kapalı durumu değişince ikon yeniden oluşturulmaz, yalnızca güncellenir.</summary>
+    private sealed class DockSlot(Entry entry, FrameworkElement holder, FrameworkElement art, Border dot)
+    {
+        public Entry Entry { get; set; } = entry;
+        public FrameworkElement Holder { get; } = holder;
+        public FrameworkElement Art { get; } = art;
+        public Border Dot { get; } = dot;
+        public bool Bouncing { get; set; }
+    }
+
+    private readonly WidgetManager _manager;
+    private readonly List<DockSlot> _slots = new();
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(120) };
+    private readonly StackPanel _icons = new() { Orientation = Orientation.Horizontal };
+    private readonly Grid _root = new() { RenderTransform = new TranslateTransform() };
+    private readonly List<(FrameworkElement Element, ScaleTransform Scale)> _scalers = new();
+    private string _signature = "";
+    private int _ticks;
+    private bool _hidden;
+    private bool _peek;
+
+    /// <summary>Tur Dock'u gösterirken otomatik gizlemeyi geçici olarak durdurur.</summary>
+    public void Peek(bool show)
+    {
+        _peek = show;
+        if (show) SetHidden(false);
+    }
+
+    /// <summary>Görünür haldeki rafın ekranın altından yüksekliği.</summary>
+    public double ShelfHeight => IconSize + 34;
+    private IntPtr _lastActive;
+    private DockPreview? _preview;
+    private DockSlot? _hovered;
+    private int _hoverTicks, _awayTicks;
+    private (DockSlot Slot, Point At)? _pressed;
+    private bool _dragging;
+    private Image? _trash;
+    private bool _trashFull;
+
+    public DockWindow(WidgetManager manager)
+    {
+        _manager = manager;
+
+        Title = "DeskWidgets Dock";
+        WindowStyle = WindowStyle.None;
+        ResizeMode = ResizeMode.NoResize;
+        AllowsTransparency = true;
+        Background = Brushes.Transparent;
+        ShowInTaskbar = false;
+        ShowActivated = false;
+        Topmost = true;
+        Width = 400;
+        AllowDrop = true;
+
+        // 256 px ikonlar küçültülürken tırtıklanmasın.
+        RenderOptions.SetBitmapScalingMode(_icons, BitmapScalingMode.HighQuality);
+
+        var shelf = new Border
+        {
+            Child = _icons,
+            CornerRadius = new CornerRadius(20),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(8, 5, 8, 3),
+            Margin = new Thickness(0, 0, 0, 6),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Bottom,
+        };
+        shelf.SetResourceReference(Border.BackgroundProperty, "BarBackground");
+        shelf.SetResourceReference(Border.BorderBrushProperty, "CardBorder");
+        _root.Children.Add(shelf);
+        Content = _root;
+
+        shelf.MouseMove += (_, e) => Zoom(e.GetPosition(_icons).X);
+        shelf.MouseLeave += (_, _) => Zoom(null);
+        Drop += OnDrop;
+        // Basılan ikon sürüklenir; fare hızlı çekilince altına gelen başka ikon değil.
+        PreviewMouseMove += (_, e) => StartDrag(e);
+        DragOver += (_, e) =>
+        {
+            e.Effects = e.Data.GetDataPresent(ReorderFormat) ? DragDropEffects.Move
+                : e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Link : DragDropEffects.None;
+            e.Handled = true;
+        };
+
+        SourceInitialized += (_, _) =>
+        {
+            // Tıklayınca odağı çalmasın; Alt+Tab'da görünmesin.
+            var handle = new WindowInteropHelper(this).Handle;
+            SetWindowLong(handle, -20, GetWindowLong(handle, -20) | 0x80 | 0x08000000);
+        };
+        Loaded += async (_, _) =>
+        {
+            if (_manager.Settings.DockItems is null) await CreateDefaultsAsync();
+            Refresh();
+            _timer.Start();
+        };
+        _timer.Tick += (_, _) => Tick();
+        _manager.Changed += Refresh;
+        Closed += (_, _) =>
+        {
+            _timer.Stop();
+            ClosePreview();
+            _manager.Changed -= Refresh;
+        };
+    }
+
+    private async Task CreateDefaultsAsync()
+    {
+        var apps = await AppIndex.GetAsync();
+        var wanted = new[]
+        {
+            new[] { "Dosya Gezgini", "File Explorer" },
+            new[] { "Opera GX tarayıcı", "Google Chrome", "Firefox", "Microsoft Edge" },
+            new[] { "Spotify" },
+            new[] { "Not Defteri", "Notepad" },
+            new[] { "Ayarlar", "Settings" },
+        };
+        _manager.Settings.DockItems = wanted
+            .Select(names => names.Select(n => apps.FirstOrDefault(a => a.Name.Equals(n, StringComparison.OrdinalIgnoreCase)))
+                .FirstOrDefault(a => a is not null))
+            .OfType<InstalledApp>()
+            .Select(a => new DockItem(a.Name, a.Id))
+            .ToList();
+        _manager.Save();
+    }
+
+    // ---- İçerik ----
+
+    private List<Entry> Entries()
+    {
+        var running = RunningApps.Read();
+        var entries = new List<Entry>();
+        foreach (var item in _manager.Settings.DockItems ?? new())
+        {
+            var match = running.FirstOrDefault(app => Matches(item, app));
+            if (match is not null) running.Remove(match);
+            entries.Add(new Entry(item, match));
+        }
+        entries.AddRange(running.Select(app => new Entry(null, app)));
+        return entries;
+    }
+
+    private static readonly Dictionary<string, string> Targets = new();
+
+    /// <summary>
+    /// Uygulama listesindeki kimliğin açtığı .exe. Bazı uygulamaların (ör. Opera) penceresi kimlik bildirmez,
+    /// yalnızca .exe yolundan tanınır.
+    /// </summary>
+    private static string TargetPath(string id)
+    {
+        if (Targets.TryGetValue(id, out var cached)) return cached;
+        string target = "";
+        try
+        {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
+            var item = shell.NameSpace("shell:AppsFolder")?.ParseName(id);
+            if (item is not null) target = item.ExtendedProperty("System.Link.TargetParsingPath") as string ?? "";
+        }
+        catch (COMException ex)
+        {
+            Logger.Error("Uygulama yolu okunamadı", ex);
+        }
+        return Targets[id] = target;
+    }
+
+    private static bool Matches(DockItem item, RunningApp app) =>
+        (app.ExePath.Length > 0 && TargetPath(item.Id).Equals(app.ExePath, StringComparison.OrdinalIgnoreCase)) ||
+        item.Id.Equals(app.Key, StringComparison.OrdinalIgnoreCase) ||
+        item.Id.Equals(app.ExePath, StringComparison.OrdinalIgnoreCase) ||
+        item.Name.Equals(app.Name, StringComparison.OrdinalIgnoreCase) ||
+        (item.Id.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && app.ExePath.Length > 0 &&
+         Path.GetFileName(item.Id).Equals(Path.GetFileName(app.ExePath), StringComparison.OrdinalIgnoreCase));
+
+    private void Refresh()
+    {
+        if (_dragging) return;
+        var entries = Entries();
+        var active = GetForegroundWindow();
+        var signature = IconSize + "|" + string.Join("|", entries.Select(e => e.Pinned?.Id ?? "~" + e.Running!.Key));
+        if (signature == _signature)
+        {
+            for (int i = 0; i < entries.Count; i++) Update(_slots[i], entries[i], active);
+            UpdateTrash();
+            return;
+        }
+        _signature = signature;
+        ClosePreview();
+        _hovered = null;
+        _slots.Clear();
+        _icons.Children.Clear();
+        _scalers.Clear();
+        Height = IconSize * (1 + Magnify) + 58;
+
+        _icons.Children.Add(StartButton());
+        bool separated = false;
+        foreach (var entry in entries)
+        {
+            if (entry.Pinned is null && !separated)
+            {
+                separated = true;
+                _icons.Children.Add(Divider());
+            }
+            _icons.Children.Add(ItemView(entry, active));
+        }
+        _icons.Children.Add(Divider());
+        _icons.Children.Add(TrashButton());
+
+        var area = SystemParameters.WorkArea;
+        Width = Math.Min(area.Width, (entries.Count + 2) * Slot * 1.2 + 160);
+        Left = area.Left + (area.Width - Width) / 2;
+        Place();
+    }
+
+    private FrameworkElement Divider() => new Border
+    {
+        Width = 1, Height = IconSize - 8, Margin = new Thickness(6, 0, 6, 8),
+        VerticalAlignment = VerticalAlignment.Bottom, Background = ThemeService.Brush("#40FFFFFF"),
+    };
+
+    /// <summary>İkon ve altındaki noktadan oluşan, fare yaklaşınca büyüyen kutu.</summary>
+    private Grid Holder(FrameworkElement art, Border dot, string? tip)
+    {
+        var holder = new Grid
+        {
+            Width = Slot, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = tip,
+            VerticalAlignment = VerticalAlignment.Bottom,
+        };
+        ToolTipService.SetPlacement(holder, System.Windows.Controls.Primitives.PlacementMode.Top);
+        ToolTipService.SetInitialShowDelay(holder, 150);
+
+        var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom };
+        stack.Children.Add(art);
+        stack.Children.Add(dot);
+        holder.Children.Add(stack);
+
+        var scale = new ScaleTransform(1, 1);
+        holder.LayoutTransform = scale;
+        _scalers.Add((holder, scale));
+        return holder;
+    }
+
+    private static Border Dot() => new() { Height = 4, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 3, 0, 0) };
+
+    /// <summary>Görev çubuğu gizliyken Başlat menüsüne fareyle ulaşmak için.</summary>
+    private FrameworkElement StartButton()
+    {
+        var logo = new System.Windows.Controls.Primitives.UniformGrid { Rows = 2, Columns = 2 };
+        for (int i = 0; i < 4; i++)
+        {
+            var tile = new Border { Margin = new Thickness(1.5), CornerRadius = new CornerRadius(2) };
+            tile.SetResourceReference(Border.BackgroundProperty, "Accent");
+            logo.Children.Add(tile);
+        }
+        var art = new Border { Width = IconSize, Height = IconSize, Padding = new Thickness(IconSize * 0.13), Child = logo };
+        var holder = Holder(art, Dot(), "Başlat");
+        holder.MouseLeftButtonUp += (_, _) =>
+        {
+            const byte windows = 0x5B;
+            keybd_event(windows, 0, 0, UIntPtr.Zero);
+            keybd_event(windows, 0, 0x2, UIntPtr.Zero);
+        };
+        return holder;
+    }
+
+    private FrameworkElement TrashButton()
+    {
+        _trashFull = TrashCount() > 0;
+        _trash = new Image { Source = ShellIcon.Get(RecycleBin, fresh: true), Width = IconSize, Height = IconSize };
+        var holder = Holder(_trash, Dot(), "Geri Dönüşüm Kutusu");
+        holder.MouseLeftButtonUp += (_, _) => OpenTrash();
+        holder.MouseRightButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            var menu = Menu(holder);
+            Add(menu, "Aç", OpenTrash);
+            // Windows kendi onay penceresini gösterir.
+            Add(menu, "Boşalt…", () =>
+            {
+                SHEmptyRecycleBin(IntPtr.Zero, null, 0);
+                UpdateTrash();
+            });
+            Open(menu, holder);
+        };
+        return holder;
+    }
+
+    private static void OpenTrash() => Process.Start(new ProcessStartInfo("explorer.exe", "shell:RecycleBinFolder") { UseShellExecute = true });
+
+    private void UpdateTrash()
+    {
+        bool full = TrashCount() > 0;
+        if (_trash is null || full == _trashFull) return;
+        _trashFull = full;
+        _trash.Source = ShellIcon.Get(RecycleBin, fresh: true);
+    }
+
+    private static long TrashCount()
+    {
+        var info = new RecycleInfo { Size = Marshal.SizeOf<RecycleInfo>() };
+        return SHQueryRecycleBin(null, ref info) == 0 ? info.Items : 0;
+    }
+
+    private FrameworkElement ItemView(Entry entry, IntPtr active)
+    {
+        var id = entry.Pinned?.Id ?? entry.Running!.Key;
+        var image = ShellIcon.Get(File.Exists(id) ? id : $"shell:AppsFolder\\{id}")
+                    ?? (entry.Running is { ExePath.Length: > 0 } running ? ShellIcon.Get(running.ExePath) : null);
+
+        FrameworkElement art = image is null
+            ? new TextBlock
+            {
+                Text = "\uE71D", FontFamily = (FontFamily)Application.Current.FindResource("IconFont"), FontSize = IconSize * 0.65,
+                Foreground = Brushes.White, Width = IconSize, Height = IconSize, TextAlignment = TextAlignment.Center,
+            }
+            : new Image { Source = image, Width = IconSize, Height = IconSize };
+        art.RenderTransform = new TranslateTransform();
+
+        var dot = Dot();
+        var holder = Holder(art, dot, null);
+        var slot = new DockSlot(entry, holder, art, dot);
+        _slots.Add(slot);
+        Update(slot, entry, active);
+
+        holder.MouseEnter += (_, _) =>
+        {
+            if (_hovered != slot) ClosePreview();
+            _hovered = slot;
+            _hoverTicks = 0;
+        };
+        holder.PreviewMouseLeftButtonDown += (_, e) => _pressed = (slot, e.GetPosition(this));
+        holder.MouseLeftButtonUp += (_, _) =>
+        {
+            _pressed = null;
+            ClosePreview();
+            _hovered = null;
+            Activate(slot);
+        };
+        holder.MouseRightButtonUp += (_, e) =>
+        {
+            ClosePreview();
+            _hovered = null;
+            ShowMenu(slot.Entry, holder);
+            e.Handled = true;
+        };
+        return holder;
+    }
+
+    private static void Update(DockSlot slot, Entry entry, IntPtr activeWindow)
+    {
+        slot.Entry = entry;
+        bool active = entry.Running?.Windows.Contains(activeWindow) == true;
+        slot.Dot.Width = active ? 14 : 5;
+        if (entry.Running is null) slot.Dot.Background = Brushes.Transparent;
+        else if (active) slot.Dot.SetResourceReference(Border.BackgroundProperty, "Accent");
+        else slot.Dot.Background = ThemeService.Brush("#B0FFFFFF");
+        // Açık uygulamada ad yerine pencere önizlemesi çıkıyor.
+        slot.Holder.ToolTip = entry.Running is null ? entry.Name : null;
+        if (entry.Running is not null && slot.Bouncing)
+        {
+            slot.Bouncing = false;
+            slot.Art.RenderTransform.BeginAnimation(TranslateTransform.YProperty, null);
+        }
+    }
+
+    // ---- Sürükleyip sıralama ----
+
+    private void StartDrag(MouseEventArgs e)
+    {
+        if (_pressed is not var (slot, start) || e.LeftButton != MouseButtonState.Pressed) return;
+        var moved = e.GetPosition(this) - start;
+        if (Math.Abs(moved.X) < 8 && Math.Abs(moved.Y) < 8) return;
+
+        _pressed = null;
+        _dragging = true;
+        ClosePreview();
+        slot.Holder.Opacity = 0.4;
+        try
+        {
+            DragDrop.DoDragDrop(slot.Holder, new DataObject(ReorderFormat, slot), DragDropEffects.Move);
+        }
+        finally
+        {
+            slot.Holder.Opacity = 1;
+            _dragging = false;
+            Refresh();
+        }
+    }
+
+    /// <summary>Bırakılan yerin solunda kalan sabit ikon sayısı = yeni sıra.</summary>
+    private void Reorder(DockSlot moved, DragEventArgs e)
+    {
+        double x = e.GetPosition(_icons).X;
+        int index = _slots.Count(s => s != moved && s.Entry.Pinned is not null &&
+                                      s.Holder.TranslatePoint(new Point(s.Holder.ActualWidth / 2, 0), _icons).X < x);
+        var item = moved.Entry.Pinned ?? PinnedItem(moved.Entry.Running!);
+        if (item is null) return;
+        _dragging = false;
+        Change(items =>
+        {
+            items.Remove(item);
+            items.Insert(Math.Clamp(index, 0, items.Count), item);
+        });
+    }
+
+    private static DockItem? PinnedItem(RunningApp app)
+    {
+        var id = app.Key.Equals(app.ExePath, StringComparison.OrdinalIgnoreCase) || ShellIcon.Get($"shell:AppsFolder\\{app.Key}") is null
+            ? app.ExePath : app.Key;
+        return id.Length > 0 ? new DockItem(app.Name, id) : null;
+    }
+
+    // ---- Önizleme ----
+
+    private void TickPreview()
+    {
+        if (_preview is not null)
+        {
+            bool near = _hovered?.Holder.IsMouseOver == true || _preview.ContainsCursor();
+            _awayTicks = near ? 0 : _awayTicks + 1;
+            if (_awayTicks >= 3)
+            {
+                ClosePreview();
+                _hovered = null;
+            }
+            return;
+        }
+
+        if (_dragging || _hovered is not { Entry.Running: { } app } slot || !slot.Holder.IsMouseOver) return;
+        if (++_hoverTicks < 4) return;
+
+        double center = Left + slot.Holder.TranslatePoint(new Point(slot.Holder.ActualWidth / 2, 0), this).X;
+        var preview = new DockPreview(app.Windows, center, Top + Height - IconSize * (1 + Magnify) - 30);
+        preview.Closed += (_, _) =>
+        {
+            if (_preview == preview) _preview = null;
+        };
+        _preview = preview;
+        _awayTicks = 0;
+        preview.Show();
+    }
+
+    private void ClosePreview()
+    {
+        var preview = _preview;
+        _preview = null;
+        _hoverTicks = 0;
+        preview?.Close();
+    }
+
+    /// <summary>Fareye yakın ikonları büyütür; x, ikon dizisinin solundan uzaklık.</summary>
+    private void Zoom(double? x)
+    {
+        double position = 0;
+        foreach (var (element, scale) in _scalers)
+        {
+            // Büyümüş genişlikle konum hesaplanır ki imleç altındaki ikon kaymasın.
+            double width = Slot * scale.ScaleX;
+            position = element.TranslatePoint(new Point(0, 0), _icons).X + width / 2;
+            double factor = x is null ? 0 : Math.Max(0, 1 - Math.Abs(x.Value - position) / Reach);
+            scale.ScaleX = scale.ScaleY = 1 + Magnify * factor * factor * (3 - 2 * factor);
+        }
+    }
+
+    // ---- Eylemler ----
+
+    private void Activate(DockSlot slot)
+    {
+        var entry = slot.Entry;
+        if (entry.Running is { } app)
+        {
+            // Zaten öndeyse küçült, değilse öne getir.
+            if (app.Windows.Contains(_lastActive) && !IsIconic(_lastActive)) WindowArranger.Minimize(_lastActive);
+            else DockPreview.Bring(app.Windows[0]);
+            return;
+        }
+        // Açılana kadar ikon zıplar.
+        slot.Bouncing = true;
+        slot.Art.RenderTransform.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(0, -IconSize * 0.3, TimeSpan.FromMilliseconds(280))
+            {
+                AutoReverse = true,
+                RepeatBehavior = new RepeatBehavior(6),
+                EasingFunction = new QuadraticEase(),
+            });
+        Launch(entry.Pinned!.Id);
+    }
+
+    private static void Launch(string id)
+    {
+        try
+        {
+            Process.Start(File.Exists(id) || Directory.Exists(id)
+                ? new ProcessStartInfo(id) { UseShellExecute = true }
+                : new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{id}") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Dock uygulaması açılamadı", ex);
+        }
+    }
+
+    private static ContextMenu Menu(UIElement anchor) =>
+        new() { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Top };
+
+    private static MenuItem Add(ItemsControl menu, string header, Action action)
+    {
+        var item = new MenuItem { Header = header };
+        item.Click += (_, _) => action();
+        menu.Items.Add(item);
+        return item;
+    }
+
+    private void Open(ContextMenu menu, FrameworkElement anchor)
+    {
+        // Menü dışına tıklayınca kapanabilmesi için pencerenin öne gelmesi gerekiyor.
+        SetForegroundWindow(new WindowInteropHelper(this).Handle);
+        menu.IsOpen = true;
+        anchor.ContextMenu = menu;
+    }
+
+    private void ShowMenu(Entry entry, FrameworkElement anchor)
+    {
+        var menu = Menu(anchor);
+        menu.Items.Add(new MenuItem { Header = entry.Name, IsEnabled = false });
+        if (entry.Pinned is { } pinned)
+        {
+            Add(menu, "Dock'tan çıkar", () => Change(items => items.Remove(pinned)));
+            Add(menu, "Sola taşı", () => Move(pinned, -1));
+            Add(menu, "Sağa taşı", () => Move(pinned, 1));
+        }
+        else if (PinnedItem(entry.Running!) is { } item)
+        {
+            Add(menu, "Dock'a sabitle", () => Change(items => items.Add(item)));
+        }
+        if (entry.Running is { } running)
+        {
+            Add(menu, "Yeni pencere / tekrar aç", () => Launch(entry.Pinned?.Id ?? running.ExePath));
+            Add(menu, "Kapat", () =>
+            {
+                foreach (var window in running.Windows) WindowArranger.Close(window);
+            });
+        }
+        menu.Items.Add(new Separator());
+        var size = new MenuItem { Header = "İkon boyutu" };
+        foreach (var (name, value) in new[] { ("Küçük", 36), ("Orta", 46), ("Büyük", 56) })
+        {
+            var option = Add(size, name, () =>
+            {
+                _manager.Settings.DockIconSize = value;
+                _manager.Save();
+                Refresh();
+            });
+            option.IsChecked = _manager.Settings.DockIconSize == value;
+        }
+        menu.Items.Add(size);
+        Add(menu, "Dock ayarları…", () => PanelWindow.Open(_manager));
+        Open(menu, anchor);
+    }
+
+    private void Move(DockItem item, int step) => Change(items =>
+    {
+        int index = items.IndexOf(item), target = Math.Clamp(index + step, 0, items.Count - 1);
+        items.RemoveAt(index);
+        items.Insert(target, item);
+    });
+
+    private void Change(Action<List<DockItem>> change)
+    {
+        change(_manager.Settings.DockItems ??= new());
+        _manager.Save();
+        _signature = "";
+        Refresh();
+    }
+
+    private void OnDrop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(ReorderFormat) is DockSlot slot)
+        {
+            Reorder(slot, e);
+            return;
+        }
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] files) return;
+        Change(items =>
+        {
+            foreach (var file in files.Where(f => items.All(i => !i.Id.Equals(f, StringComparison.OrdinalIgnoreCase))))
+                items.Add(new DockItem(Path.GetFileNameWithoutExtension(file), file));
+        });
+    }
+
+    // ---- Görünürlük ----
+
+    private void Tick()
+    {
+        bool fullscreen = FullscreenDetector.IsFullscreenAppActive(primaryOnly: true);
+        var visibility = fullscreen ? Visibility.Hidden : Visibility.Visible;
+        if (Visibility != visibility) Visibility = visibility;
+        if (fullscreen)
+        {
+            ClosePreview();
+            return;
+        }
+
+        Place();
+        TickPreview();
+        var active = GetForegroundWindow();
+        GetWindowThreadProcessId(active, out var processId);
+        if (processId != Environment.ProcessId) _lastActive = active;
+
+        if (_ticks++ % 8 == 0) Refresh();
+
+        bool menuOpen = _icons.Children.OfType<FrameworkElement>().Any(c => c.ContextMenu?.IsOpen == true);
+        SetHidden(_manager.Settings.DockAutoHide && !_peek && !menuOpen && !_dragging && _preview is null &&
+                  !IsMouseNear() && IsCovered(_lastActive));
+    }
+
+    /// <summary>
+    /// Ekranın altına, görev çubuğunun durduğu (ya da otomatik gizliyse çıkacağı) alanın hemen üstüne.
+    /// Görev çubuğu belirip kaybolurken Dock yer değiştirmez.
+    /// </summary>
+    private void Place()
+    {
+        double screen = SystemParameters.PrimaryScreenHeight, bottom = SystemParameters.WorkArea.Bottom;
+        var taskbar = FindWindow("Shell_TrayWnd", null);
+        if (taskbar != IntPtr.Zero && GetWindowRect(taskbar, out var rect))
+        {
+            double height = (rect.Bottom - rect.Top) / Scale, width = (rect.Right - rect.Left) / Scale;
+            if (width > height) bottom = Math.Min(bottom, screen - height); // Yalnızca yatay görev çubuğu.
+        }
+        Top = bottom - Height;
+    }
+
+    private double Scale => PresentationSource.FromVisual(this)?.CompositionTarget.TransformToDevice.M11 ?? 1;
+
+    private bool IsMouseNear()
+    {
+        var cursor = Forms.Cursor.Position;
+        double x = cursor.X / Scale, y = cursor.Y / Scale, bottom = Top + Height;
+        double half = (_icons.ActualWidth + 40) / 2, center = Left + Width / 2;
+        // Gizliyken yalnızca en alt kenar çağırır; görünürken Dock'un üstünde kalmak yeter.
+        double top = _hidden ? bottom - 4 : bottom - (IconSize + 34);
+        return Math.Abs(x - center) <= half && y >= top;
+    }
+
+    /// <summary>Kullanılan pencere Dock'un yerini kaplıyor mu?</summary>
+    private bool IsCovered(IntPtr window)
+    {
+        if (window == IntPtr.Zero || !IsWindowVisible(window) || IsIconic(window)) return false;
+        var name = new System.Text.StringBuilder(64);
+        GetClassName(window, name, name.Capacity);
+        if (name.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd") return false;
+        if (!GetWindowRect(window, out var rect)) return false;
+
+        double half = (_icons.ActualWidth + 20) / 2, center = Left + Width / 2, top = Top + Height - (IconSize + 28);
+        return rect.Bottom / Scale > top && rect.Left / Scale < center + half && rect.Right / Scale > center - half;
+    }
+
+    private void SetHidden(bool hidden)
+    {
+        if (hidden == _hidden) return;
+        _hidden = hidden;
+        ((TranslateTransform)_root.RenderTransform).BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(hidden ? Height + 20 : 0, TimeSpan.FromMilliseconds(180))
+            {
+                EasingFunction = new QuadraticEase(),
+            });
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect32
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RecycleInfo
+    {
+        public int Size;
+        public long Bytes, Items;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern int SHQueryRecycleBin(string? root, ref RecycleInfo info);
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern int SHEmptyRecycleBin(IntPtr window, string? root, int flags);
+    [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string className, string? title);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out Rect32 rect);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int max);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out int processId);
+    [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr window, int index);
+    [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr window, int index, int value);
+}

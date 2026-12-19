@@ -1,0 +1,13 @@
+<core:WidgetBase x:Class="DeskWidgets.Widgets.Note.NoteWidget"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:core="clr-namespace:DeskWidgets.Core">
+    <Border Style="{StaticResource WidgetCard}" Width="300">
+        <StackPanel>
+            <TextBlock Text="Not" FontSize="15" FontWeight="SemiBold" />
+            <TextBox x:Name="NoteBox" Style="{StaticResource CardTextBox}" Margin="0,8,0,0"
+                     AcceptsReturn="True" TextWrapping="Wrap" MinHeight="110" MaxHeight="260"
+                     VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" />
+        </StackPanel>
+    </Border>
+</core:WidgetBase>

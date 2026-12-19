@@ -1,0 +1,17 @@
+<core:WidgetBase x:Class="DeskWidgets.Widgets.ClipboardHistory.ClipboardWidget"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:core="clr-namespace:DeskWidgets.Core">
+    <Border Style="{StaticResource WidgetCard}" Width="300">
+        <StackPanel>
+            <DockPanel>
+                <Button x:Name="ClearButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE74D;"
+                        Width="26" Height="26" FontSize="12" ToolTip="Geçmişi temizle" />
+                <TextBlock Text="Pano Geçmişi" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </DockPanel>
+            <StackPanel x:Name="ItemsPanel" Margin="0,8,0,0" />
+            <TextBlock x:Name="Hint" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextSecondary}"
+                       Text="Kopyaladığın metinler burada birikir. Diske yazılmaz; uygulama kapanınca silinir." />
+        </StackPanel>
+    </Border>
+</core:WidgetBase>

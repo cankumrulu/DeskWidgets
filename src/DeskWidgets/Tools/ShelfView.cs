@@ -1,0 +1,336 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using DeskWidgets.Core;
+using DeskWidgets.Docking;
+
+namespace DeskWidgets.Tools;
+
+/// <summary>
+/// Raf: dosyaları geçici olarak bırakıp başka yere sürüklemek, kopyalamak ya da taşımak için.
+/// Raf yalnızca yol tutar; dosyalar bırakıldıkları yerde kalır ve raf temizlenince silinmez.
+/// </summary>
+public sealed class ShelfView : UserControl
+{
+    /// <summary>Raf dışarıdan değişince (ör. ekran görüntüsü rafa eklenince) açık görünümler yenilenir.</summary>
+    private static event Action? Changed;
+
+    private readonly AppSettings _settings;
+    private readonly Action _save;
+    private readonly WrapPanel _tiles = new() { Margin = new Thickness(0, 10, 0, 0) };
+    private readonly TextBlock _title = new() { FontWeight = FontWeights.SemiBold, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _status = new() { FontSize = 11, Opacity = 0.7, Margin = new Thickness(2, 8, 0, 0), TextWrapping = TextWrapping.Wrap };
+    private readonly WrapPanel _actions = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+    private Point _pressed;
+    private string? _pressedPath;
+
+    /// <summary>Rafa dışarıdan dosya eklemek için (ör. komut kutusu).</summary>
+    public static void Add(WidgetManager manager, IEnumerable<string> paths)
+    {
+        AddTo(manager.Settings, paths);
+        manager.Save();
+        Changed?.Invoke();
+    }
+
+    /// <summary>Gömülü kullanımda (üst panel) kapat düğmesi yoktur.</summary>
+    public event Action? CloseRequested;
+
+    public ShelfView(AppSettings settings, Action save, bool showClose)
+    {
+        _settings = settings;
+        _save = save;
+        AllowDrop = true;
+        Width = 520;
+
+        var close = new Button { Content = "", Style = (Style)Application.Current.FindResource("IconButton"), Width = 28, Height = 28, FontSize = 12, ToolTip = "Kapat" };
+        close.Click += (_, _) => CloseRequested?.Invoke();
+        close.Visibility = showClose ? Visibility.Visible : Visibility.Collapsed;
+
+        var header = new Grid();
+        header.ColumnDefinitions.Add(new ColumnDefinition());
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(close, 1);
+        header.Children.Add(_title);
+        header.Children.Add(close);
+        _actions.HorizontalAlignment = HorizontalAlignment.Left;
+        _actions.Margin = new Thickness(0, 10, 0, 0);
+
+        var scroll = new ScrollViewer { Content = _tiles, MaxHeight = 300, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var panel = new StackPanel();
+        panel.Children.Add(header);
+        panel.Children.Add(_actions);
+        panel.Children.Add(scroll);
+        panel.Children.Add(_status);
+        Content = panel;
+
+        DragOver += (_, e) =>
+        {
+            e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Link : DragDropEffects.None;
+            e.Handled = true;
+        };
+        Drop += (_, e) =>
+        {
+            if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
+            AddTo(_settings, paths);
+            _save();
+            Refresh();
+            _status.Text = $"{paths.Length} öğe rafa eklendi.";
+        };
+        Loaded += (_, _) =>
+        {
+            Changed += Refresh;
+            Refresh();
+        };
+        Unloaded += (_, _) => Changed -= Refresh;
+        Refresh();
+    }
+
+    private static void AddTo(AppSettings settings, IEnumerable<string> paths)
+    {
+        foreach (var path in paths)
+            if ((File.Exists(path) || Directory.Exists(path)) && !settings.Shelf.Contains(path, StringComparer.OrdinalIgnoreCase))
+                settings.Shelf.Add(path);
+    }
+
+    private void Refresh()
+    {
+        // Başka yerde silinen ya da taşınan dosyalar raftan düşer.
+        if (_settings.Shelf.RemoveAll(p => !File.Exists(p) && !Directory.Exists(p)) > 0) _save();
+
+        var items = _settings.Shelf;
+        _title.Text = items.Count == 0 ? "Raf" : $"Raf  ·  {items.Count} öğe";
+        _tiles.Children.Clear();
+        _actions.Children.Clear();
+
+        if (items.Count == 0)
+        {
+            _tiles.Children.Add(new TextBlock
+            {
+                Text = "Dosyaları buraya bırak. Dosyalar yerinde kalır; raf yalnızca yolunu tutar.",
+                Opacity = 0.6, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 14, 4, 14), MaxWidth = 500,
+            });
+            return;
+        }
+
+        _actions.Children.Add(ActionButton("", "Kopyala…", "Hepsini bir klasöre kopyala", () => Transfer(move: false)));
+        _actions.Children.Add(ActionButton("", "Taşı…", "Hepsini bir klasöre taşı", () => Transfer(move: true)));
+        _actions.Children.Add(DragAllChip());
+        var images = items.Where(FileConverter.IsImage).ToList();
+        if (images.Count > 0)
+        {
+            var convert = ActionButton("\uE91B", "Resimleri dönüştür", $"Raftaki {images.Count} resim için: çevir, küçült, PDF yap (yeni dosya olur)", () => { });
+            convert.Click += (_, _) =>
+            {
+                var menu = ConvertMenu(images);
+                menu.PlacementTarget = convert;
+                menu.IsOpen = true;
+            };
+            _actions.Children.Add(convert);
+        }
+        _actions.Children.Add(ActionButton("", "Temizle", "Rafı boşalt (dosyalar silinmez)", Clear));
+
+        foreach (var path in items.ToList()) _tiles.Children.Add(Tile(path));
+    }
+
+    private FrameworkElement Tile(string path)
+    {
+        var name = new TextBlock
+        {
+            Text = Path.GetFileName(path.TrimEnd('\\')) is { Length: > 0 } n ? n : path,
+            FontSize = 11, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxHeight = 30, TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        var stack = new StackPanel { Width = 84, Background = Brushes.Transparent, ToolTip = path };
+        stack.Children.Add(new Image { Source = ShellIcon.Get(path), Width = 40, Height = 40, Margin = new Thickness(0, 6, 0, 4) });
+        stack.Children.Add(name);
+
+        var remove = new Button
+        {
+            Content = "", Style = (Style)Application.Current.FindResource("IconButton"), Width = 20, Height = 20, FontSize = 9,
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ToolTip = "Raftan çıkar",
+            Visibility = Visibility.Hidden,
+        };
+        remove.Click += (_, _) =>
+        {
+            _settings.Shelf.Remove(path);
+            _save();
+            Refresh();
+        };
+
+        if (FileConverter.IsImage(path)) stack.ContextMenu = ConvertMenu(new[] { path });
+        var tile = new Grid { Margin = new Thickness(2) };
+        tile.Children.Add(stack);
+        tile.Children.Add(remove);
+        var border = new Border { CornerRadius = new CornerRadius(10), Child = tile, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+        border.MouseEnter += (_, _) =>
+        {
+            remove.Visibility = Visibility.Visible;
+            border.Background = (Brush)Application.Current.FindResource("SubtleFill");
+        };
+        border.MouseLeave += (_, _) =>
+        {
+            remove.Visibility = Visibility.Hidden;
+            border.Background = Brushes.Transparent;
+        };
+        border.MouseLeftButtonDown += (_, e) =>
+        {
+            _pressed = e.GetPosition(this);
+            _pressedPath = path;
+            e.Handled = true; // Pencereyi taşıma.
+        };
+        border.MouseMove += (_, e) =>
+        {
+            if (e.LeftButton != MouseButtonState.Pressed || _pressedPath != path || !PassedDragThreshold(e.GetPosition(this))) return;
+            _pressedPath = null;
+            DragOut(new[] { path });
+        };
+        border.MouseLeftButtonUp += (_, _) => _pressedPath = null;
+        border.MouseLeftButtonUp += (_, e) =>
+        {
+            if (e.ClickCount == 2) OpenItem(path);
+        };
+        border.MouseDown += (_, e) =>
+        {
+            if (e.ClickCount == 2) OpenItem(path);
+        };
+        return border;
+    }
+
+    /// <summary>Resim dönüştürme menüsü. Çıktılar kaynağın yanında yeni dosya olur ve rafa eklenir; hiçbir şeyin üzerine yazılmaz.</summary>
+    private ContextMenu ConvertMenu(IReadOnlyList<string> images)
+    {
+        var menu = new ContextMenu();
+        void Add(string header, Func<List<string>> work)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += async (_, _) =>
+            {
+                var made = await Task.Run(work);
+                if (made.Count == 0)
+                {
+                    ToastWindow.Show("Dönüştürülemedi", "Resim okunamadı ya da yeni dosya yazılamadı.");
+                    return;
+                }
+                AddTo(_settings, made);
+                _save();
+                Refresh();
+                ToastWindow.Show("Dönüştürüldü", made.Count == 1 ? $"{Path.GetFileName(made[0])} oluşturuldu (kaynak değişmedi)." : $"{made.Count} yeni dosya oluşturuldu, rafa eklendi.");
+            };
+            menu.Items.Add(item);
+        }
+        List<string> Each(ImageKind kind, int maxSide) => images.Select(p => FileConverter.ConvertImage(p, kind, maxSide)).OfType<string>().ToList();
+        Add("PNG'ye çevir", () => Each(ImageKind.Png, 0));
+        Add("JPG'ye çevir", () => Each(ImageKind.Jpg, 0));
+        Add("Küçült (uzun kenar en çok 1920 px, JPG)", () => Each(ImageKind.Jpg, 1920));
+        menu.Items.Add(new Separator());
+        Add(images.Count > 1 ? "Hepsini tek PDF yap" : "PDF yap", () => FileConverter.ToPdf(images) is { } pdf ? new List<string> { pdf } : new List<string>());
+        return menu;
+    }
+
+    private bool PassedDragThreshold(Point now) =>
+        Math.Abs(now.X - _pressed.X) > SystemParameters.MinimumHorizontalDragDistance ||
+        Math.Abs(now.Y - _pressed.Y) > SystemParameters.MinimumVerticalDragDistance;
+
+    private static void OpenItem(string path)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Logger.Error($"Raftan açılamadı: {path}", ex);
+        }
+    }
+
+    private void DragOut(string[] paths)
+    {
+        var data = new DataObject(DataFormats.FileDrop, paths);
+        var effect = DragDrop.DoDragDrop(this, data, DragDropEffects.Copy | DragDropEffects.Move);
+        // Taşındıysa dosya artık orada değil; raftan düşer.
+        if (effect == DragDropEffects.Move) Refresh();
+    }
+
+    private Button ActionButton(string glyph, string text, string tip, Action run)
+    {
+        var content = new StackPanel { Orientation = Orientation.Horizontal };
+        content.Children.Add(new TextBlock { Text = glyph, FontFamily = (FontFamily)Application.Current.FindResource("IconFont"), Margin = new Thickness(0, 1, 6, 0), VerticalAlignment = VerticalAlignment.Center });
+        content.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
+        var button = new Button { Content = content, ToolTip = tip, Style = (Style)Application.Current.FindResource("PanelButton"), Margin = new Thickness(0, 0, 6, 0) };
+        button.Click += (_, _) => run();
+        return button;
+    }
+
+    /// <summary>Tutulup bir yere bırakıldığında rafın tamamını taşıyan düğme.</summary>
+    private FrameworkElement DragAllChip()
+    {
+        var chip = ActionButton("", "Hepsini sürükle", "Basılı tutup bir klasöre ya da uygulamaya bırak", () => { });
+        chip.Cursor = Cursors.SizeAll;
+        chip.PreviewMouseLeftButtonDown += (_, e) => _pressed = e.GetPosition(this);
+        chip.PreviewMouseMove += (_, e) =>
+        {
+            if (e.LeftButton != MouseButtonState.Pressed || !PassedDragThreshold(e.GetPosition(this))) return;
+            DragOut(_settings.Shelf.ToArray());
+        };
+        return chip;
+    }
+
+    private void Clear()
+    {
+        _settings.Shelf.Clear();
+        _save();
+        Refresh();
+        _status.Text = "Raf boşaltıldı. Dosyalara dokunulmadı.";
+    }
+
+    private void Transfer(bool move)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = move ? "Rafı nereye taşıyayım?" : "Rafı nereye kopyalayayım?" };
+        if (PopupGuard.Hold(() => dialog.ShowDialog(Window.GetWindow(this))) != true) return;
+
+        int done = 0, failed = 0;
+        foreach (var source in _settings.Shelf.ToList())
+        {
+            try
+            {
+                var target = FreeName(Path.Combine(dialog.FolderName, Path.GetFileName(source.TrimEnd('\\'))));
+                if (Directory.Exists(source))
+                {
+                    if (move) Directory.Move(source, target);
+                    else CopyDirectory(source, target);
+                }
+                else if (move) File.Move(source, target);
+                else File.Copy(source, target);
+                done++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Logger.Error($"Raftan aktarılamadı: {source}", ex);
+                failed++;
+            }
+        }
+        Refresh();
+        _status.Text = (move ? $"{done} öğe taşındı." : $"{done} öğe kopyalandı.") + (failed > 0 ? $" {failed} tanesi aktarılamadı." : "");
+    }
+
+    /// <summary>Hiçbir şeyin üstüne yazılmaz: "ad (2)" biçiminde boş bir ad bulunur.</summary>
+    private static string FreeName(string path)
+    {
+        if (!File.Exists(path) && !Directory.Exists(path)) return path;
+        var folder = Path.GetDirectoryName(path)!;
+        var name = Path.GetFileNameWithoutExtension(path);
+        var extension = Path.GetExtension(path);
+        for (int i = 2; ; i++)
+        {
+            var candidate = Path.Combine(folder, $"{name} ({i}){extension}");
+            if (!File.Exists(candidate) && !Directory.Exists(candidate)) return candidate;
+        }
+    }
+
+    private static void CopyDirectory(string source, string target)
+    {
+        Directory.CreateDirectory(target);
+        foreach (var file in Directory.GetFiles(source)) File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
+        foreach (var folder in Directory.GetDirectories(source)) CopyDirectory(folder, Path.Combine(target, Path.GetFileName(folder)));
+    }
+}

@@ -1,0 +1,218 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using DeskWidgets.Core;
+
+namespace DeskWidgets.Tools;
+
+/// <summary>
+/// Pano geçmişi görünümü: ara, türe göre süz, Enter ya da tıkla seç; Ctrl+P sabitler, Ctrl+D siler, Tab türü değiştirir.
+/// Seçimi ne yapacağına barındıran karar verir (yapıştırmak, kopyalamak).
+/// </summary>
+public sealed class ClipboardView : UserControl
+{
+
+    private static readonly (string Name, ClipKind? Kind)[] Filters =
+    {
+        ("Tümü", null), ("Metin", ClipKind.Text), ("Bağlantılar", ClipKind.Link), ("Resimler", ClipKind.Image),
+    };
+
+    private readonly ClipboardHistoryService _history;
+    private readonly Action<ClipItem> _activate;
+    private readonly Action _escape;
+    private readonly TextBox _search;
+    private readonly StackPanel _chips = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+    private readonly StackPanel _list = new() { Margin = new Thickness(0, 8, 0, 0) };
+    private readonly ScrollViewer _scroll;
+    private List<ClipItem> _shown = new();
+    private int _filter, _selected;
+
+    public ClipboardView(ClipboardHistoryService history, Action<ClipItem> activate, Action escape)
+    {
+        _history = history;
+        _activate = activate;
+        _escape = escape;
+        Width = 580;
+
+        _search = new TextBox { Style = (Style)Application.Current.FindResource("CardTextBox"), FontSize = 16, MaxLength = 100 };
+        _scroll = new ScrollViewer { Content = _list, MaxHeight = 380, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Pano geçmişi  ·  Enter: yapıştır  ·  Tab: tür  ·  Ctrl+P: sabitle  ·  Ctrl+D: sil  ·  Esc: kapat",
+            FontSize = 11, Opacity = 0.6, Margin = new Thickness(2, 0, 0, 6),
+        });
+        panel.Children.Add(_search);
+        panel.Children.Add(_chips);
+        panel.Children.Add(_scroll);
+        Content = panel;
+
+        _search.TextChanged += (_, _) => Update();
+        PreviewKeyDown += OnKey;
+        Loaded += (_, _) => Update();
+        Update();
+    }
+
+    /// <summary>Arama kutusuna odaklanır (görünüm açıldığında).</summary>
+    public void FocusSearch() => _search.Focus();
+
+    private void Update(int keepSelected = 0)
+    {
+        var query = _search.Text.Trim();
+        var kind = Filters[_filter].Kind;
+        _shown = _history.Items
+            .Where(i => kind is null || i.Kind == kind)
+            .Where(i => query.Length == 0 || (i.Kind != ClipKind.Image && i.Text.Contains(query, StringComparison.CurrentCultureIgnoreCase)))
+            .ToList();
+
+        BuildChips();
+        _list.Children.Clear();
+        if (_shown.Count == 0)
+            _list.Children.Add(new TextBlock
+            {
+                Text = query.Length == 0 && kind is null ? "Henüz bir şey kopyalanmadı." : "Eşleşen kayıt yok.",
+                Opacity = 0.6, Margin = new Thickness(8),
+            });
+
+        for (int i = 0; i < _shown.Count; i++) _list.Children.Add(Row(_shown[i], i));
+        Select(Math.Min(keepSelected, _shown.Count - 1));
+    }
+
+    private void BuildChips()
+    {
+        _chips.Children.Clear();
+        for (int i = 0; i < Filters.Length; i++)
+        {
+            var index = i;
+            var chip = new Border
+            {
+                CornerRadius = new CornerRadius(12), Padding = new Thickness(11, 3, 11, 3), Margin = new Thickness(0, 0, 6, 0),
+                Cursor = Cursors.Hand,
+                Background = i == _filter ? (Brush)Application.Current.FindResource("Accent") : (Brush)Application.Current.FindResource("SubtleFill"),
+                Child = new TextBlock { Text = Filters[i].Name, FontSize = 12, Foreground = i == _filter ? Brushes.Black : Brushes.White },
+            };
+            chip.MouseLeftButtonUp += (_, _) =>
+            {
+                _filter = index;
+                Update();
+                _search.Focus();
+            };
+            _chips.Children.Add(chip);
+        }
+    }
+
+    private FrameworkElement Row(ClipItem item, int index)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        FrameworkElement lead = item.Kind == ClipKind.Image
+            ? new Image { Source = item.Image, Width = 56, Height = 40, Stretch = Stretch.UniformToFill, Margin = new Thickness(0, 0, 10, 0) }
+            : Glyph(item.Kind == ClipKind.Link ? "" : "", 15, new Thickness(2, 0, 12, 0), 0.7);
+        lead.VerticalAlignment = VerticalAlignment.Center;
+        grid.Children.Add(lead);
+
+        string label = item.Kind == ClipKind.Image
+            ? $"Resim  {item.Image!.PixelWidth}×{item.Image.PixelHeight}"
+            : Preview(item.Text);
+        var text = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        if (item.Kind == ClipKind.Link) text.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+        Grid.SetColumn(text, 1);
+        grid.Children.Add(text);
+
+        var age = new TextBlock { Text = item.Age, FontSize = 11, Opacity = 0.55, Margin = new Thickness(10, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(age, 2);
+        grid.Children.Add(age);
+
+        var pin = SmallButton(item.Pinned ? "" : "", item.Pinned ? "Sabitlemeyi kaldır" : "Sabitle");
+        if (item.Pinned) pin.SetResourceReference(Control.ForegroundProperty, "Accent");
+        pin.Click += (_, _) =>
+        {
+            item.Pinned = !item.Pinned;
+            Update(index);
+        };
+        Grid.SetColumn(pin, 3);
+        grid.Children.Add(pin);
+
+        var delete = SmallButton("", "Sil");
+        delete.Click += (_, _) =>
+        {
+            _history.Remove(item);
+            Update(index);
+        };
+        Grid.SetColumn(delete, 4);
+        grid.Children.Add(delete);
+
+        var row = new Border
+        {
+            CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 6, 6, 6), Cursor = Cursors.Hand, Child = grid,
+            Background = Brushes.Transparent,
+        };
+        row.MouseEnter += (_, _) => Select(index);
+        row.MouseLeftButtonUp += (_, _) => Paste(index);
+        return row;
+    }
+
+    private static string Preview(string text)
+    {
+        var flat = string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return flat.Length > 200 ? flat[..200] : flat;
+    }
+
+    private static TextBlock Glyph(string glyph, double size, Thickness margin, double opacity) => new()
+    {
+        Text = glyph, FontFamily = (FontFamily)Application.Current.FindResource("IconFont"), FontSize = size, Margin = margin, Opacity = opacity,
+    };
+
+    private static Button SmallButton(string glyph, string tip) => new()
+    {
+        Content = glyph, ToolTip = tip, Style = (Style)Application.Current.FindResource("IconButton"), Width = 28, Height = 28, FontSize = 13,
+    };
+
+    private void Select(int index)
+    {
+        if (_shown.Count == 0) return;
+        _selected = (index + _shown.Count) % _shown.Count;
+        for (int i = 0; i < _list.Children.Count; i++)
+            ((Border)_list.Children[i]).Background = i == _selected
+                ? (Brush)Application.Current.FindResource("SubtleFill")
+                : Brushes.Transparent;
+        ((FrameworkElement)_list.Children[_selected]).BringIntoView();
+    }
+
+    private void OnKey(object sender, KeyEventArgs e)
+    {
+        bool ctrl = Keyboard.Modifiers == ModifierKeys.Control;
+        switch (e.Key)
+        {
+            case Key.Escape: _escape(); break;
+            case Key.Down: Select(_selected + 1); break;
+            case Key.Up: Select(_selected - 1); break;
+            case Key.Enter: Paste(_selected); break;
+            case Key.Tab:
+                _filter = (_filter + (Keyboard.Modifiers == ModifierKeys.Shift ? Filters.Length - 1 : 1)) % Filters.Length;
+                Update();
+                break;
+            case Key.P when ctrl && _selected < _shown.Count:
+                _shown[_selected].Pinned = !_shown[_selected].Pinned;
+                Update(_selected);
+                break;
+            case Key.D when ctrl && _selected < _shown.Count:
+                _history.Remove(_shown[_selected]);
+                Update(_selected);
+                break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    private void Paste(int index)
+    {
+        if (index >= 0 && index < _shown.Count) _activate(_shown[index]);
+    }
+}

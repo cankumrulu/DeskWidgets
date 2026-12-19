@@ -1,0 +1,144 @@
+using System.Windows;
+using DeskWidgets.Core;
+using DeskWidgets.Docking;
+using DeskWidgets.Tools;
+
+namespace DeskWidgets;
+
+public partial class App : Application
+{
+    private Mutex? _mutex;
+    private bool _ownsMutex;
+    private WidgetManager? _manager;
+    private TrayService? _tray;
+    private HotkeyService? _hotkey;
+    private HotkeyService? _commandHotkey;
+    private readonly List<HotkeyService> _toolHotkeys = new();
+    private AssistantService? _assistant;
+    private TopBarWindow? _topBar;
+    private DockWindow? _dock;
+    private ClipboardHistoryService? _clipboard;
+    private SpacePreviewService? _spacePreview;
+    private TaskbarHider? _taskbar;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        // Görev çubuğu bekçisi olarak başlatıldıysa arayüz açılmaz.
+        if (e.Args is [TaskbarHider.WatchArgument, var id, var state])
+        {
+            TaskbarHider.WatchAndRestore(int.Parse(id), int.Parse(state));
+            Shutdown();
+            return;
+        }
+
+        // Tek örnek: uygulama zaten açıksa ikinci kopya sessizce kapanır.
+        _mutex = new Mutex(true, "DeskWidgets.SingleInstance", out _ownsMutex);
+        if (!_ownsMutex)
+        {
+            Shutdown();
+            return;
+        }
+
+        base.OnStartup(e);
+
+        DispatcherUnhandledException += (_, args) =>
+        {
+            Logger.Error("Beklenmeyen hata", args.Exception);
+            args.Handled = true;
+        };
+
+        _manager = new WidgetManager();
+        _manager.RestoreAll();
+        _manager.Exit = ExitApp;
+        _taskbar = new TaskbarHider(_manager.Settings, _manager.Save);
+        // Ne şekilde kapanırsa kapansın görev çubuğu geri gelsin.
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => _taskbar.Restore();
+        AppDomain.CurrentDomain.UnhandledException += (_, _) => _taskbar.Restore();
+        SessionEnding += (_, _) => _taskbar.Restore();
+        _assistant = new AssistantService(_manager);
+        var commands = new CommandEngine(_manager, _assistant);
+        void ShowCommands() => CommandWindow.Toggle(commands);
+
+        _tray = new TrayService(_manager, ExitApp, ShowCommands);
+        _hotkey = new HotkeyService(HotkeyService.KeyW, () => _manager.SetHidden(!_manager.Hidden));
+        _commandHotkey = new HotkeyService(HotkeyService.KeyK, ShowCommands);
+        // Ctrl+Alt Türkçe klavyede AltGr demek: AltGr'li karakteri olmayan harfler seçildi.
+        _toolHotkeys.Add(new HotkeyService(HotkeyService.KeyX, () => _ = ScreenTools.CaptureAsync()));
+        _toolHotkeys.Add(new HotkeyService(HotkeyService.KeyO, () => _ = ScreenTools.ReadTextAsync()));
+        _toolHotkeys.Add(new HotkeyService(HotkeyService.KeyU, WindowPinner.ToggleForeground));
+        void SyncTopBar()
+        {
+            if (_manager.Settings.TopBar && _topBar is null)
+            {
+                _topBar = new TopBarWindow(_manager, _assistant, ShowCommands);
+                _topBar.Placed += _manager.KeepBelow;
+                _topBar.Show();
+            }
+            else if (!_manager.Settings.TopBar && _topBar is not null)
+            {
+                _topBar.Close();
+                _topBar = null;
+            }
+        }
+        _manager.Changed += SyncTopBar;
+        SyncTopBar();
+        void SyncDock()
+        {
+            if (_manager.Settings.Dock && _dock is null)
+            {
+                _dock = new DockWindow(_manager);
+                _dock.Show();
+            }
+            else if (!_manager.Settings.Dock && _dock is not null)
+            {
+                _dock.Close();
+                _dock = null;
+            }
+        }
+        _manager.Changed += SyncDock;
+        SyncDock();
+        void SyncTaskbar() => _taskbar.Apply(_manager.Settings.Dock && _manager.Settings.HideTaskbar);
+        _manager.Changed += SyncTaskbar;
+        SyncTaskbar();
+
+        _clipboard = new ClipboardHistoryService(() => _manager.Settings.ClipboardHistory);
+        _toolHotkeys.Add(new HotkeyService(HotkeyService.KeyV, () => ClipboardPicker.Toggle(_clipboard)));
+        _toolHotkeys.Add(new HotkeyService(HotkeyService.KeyR, () => ShelfWindow.Toggle(_manager)));
+        IslandWindow.Configure(_manager, _assistant, _clipboard);
+        _toolHotkeys.Add(new HotkeyService(HotkeyService.KeyP, () => IslandWindow.Toggle()));
+        _spacePreview = new SpacePreviewService(() => _manager.Settings.SpacePreview, PreviewWindow.Open);
+        WelcomeWindow.ShowOnce(_manager);
+        UsageService.Configure(_manager);
+        ScreenTime.Shared.Start(() => _manager.Settings.ScreenTimeEnabled);
+        CalendarFeed.Configure(_manager);
+        _ = FileIndex.GetAsync();
+        _ = AppIndex.GetAsync(); // Komut kutusu ilk açılışta beklemesin.
+    }
+
+    private void ExitApp()
+    {
+        _topBar?.Close(); // Ayrılan ekran alanı geri verilsin.
+        _topBar = null;
+        _manager?.Save();
+        _manager?.CloseAll();
+        _tray?.Dispose();
+        _tray = null;
+        Shutdown();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _taskbar?.Restore();
+        _tray?.Dispose();
+        _hotkey?.Dispose();
+        _commandHotkey?.Dispose();
+        _toolHotkeys.ForEach(h => h.Dispose());
+        _assistant?.Dispose();
+        _clipboard?.Dispose();
+        _spacePreview?.Dispose();
+        ScreenTime.Shared.Stop();
+        if (_ownsMutex) _mutex?.ReleaseMutex();
+        _mutex?.Dispose();
+        base.OnExit(e);
+    }
+}

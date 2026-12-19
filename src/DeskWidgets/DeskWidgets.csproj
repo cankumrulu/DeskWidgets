@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Windows 10 SDK hedefi: Windows.Media.Control (SMTC) API'leri için gerekli -->
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <!-- Sadece tepsi ikonu (NotifyIcon) için -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>DeskWidgets</AssemblyName>
+    <RootNamespace>DeskWidgets</RootNamespace>
+    <Version>0.1.0</Version>
+    <ApplicationIcon>Assets\DeskWidgets.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <!-- Uygulama ve sistem ses düzeyi (Windows Core Audio) -->
+  <ItemGroup>
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+  </ItemGroup>
+
+  <!-- Tepsi ikonu için aynı ikon uygulamanın içine de gömülür -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\DeskWidgets.ico" LogicalName="DeskWidgets.ico" />
+  </ItemGroup>
+
+  <!-- WinForms/WPF isim çakışmalarını (Application, Color, Point...) önlemek için -->
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <!-- WPF projelerinde System.IO örtük olarak eklenmiyor -->
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+</Project>

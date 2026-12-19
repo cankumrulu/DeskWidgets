@@ -1,0 +1,15 @@
+﻿DeskWidgets
+
+Kurulum
+1. Zip dosyasını bir klasöre çıkar.
+2. Kur.cmd dosyasına çift tıkla.
+Windows "bilinmeyen yayıncı" uyarısı gösterirse: "Ek bilgi" > "Yine de çalıştır".
+(Uygulama henüz dijital olarak imzalı değil.)
+
+Ayrıca bir şey indirmen gerekmez: .NET dahil her şey DeskWidgets.exe'nin içinde.
+Kurmadan denemek istersen DeskWidgets.exe'ye çift tıklaman yeter.
+
+Gereksinim: Windows 10 (1809) veya üstü, 64 bit.
+Claude ve Codex limit göstergeleri yalnızca bu araçların komut satırı sürümü kuruluysa dolar.
+
+Kaldırmak için Kaldir.cmd. Ayarların %AppData%\DeskWidgets klasöründe kalır.

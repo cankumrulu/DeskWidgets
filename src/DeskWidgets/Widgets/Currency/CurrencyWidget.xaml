@@ -1,0 +1,28 @@
+<core:WidgetBase x:Class="DeskWidgets.Widgets.Currency.CurrencyWidget"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:core="clr-namespace:DeskWidgets.Core">
+    <Border Style="{StaticResource WidgetCard}" Width="300">
+        <StackPanel>
+            <TextBlock Text="Döviz" FontSize="15" FontWeight="SemiBold" />
+            <StackPanel x:Name="RatesPanel" Margin="0,6,0,0" />
+
+            <!-- Çevirici -->
+            <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="90" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="AmountBox" Style="{StaticResource CardTextBox}" Text="100" MaxLength="12" />
+                <Button x:Name="CurrencyButton" Grid.Column="1" Style="{StaticResource IconButton}" Margin="4,0"
+                        FontFamily="{StaticResource UiFont}" FontSize="12" Width="48" ToolTip="Para birimini değiştir" />
+                <TextBlock x:Name="ResultText" Grid.Column="2" FontSize="15" VerticalAlignment="Center"
+                           TextAlignment="Right" Typography.NumeralAlignment="Tabular" />
+            </Grid>
+
+            <TextBlock x:Name="StatusText" Text="Yükleniyor…" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"
+                       Foreground="{StaticResource TextSecondary}" />
+        </StackPanel>
+    </Border>
+</core:WidgetBase>

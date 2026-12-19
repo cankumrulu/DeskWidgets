@@ -1,0 +1,135 @@
+using System.Diagnostics;
+using DeskWidgets.Docking;
+
+namespace DeskWidgets.Tools;
+
+/// <summary>Aynı programa ait süreçler tek satırda (ör. tarayıcının onlarca alt süreci).</summary>
+/// <param name="Cpu">Son okumadan beri işlemci yüzdesi (tüm çekirdeklere göre, 0–100).</param>
+public sealed record ProcessGroup(string Name, string Exe, int Count, long Memory, double Cpu, bool HasWindow, IReadOnlyList<int> Ids);
+
+/// <summary>Çalışan programları listeler: pencereli olanlar ve arka planda sessizce çalışanlar.</summary>
+public sealed class ProcessList
+{
+    // Arka planda çalışsa da kullanıcının ilgilenmeyeceği altyapı/yardımcı süreçler.
+    private static readonly HashSet<string> Infrastructure = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "conhost", "dllhost", "svchost", "cmd", "powershell", "pwsh", "dotnet", "node", "msedgewebview2", "backgroundTaskHost",
+        "RuntimeBroker", "sihost", "taskhostw", "ctfmon", "SearchHost", "ShellHost", "smartscreen", "jucheck", "jusched",
+        "VSHelper", "timeout", "MicrosoftStartFeedProvider", "WidgetBoard", "WidgetService", "AppActions", "CrossDeviceResume", "LockApp", "node_repl", "OpenConsole",
+        "WindowsTerminal", "vctip", "MSBuild", "VBCSCompiler", "ServiceHub.Host.dotnet.x64",
+    };
+
+    private readonly Dictionary<int, (TimeSpan Total, DateTime At)> _previous = new();
+    private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly string WindowsDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+
+    /// <summary>
+    /// DeskWidgets'in yerini tuttuğu ya da çoğu kişi için gereksiz arka plan programları: dosya adı (uzantısız, küçük harf) → neden.
+    /// Yalnızca ÖNERİDİR: kullanıcı işaretler, hiçbiri izinsiz kapatılmaz.
+    /// </summary>
+    private static readonly (string[] Names, string Reason)[] Suggestions =
+    {
+        (new[] { "flow.launcher", "wox", "keypirinha", "listary", "albert" }, "Komut kutusu (Ctrl+Alt+K) aynı işi yapar"),
+        (new[] { "translucenttb" }, "Görev çubuğu zaten Dock ve üst çubukla değişti"),
+        (new[] { "ditto", "clipclip", "clipboardfusion", "1clipboard" }, "Pano geçmişi (Ctrl+Alt+V) var"),
+        (new[] { "greenshot", "lightshot", "sharex", "snagit32", "snippingtool" }, "Ekran görüntüsü araçları (Ctrl+Alt+X) var"),
+        (new[] { "rainmeter", "yasb", "xwidget" }, "Widget ve çubuk işini DeskWidgets görür"),
+        (new[] { "f.lux", "flux" }, "Koyu mod ve gece ışığı denetim merkezinde"),
+        (new[] { "phoneexperiencehost", "crossdeviceservice", "yourphone" }, "Telefon Bağlantısı kullanılmıyorsa gereksiz"),
+        (new[] { "jusched", "jucheck", "javaupdate" }, "Java güncelleyicisi; ihtiyaç olunca elle güncellenir"),
+        (new[] { "spotifylauncher", "spotifywebhelper" }, "Spotify yardımcısı; müzik widget'ı Spotify'dan bağımsız çalışır"),
+        (new[] { "onedrivesetup", "teams", "ms-teams", "skype", "skypeapp" }, "Açılışta kendiliğinden başlayan iletişim uygulaması"),
+        (new[] { "adobeipcbroker", "ccxprocess", "creative cloud helper", "adobeupdateservice", "armsvc", "adobearm" }, "Adobe arka plan yardımcıları"),
+        (new[] { "miservice", "hpsupportassistant", "hpsysinfo", "omencommandcenterbackground", "omenmqtt" }, "Üretici yardımcı yazılımı; çoğu zaman gerekmez"),
+    };
+
+    /// <summary>Program önerilen "gereksiz" listesindeyse nedenini verir, değilse null.</summary>
+    public static string? SuggestionFor(string exe)
+    {
+        var file = Path.GetFileNameWithoutExtension(exe).ToLowerInvariant();
+        foreach (var (names, reason) in Suggestions)
+            if (names.Contains(file)) return reason;
+        return null;
+    }
+
+    public static bool IsInfrastructure(string exe)
+    {
+        var file = Path.GetFileNameWithoutExtension(exe);
+        return Infrastructure.Contains(file) || file.Contains("crashreporter", StringComparison.OrdinalIgnoreCase) ||
+               file.Contains("updater", StringComparison.OrdinalIgnoreCase) || exe.Contains("\\SystemApps\\", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Tüm kullanıcı programlarını okur. Windows klasöründekiler ve bu uygulamanın kendisi listede yoktur.</summary>
+    public List<ProcessGroup> Read(DateTime? clock = null)
+    {
+        var now = clock ?? DateTime.Now;
+        int session = Process.GetCurrentProcess().SessionId;
+        var windowed = new HashSet<string>(RunningApps.Read().Select(a => a.ExePath).Where(p => p.Length > 0), StringComparer.OrdinalIgnoreCase);
+        var groups = new Dictionary<string, (List<int> Ids, long Memory, double Cpu)>(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<int>();
+
+        foreach (var process in Process.GetProcesses())
+        {
+            using (process)
+            {
+                try
+                {
+                    if (process.SessionId != session || process.Id == Environment.ProcessId) continue;
+                    var exe = process.MainModule?.FileName;
+                    if (string.IsNullOrEmpty(exe) || exe.StartsWith(WindowsDir, StringComparison.OrdinalIgnoreCase)) continue;
+
+                    double cpu = 0;
+                    var total = process.TotalProcessorTime;
+                    seen.Add(process.Id);
+                    if (_previous.TryGetValue(process.Id, out var before) && now > before.At)
+                        cpu = 100 * (total - before.Total).TotalSeconds / (now - before.At).TotalSeconds / Environment.ProcessorCount;
+                    _previous[process.Id] = (total, now);
+
+                    if (!groups.TryGetValue(exe, out var g)) g = (new List<int>(), 0, 0);
+                    g.Ids.Add(process.Id);
+                    groups[exe] = (g.Ids, g.Memory + process.WorkingSet64, g.Cpu + Math.Max(0, cpu));
+                }
+                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
+                {
+                    // Erişilemeyen (yükseltilmiş ya da kapanmış) süreç: atla.
+                }
+            }
+        }
+        foreach (var gone in _previous.Keys.Where(id => !seen.Contains(id)).ToList()) _previous.Remove(gone);
+
+        return groups.Select(g => new ProcessGroup(Name(g.Key), g.Key, g.Value.Ids.Count, g.Value.Memory, Math.Min(100, g.Value.Cpu), windowed.Contains(g.Key), g.Value.Ids))
+            .OrderByDescending(g => g.Memory).ToList();
+    }
+
+    private static string Name(string exe)
+    {
+        if (Names.TryGetValue(exe, out var cached)) return cached;
+        var name = Path.GetFileNameWithoutExtension(exe);
+        try
+        {
+            var description = FileVersionInfo.GetVersionInfo(exe).FileDescription;
+            if (!string.IsNullOrWhiteSpace(description) && !description.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name = description.Trim();
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or UnauthorizedAccessException) { }
+        return Names[exe] = name;
+    }
+
+    /// <summary>Pencereli programa kapatma isteği yollar (kayıt sorabilir); penceresizi sonlandırır. Kaç süreç etkilendi döner.</summary>
+    public static int Close(ProcessGroup group)
+    {
+        int affected = 0;
+        foreach (var id in group.Ids)
+        {
+            try
+            {
+                using var process = Process.GetProcessById(id);
+                if (group.HasWindow) { if (process.CloseMainWindow()) affected++; }
+                else { process.Kill(); affected++; }
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        }
+        return affected;
+    }
+
+    public static string Size(long bytes) => bytes >= 1L << 30 ? $"{bytes / (double)(1L << 30):0.0} GB" : $"{bytes / (double)(1L << 20):0} MB";
+}

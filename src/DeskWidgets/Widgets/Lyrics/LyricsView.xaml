@@ -1,0 +1,34 @@
+<UserControl x:Class="DeskWidgets.Widgets.Lyrics.LyricsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Yükseklik sabit: satırlar değiştikçe pencere zıplamasın. -->
+    <Grid Height="190">
+        <TextBlock x:Name="StatusText" Text="Şu an bir şey çalmıyor" FontSize="14" TextWrapping="Wrap"
+                   TextAlignment="Center" VerticalAlignment="Center"
+                   Foreground="{StaticResource TextSecondary}" />
+        <!-- Tüm satırlar tek sütunda; aktif satır ortaya gelecek şekilde yumuşakça kaydırılır. -->
+        <Grid x:Name="SyncedView" ClipToBounds="True" Visibility="Collapsed">
+            <Grid.OpacityMask>
+                <!-- Absolute: solma görünen 190 birime göre; varsayılan ayar tüm söz sütununu esas alıp
+                     şarkının ilk satırlarını siliyordu. -->
+                <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="0,190">
+                    <GradientStop Offset="0" Color="#00000000" />
+                    <GradientStop Offset="0.2" Color="#FF000000" />
+                    <GradientStop Offset="0.8" Color="#FF000000" />
+                    <GradientStop Offset="1" Color="#00000000" />
+                </LinearGradientBrush>
+            </Grid.OpacityMask>
+            <!-- Canvas: sütun görünür alandan uzun olabilsin diye. -->
+            <Canvas>
+                <StackPanel x:Name="SyncedPanel" Width="312">
+                    <StackPanel.RenderTransform>
+                        <TranslateTransform x:Name="ScrollTransform" />
+                    </StackPanel.RenderTransform>
+                </StackPanel>
+            </Canvas>
+        </Grid>
+        <ScrollViewer x:Name="PlainScroll" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <TextBlock x:Name="PlainText" FontSize="13" TextWrapping="Wrap" LineHeight="20" />
+        </ScrollViewer>
+    </Grid>
+</UserControl>

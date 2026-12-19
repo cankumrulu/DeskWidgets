@@ -1,0 +1,302 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using System.Windows;
+using DeskWidgets.Tools;
+using DeskWidgets.Widgets.Note;
+using DeskWidgets.Widgets.Todo;
+
+using DeskWidgets.Widgets.Robot;
+
+namespace DeskWidgets.Core;
+
+/// <summary>Komut kutusundaki bir satır.</summary>
+public sealed record Command(string Icon, string Title, string Detail, Action Run);
+
+/// <summary>Yazılan metni komut önerilerine çevirir. Öneri yalnızca Enter ya da tıklamayla çalışır.</summary>
+public sealed class CommandEngine
+{
+    private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
+    private readonly WidgetManager _manager;
+    private readonly AssistantService _assistant;
+
+    public CommandEngine(WidgetManager manager, AssistantService assistant)
+    {
+        _manager = manager;
+        _assistant = assistant;
+    }
+
+    public IReadOnlyList<Command> Query(string input, IReadOnlyList<InstalledApp> apps)
+    {
+        var text = input.Trim();
+        if (text.Length == 0) return Examples();
+
+        var results = new List<Command>();
+
+        if (Calculator.Evaluate(text) is { } value)
+        {
+            var formatted = value.ToString("#,0.##########", Tr);
+            results.Add(new Command("", $"= {formatted}", "Enter: sonucu kopyala",
+                () => Clipboard.SetDataObject(value.ToString("0.##########", Tr), true)));
+        }
+
+        var (word, rest) = Split(text);
+        switch (word)
+        {
+            case "hatırlat" or "h" when ParseDated(rest, DateTime.Now) is var (when, message):
+                var day = when.Date == DateTime.Today ? "" : when.Date == DateTime.Today.AddDays(1) ? "yarın " : $"{when.ToString("d MMM", Tr)} ";
+                results.Add(new Command("", $"Hatırlat: {message}", $"{day}saat {when:HH:mm}",
+                    () => _assistant.AddReminder(when, message)));
+                break;
+            case "not" or "n" when rest.Length > 0:
+                results.Add(new Command("", $"Nota ekle: {rest}", "Not widget'ı", () => Widget<NoteWidget>("note")?.Append(rest)));
+                break;
+            case "yap" or "y" when rest.Length > 0:
+                results.Add(new Command("", $"Görev ekle: {rest}", "Yapılacaklar widget'ı", () => Widget<TodoWidget>("todo")?.AddItem(rest)));
+                break;
+            case "bul" or "dosya" or "d" when rest.Length > 0:
+                // Dosya modu: yalnızca dosya sonuçları, daha fazla.
+                var found = FileIndex.Search(FileIndex.Ready, rest, 8);
+                results.AddRange(found.Select(FileCommand));
+                if (found.Count == 0)
+                    results.Add(new Command("\uE721", FileIndex.Ready.Count == 0 ? "Dosyalar taranıyor…" : $"\"{rest}\" bulunamadı",
+                        "Masaüstü, Belgeler, İndirilenler, Resimler, Videolar, Müzik", () => { }));
+                return results;
+            case "ara" or "g" when rest.Length > 0:
+                results.Add(Search(rest));
+                break;
+        }
+
+        AddBuiltIns(results, text);
+        AddClipboardTools(results, text);
+
+        results.AddRange(apps
+            .Where(a => Contains(a.Name, text))
+            .OrderByDescending(a => a.Name.StartsWith(text, true, Tr))
+            .ThenBy(a => a.Name.Length)
+            .Take(6)
+            .Select(a => new Command("", a.Name, "Uygulamayı aç",
+                () => Start("explorer.exe", $"shell:AppsFolder\\{a.Id}"))));
+
+        // Dosya adıyla da eşleşenler (en fazla 3), uygulamalardan sonra ve web aramasından önce.
+        if (text.Length >= 3)
+            results.AddRange(FileIndex.Search(FileIndex.Ready, text, 3).Select(FileCommand));
+
+        if (results.Count == 0 || word is not ("ara" or "g")) results.Add(Search(text));
+        return results.Take(8).ToList();
+    }
+
+    private static Command FileCommand(FileEntry file)
+    {
+        var parent = Path.GetDirectoryName(file.Path) ?? "";
+        var where = Path.GetFileName(parent) is { Length: > 0 } leaf ? leaf : parent;
+        return new Command(file.IsFolder ? "\uE8B7" : "\uE8A5", file.Name, $"{(file.IsFolder ? "Klasör" : "Dosya")}  ·  {where}  ·  {file.Modified:d MMM yyyy}",
+            () => Start(file.Path));
+    }
+
+    private void AddBuiltIns(List<Command> results, string text)
+    {
+        var builtIns = new List<Command>
+        {
+            new("", "Widget'ları gizle / göster", "Ctrl+Alt+W", () => _manager.SetHidden(!_manager.Hidden)),
+            new("", "Paneli aç", "Widget, görünüm ve ayarlar", () => PanelWindow.Open(_manager)),
+            new("", "Widget'ları hizala", "Sütunlar halinde diz", _manager.Arrange),
+            new("", _assistant.KeepAwake ? "Uyanık tutmayı kapat" : "Uyanık tut",
+                "Ekran kapanmasın, bilgisayar uyumasın", () =>
+                {
+                    _assistant.SetKeepAwake(!_assistant.KeepAwake);
+                    ToastWindow.Show("Uyanık tut", _assistant.KeepAwake ? "Açık: ekran kapanmayacak." : "Kapalı.");
+                }),
+            new("\uE71D", "Üst panel", "Ctrl+Alt+P  ·  müzik, takvim, pano, raf, ekran görüntüleri, denetim", () => IslandWindow.Toggle()),
+            new("\uE8F1", "Raf", "Ctrl+Alt+R  ·  dosyaları geçici olarak bırak, sürükle, kopyala, taşı", () => ShelfWindow.Toggle(_manager)),
+            new("\uE7C8", "Ekran görüntüleri paneli", "Son görüntüler; kopyala, aç, JPG'ye çevir, rafa ekle", () => ScreenPanel.Toggle(_manager)),
+            new("\uE722", "Ekran görüntüsü al", "Ctrl+Alt+X  ·  panoya ve Resimler klasörüne", () => _ = ScreenTools.CaptureAsync()),
+            new("\uE8D2", "Ekrandaki yazıyı oku (OCR)", "Ctrl+Alt+O  ·  seçilen bölgenin metnini kopyala", () => _ = ScreenTools.ReadTextAsync()),
+            new("\uEF3C", "Renk seç", "Ekrandaki bir noktanın renk kodunu kopyala", () => _ = ScreenTools.PickColorAsync()),
+            new("\uE718", "Ekran parçasını iğnele", "Seçtiğin bölge üstte asılı kalsın", () => _ = ScreenTools.PinAsync()),
+            new("\uE838", "Ekran görüntüleri klasörü", "Resimler\\DeskWidgets", ScreenTools.OpenFolder),
+            new("\uE72E", "Bilgisayarı kilitle", "Kilit ekranına geç", () => LockWorkStation()),
+            new("\uE737", _manager.Settings.HideTaskbar ? "Görev çubuğunu göster" : "Görev çubuğunu gizle", "Windows görev çubuğu",
+                () => _manager.SetHideTaskbar(!_manager.Settings.HideTaskbar)),
+            new("\uE894", "Masaüstünü topla", "Temizlik robotu dosyaları klasörlere ayırır", () => Widget<RobotWidget>("robot")?.Ask()),
+            new("\uE7E8", "DeskWidgets'tan çık", "Uygulamayı kapat", () => _manager.Exit()),
+            new("\uE80F", _manager.Settings.TopBar ? "Üst çubuğu gizle" : "Üst çubuğu göster", "Ekranın üstündeki çubuk",
+                () => _manager.SetTopBar(!_manager.Settings.TopBar)),
+        };
+        builtIns.AddRange(_manager.Settings.Profiles.Keys.Select(name =>
+            new Command("", $"Düzen: {name}", "Bu düzene geç", () => _manager.ApplyProfile(name))));
+        builtIns.AddRange(_manager.Settings.Reminders.OrderBy(r => r.When).Select(r =>
+            new Command("", $"Hatırlatıcıyı sil: {r.Text}", $"{r.When:d MMM HH:mm}", () => _assistant.RemoveReminder(r))));
+
+        results.AddRange(builtIns.Where(c => Contains(c.Title, text)));
+    }
+
+    /// <summary>Panodaki metin üzerinde çalışan komutlar.</summary>
+    private static void AddClipboardTools(List<Command> results, string text)
+    {
+        var names = new[] { "Panoyu BÜYÜK HARF yap", "Panoyu küçük harf yap", "Panoyu tek satır yap", "Panodaki metni say" };
+        if (!names.Any(n => Contains(n, text)) || !Clipboard.ContainsText()) return;
+        var content = Clipboard.GetText();
+
+        void Add(string name, Func<string> transform)
+        {
+            if (!Contains(name, text)) return;
+            results.Add(new Command("\uE8C8", name, "Sonuç panoya yazılır", () =>
+            {
+                Clipboard.SetDataObject(transform(), true);
+                ToastWindow.Show("Pano güncellendi", name);
+            }));
+        }
+
+        Add(names[0], () => content.ToUpper(Tr));
+        Add(names[1], () => content.ToLower(Tr));
+        Add(names[2], () => string.Join(" ", content.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+
+        if (Contains(names[3], text))
+        {
+            var words = content.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+            results.Add(new Command("\uE8EF", names[3], $"{words} kelime, {content.Length} karakter", () => { }));
+        }
+    }
+
+    private static IReadOnlyList<Command> Examples() => new[]
+    {
+        new Command("", "spotify", "Uygulama adı yazıp aç", () => { }),
+        new Command("", "250*18%", "Hesap makinesi", () => { }),
+        new Command("", "hatırlat 10 çayı al", "10 dakika sonra bildirim (ya da: hatırlat 18:30 spor, hatırlat yarın 09:00 toplantı)", () => { }),
+        new Command("", "not … / yap …", "Nota ya da görev listesine ekle", () => { }),
+        new Command("\uE721", "ara …", "Web'de ara", () => { }),
+        new Command("\uE8A5", "bul …", "Masaüstü, Belgeler, İndirilenler ve Resimler'de dosya ara (ya da doğrudan dosya adını yaz)", () => { }),
+        new Command("\uE722", "ekran · renk · pano", "Ekran araçları ve pano metni komutları", () => { }),
+    };
+
+    private static readonly (string[] Names, DayOfWeek Day)[] Weekdays =
+    {
+        (new[] { "pazartesi", "pzt" }, DayOfWeek.Monday), (new[] { "salı", "sal" }, DayOfWeek.Tuesday),
+        (new[] { "çarşamba", "çar" }, DayOfWeek.Wednesday), (new[] { "perşembe", "per" }, DayOfWeek.Thursday),
+        (new[] { "cuma", "cum" }, DayOfWeek.Friday), (new[] { "cumartesi", "cmt" }, DayOfWeek.Saturday),
+        (new[] { "pazar", "paz" }, DayOfWeek.Sunday),
+    };
+
+    /// <summary>
+    /// Gün belirten hatırlatıcılar: "yarın 09:00 toplantı", "cuma 14:00 doktor", "24.12 20:00 yemek".
+    /// Gün yoksa, takvimde ileri bir gün seçiliyse "18:30 spor" o güne eklenir; aksi halde <see cref="ParseReminder"/>.
+    /// </summary>
+    public static (DateTime When, string Message)? ParseDated(string text, DateTime now, DateTime? selectedDay = null)
+    {
+        text = text.Trim();
+        var first = text.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        var rest = first.Length > 1 ? first[1] : "";
+        var word = first.Length > 0 ? first[0].ToLower(Tr) : "";
+
+        DateTime? day = word switch
+        {
+            "bugün" => now.Date,
+            "yarın" => now.Date.AddDays(1),
+            _ => Weekdays.Where(w => w.Names.Contains(word)).Select(w => (DateTime?)NextWeekday(now, w.Day)).FirstOrDefault(),
+        };
+
+        // 24.12 ya da 24.12.2026 — ardından mutlaka SS:DD gelir, böylece "18.30 spor" saat olarak kalır.
+        var date = Regex.Match(text, @"^(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?\s+(\d{1,2}:\d{2}.*)$");
+        if (day is null && date.Success)
+        {
+            int d = int.Parse(date.Groups[1].Value), m = int.Parse(date.Groups[2].Value);
+            int year = date.Groups[3].Success ? int.Parse(date.Groups[3].Value) : now.Year;
+            if (year is >= 2000 and <= 2100 && m is >= 1 and <= 12 && d >= 1 && d <= DateTime.DaysInMonth(year, m))
+            {
+                var candidate = new DateTime(year, m, d);
+                if (!date.Groups[3].Success && candidate < now.Date) candidate = candidate.AddYears(1);
+                day = candidate;
+                rest = date.Groups[4].Value;
+            }
+        }
+
+        // Seçili güne yalnızca saat yazılmışsa eklenir; "5 çay" gibi göreli süre hep şimdiden sayılır.
+        if (day is null && selectedDay is { } chosen && chosen.Date > now.Date && Regex.IsMatch(text, @"^\d{1,2}[:.]\d{2}(\s|$)"))
+        {
+            day = chosen.Date;
+            rest = text;
+        }
+        if (day is null) return ParseReminder(text, now);
+
+        var time = Regex.Match(rest, @"^(\d{1,2})[:.](\d{2})(?:\s+(.*))?$");
+        if (!time.Success) return null;
+        int hour = int.Parse(time.Groups[1].Value), minute = int.Parse(time.Groups[2].Value);
+        if (hour > 23 || minute > 59) return null;
+        var when = day.Value.AddHours(hour).AddMinutes(minute);
+        // Bugün adı geçen bir günün saati geçmişse (ör. "cuma", bugün cuma) bir sonraki haftaya kayar.
+        if (when <= now && Weekdays.Any(w => w.Names.Contains(word))) when = when.AddDays(7);
+        if (when <= now) return null;
+        var message = time.Groups[3].Value.Trim();
+        return (when, message.Length > 0 ? message : "Hatırlatma");
+    }
+
+    private static DateTime NextWeekday(DateTime now, DayOfWeek target) =>
+        now.Date.AddDays(((int)target - (int)now.DayOfWeek + 7) % 7);
+
+    /// <summary>"10 çay", "10dk çay", "2sa toplantı" ya da "18:30 spor".</summary>
+    public static (DateTime When, string Message)? ParseReminder(string text, DateTime now)
+    {
+        var match = Regex.Match(text, @"^(?:(\d{1,2})[:.](\d{2})|(\d{1,4})\s*(sa|saat|dk|dakika)?)(?:\s+(.*))?$",
+            RegexOptions.IgnoreCase);
+        if (!match.Success) return null;
+
+        DateTime when;
+        if (match.Groups[1].Success)
+        {
+            int hour = int.Parse(match.Groups[1].Value), minute = int.Parse(match.Groups[2].Value);
+            if (hour > 23 || minute > 59) return null;
+            when = now.Date.AddHours(hour).AddMinutes(minute);
+            if (when <= now) when = when.AddDays(1);
+        }
+        else
+        {
+            int amount = int.Parse(match.Groups[3].Value);
+            if (amount == 0) return null;
+            when = match.Groups[4].Value.StartsWith("sa", StringComparison.OrdinalIgnoreCase)
+                ? now.AddHours(amount)
+                : now.AddMinutes(amount);
+        }
+
+        var message = match.Groups[5].Value.Trim();
+        return (when, message.Length > 0 ? message : "Süre doldu");
+    }
+
+    private static (string Word, string Argument) Split(string text)
+    {
+        int space = text.IndexOf(' ');
+        return space < 0 ? (text.ToLower(Tr), "") : (text[..space].ToLower(Tr), text[(space + 1)..].Trim());
+    }
+
+    private static bool Contains(string source, string part) =>
+        Tr.CompareInfo.IndexOf(source, part, CompareOptions.IgnoreCase) >= 0 ||
+        source.Contains(part, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Widget açık değilse ekler, sonra döndürür.</summary>
+    private T? Widget<T>(string type) where T : WidgetBase
+    {
+        if (!_manager.Has(type)) _manager.Add(type);
+        _manager.SetHidden(false);
+        return _manager.Find<T>();
+    }
+
+    private static Command Search(string query) =>
+        new("", $"Web'de ara: {query}", "Tarayıcıda Google araması",
+            () => Start("https://www.google.com/search?q=" + Uri.EscapeDataString(query)));
+
+    private static void Start(string file, string arguments = "")
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(file, arguments) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Komut çalıştırılamadı", ex);
+        }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool LockWorkStation();
+}
