@@ -72,6 +72,10 @@ public sealed class CommandEngine
                 break;
         }
 
+        // Bağlantı yapıştırılınca ya da "indir <bağlantı>" yazılınca indirici önerilir.
+        var link = word == "indir" ? rest : text;
+        if (Downloader.IsWebUrl(link))
+            results.Add(new Command("\uE896", "Bu bağlantıyı indir", "İndirici: video ya da ses", () => DownloadWindow.Open(_manager, link.Trim())));
         AddBuiltIns(results, text);
         AddClipboardTools(results, text);
 
@@ -196,6 +200,7 @@ public sealed class CommandEngine
         new Command("", "hatırlat 10 çayı al", "10 dakika sonra bildirim (ya da: hatırlat 18:30 spor, hatırlat yarın 09:00 toplantı)", () => { }),
         new Command("", "not … / yap …", "Nota ya da görev listesine ekle", () => { }),
         new Command("\uE721", "ara …", "Web'de ara", () => { }),
+        new Command("\uE896", "indir <bağlantı>", "Video ya da ses indir (bağlantıyı yapıştırman da yeter)", () => { }),
         new Command("\uE8A5", "bul …", "Masaüstü, Belgeler, İndirilenler ve Resimler'de dosya ara (ya da doğrudan dosya adını yaz)", () => { }),
         new Command("\uE722", "ekran · renk · pano", "Ekran araçları ve pano metni komutları", () => { }),
     };

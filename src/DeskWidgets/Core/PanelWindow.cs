@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using DeskWidgets.Tools;
 
 namespace DeskWidgets.Core;
 
@@ -231,7 +232,7 @@ public sealed partial class PanelWindow : Window
                     on => _manager.SetBarItem(key, on)));
             _body.Children.Add(Heading("Davranış"));
         }
-        _body.Children.Add(Option("Dock", "Altta uygulama ikonları. Sağ tık: sabitle, çıkar, taşı. Dosya sürükleyip bırakabilirsin.",
+        _body.Children.Add(Option("Dock", "Altta uygulama simgeleri. Sağ tık: sabitle, çıkar, taşı. Dosya sürükleyip bırakabilirsin.",
             _manager.Settings.Dock, _manager.SetDock));
         _body.Children.Add(Option("Dock'u otomatik gizle", "Pencere üstüne gelince çekilir; ekranın alt kenarına gidince çıkar.",
             _manager.Settings.DockAutoHide, on => { _manager.Settings.DockAutoHide = on; _manager.Save(); }));
@@ -248,8 +249,22 @@ public sealed partial class PanelWindow : Window
         _body.Children.Add(Option("Windows ile başlat", "Bilgisayar açılınca DeskWidgets de açılır.",
             StartupHelper.IsEnabled, StartupHelper.SetEnabled));
 
-        _body.Children.Add(Heading("Uyarılar"));
         var settings = _manager.Settings;
+        _body.Children.Add(Option("Space ile önizleme", "Gezgin'de ya da masaüstünde dosya seçiliyken Space içine bakar.",
+            settings.SpacePreview, on => { settings.SpacePreview = on; _manager.Save(); }));
+        _body.Children.Add(Option("Ekran süresini kaydet", "Yalnızca program adı ve süre; veri bu bilgisayarda kalır.",
+            settings.ScreenTimeEnabled, on => { settings.ScreenTimeEnabled = on; _manager.Save(); }));
+        _body.Children.Add(Option("Takvim bildirimleri", "Etkinlikten 10 dakika önce haber ver.",
+            settings.CalendarAlerts, on => { settings.CalendarAlerts = on; _manager.Save(); }));
+
+        _body.Children.Add(Heading("İndirici"));
+        _body.Children.Add(Option("Tarayıcıda \"İndir\" düğmesi", "Video açıkken tarayıcı penceresinin köşesinde yüzen düğme.",
+            settings.DownloadButton, on => { settings.DownloadButton = on; _manager.Save(); }));
+        _body.Children.Add(Option("Altyazıyı da indir", "Varsa Türkçe ve İngilizce altyazı videoya gömülür.",
+            settings.DownloadSubtitles, on => { settings.DownloadSubtitles = on; _manager.Save(); }));
+        _body.Children.Add(Wrap(Button("İndirici'yi aç  (biçim ve klasör)", () => DownloadWindow.Open(_manager))));
+
+        _body.Children.Add(Heading("Uyarılar"));
         _body.Children.Add(Option("Mola hatırlat", $"Bilgisayar başında her {AssistantService.BreakMinutes} dakikada bir.",
             settings.BreakReminder, on => { settings.BreakReminder = on; _manager.Save(); }));
         _body.Children.Add(Option("Su içmeyi hatırlat", $"Her {AssistantService.WaterMinutes} dakikada bir.",
@@ -267,6 +282,7 @@ public sealed partial class PanelWindow : Window
                                 "Sağ tık  ·  widget'a özel ayarlar\n" +
                                 "Sürükle bırak  ·  kenarlara ve diğer widget'lara yapışır\n" +
                                 "Müzik widget'ında fare tekerleği  ·  ses ayarı", 12, faded: true));
+        _body.Children.Add(Wrap(Button("Hoş geldin turunu aç", WelcomeWindow.Open)));
     }
 
     private Border Option(string title, string description, bool value, Action<bool> changed)

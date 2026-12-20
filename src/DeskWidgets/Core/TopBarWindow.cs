@@ -33,6 +33,7 @@ public sealed class TopBarWindow : Window
         ("codex", "Codex kullanımı", "ChatGPT hesabının Codex limitleri ve sıfırlanma saatleri."),
         ("volume", "Ses", "Ses düzeyi; tekerlekle ayarlanır."),
         ("battery", "Pil", "Pil yüzdesi."),
+        ("download", "İndirici düğmesi", "Video ya da ses indirme penceresini açar."),
         ("tools", "Araç düğmeleri", "Ekran görüntüsü, yazı kopyalama, sabitleme, uyanık tutma."),
     };
     private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
@@ -133,6 +134,9 @@ public sealed class TopBarWindow : Window
         var command = BarButton(Glyph("\uE721"), "Komut kutusu  (Ctrl+Alt+K)", showCommands);
         right.Children.Add(island);
         right.Children.Add(command);
+        var download = BarButton(Glyph("\uE896"), "İndirici: video ya da ses indir", () => DownloadWindow.Open(_manager));
+        right.Children.Add(Item("download", download));
+        _spots["download"] = download;
         _spots["panel"] = island;
         _spots["command"] = command;
         var center = BarButton(Glyph("\uE9E9"), "Denetim merkezi", null);
@@ -422,6 +426,7 @@ public sealed class TopBarWindow : Window
 
         Add("Başlat paneli", StartPanel.Toggle);
         Add("Komut kutusu", _showCommands);
+        Add("İndirici…", () => DownloadWindow.Open(_manager));
         Add("Widget paneli…", () => PanelWindow.Open(_manager));
         Add(_manager.Hidden ? "Widget'ları göster" : "Widget'ları gizle", () => _manager.SetHidden(!_manager.Hidden));
         foreach (var name in _manager.Settings.Profiles.Keys) Add($"Düzen: {name}", () => _manager.ApplyProfile(name));

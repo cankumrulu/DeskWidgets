@@ -20,6 +20,7 @@ public sealed class TrayService : IDisposable
         tools.DropDownItems.Add("Renk seç", null, (_, _) => _ = ScreenTools.PickColorAsync());
         tools.DropDownItems.Add("Ekran parçasını iğnele", null, (_, _) => _ = ScreenTools.PinAsync());
         menu.Items.Add(tools);
+        menu.Items.Add("İndirici…", null, (_, _) => DownloadWindow.Open(manager));
         menu.Items.Add("Widget paneli…", null, (_, _) => PanelWindow.Open(manager));
 
         menu.Items.Add("Gizle / göster  (Ctrl+Alt+W)", null, (_, _) => manager.SetHidden(!manager.Hidden));
@@ -56,6 +57,12 @@ public sealed class TrayService : IDisposable
         taskbar.Click += (_, _) => manager.SetHideTaskbar(!manager.Settings.HideTaskbar);
         menu.Items.Add(taskbar);
 
+        var grab = new Forms.ToolStripMenuItem("Tarayıcıda \"İndir\" düğmesi") { CheckOnClick = true, Checked = manager.Settings.DownloadButton };
+        grab.Click += (_, _) =>
+        {
+            manager.Settings.DownloadButton = grab.Checked;
+            manager.Save();
+        };
         var preview = new Forms.ToolStripMenuItem("Space ile önizleme") { CheckOnClick = true, Checked = manager.Settings.SpacePreview };
         preview.CheckedChanged += (_, _) =>
         {
@@ -63,6 +70,7 @@ public sealed class TrayService : IDisposable
             manager.Save();
         };
         menu.Items.Add(preview);
+        menu.Items.Add(grab);
 
         var screenTime = new Forms.ToolStripMenuItem("Ekran süresini kaydet") { CheckOnClick = true, Checked = manager.Settings.ScreenTimeEnabled };
         screenTime.CheckedChanged += (_, _) =>
@@ -108,6 +116,11 @@ public sealed class TrayService : IDisposable
             topBar.Checked = manager.Settings.TopBar;
             dock.Checked = manager.Settings.Dock;
             taskbar.Checked = manager.Settings.HideTaskbar;
+            // Aynı ayarlar widget panelinden de değiştirilebiliyor.
+            preview.Checked = manager.Settings.SpacePreview;
+            grab.Checked = manager.Settings.DownloadButton;
+            screenTime.Checked = manager.Settings.ScreenTimeEnabled;
+            calendarAlerts.Checked = manager.Settings.CalendarAlerts;
             startup.Checked = StartupHelper.IsEnabled;
 
             profiles.DropDownItems.Clear();

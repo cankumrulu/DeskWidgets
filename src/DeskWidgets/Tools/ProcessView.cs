@@ -356,7 +356,7 @@ public sealed class ProcessView : UserControl
         _rows.Children.Clear();
         _rows.Children.Add(new TextBlock
         {
-            Text = "İşaretli olanlar DeskWidgets'in yerini tuttuğu ya da çoğu kişi için gereksiz programlar. Hiçbiri sormadan kapanmaz; işareti kaldırarak koruyabilirsin.",
+            Text = "İşaretli olanlar DeskWidgets'ın yerini tuttuğu ya da çoğu kişi için gereksiz programlar. Hiçbiri sormadan kapanmaz; işareti kaldırarak koruyabilirsin.",
             TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Opacity = 0.7, Margin = new Thickness(2, 4, 8, 6),
         });
         var startupBox = new CheckBox { Content = "Bilgisayar açılınca da başlamasınlar", IsChecked = _alsoStartup, Margin = new Thickness(2, 0, 0, 8) };

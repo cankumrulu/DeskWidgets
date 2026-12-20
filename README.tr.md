@@ -68,6 +68,9 @@ Saat ve Tarih · Hava Durumu · Şu An Çalan (sarma, ses, şarkı sözleri) · 
 - **Komut kutusu:** uygulama ve dosya ara, hesap yap (`250*18%`), `hatırlat 18:30 spor`, `not …`, `yap …`, `bul …`, `ara …`
 - **Pano geçmişi:** metin, bağlantı ve resim; sabitleme ve türe göre süzme.
 - **Raf:** dosyaları geçici olarak bırak, topluca taşı/kopyala, resimleri PNG/JPG'ye çevir, küçült ya da PDF yap.
+- **İndirici:** bağlantıyı yapıştır, video kalitesi ya da MP3/M4A seç (yt-dlp, FFmpeg ve Deno ilk kullanımda iner; DRM korumalı yayınlar desteklenmez)
+- **İndirme düğmesi:** tarayıcıda video açıkken eklentisiz, yüzen "İndir" düğmesi (YouTube, Instagram, TikTok, X, Vimeo…)
+- **Tarayıcı eklentisi:** isteğe bağlı; gömülü oynatıcılar dahil videonun üstünde indirme düğmesi (İndirici penceresinden kurulur)
 - **Ekran araçları:** bölge görüntüsü, ekrandan yazı okuma (OCR), renk seçici, görüntü iğneleme.
 - **Space ile önizleme:** Explorer'da dosyayı açmadan içine bak.
 - **Üst panel:** Müzik, Takvim, Pano, Raf, Ekran görüntüleri, Programlar ve Denetim merkezi tek yerde.

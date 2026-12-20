@@ -26,6 +26,7 @@
   <!-- Tepsi ikonu için aynı ikon uygulamanın içine de gömülür -->
   <ItemGroup>
     <EmbeddedResource Include="Assets\DeskWidgets.ico" LogicalName="DeskWidgets.ico" />
+    <EmbeddedResource Include="BrowserExtension\*" LogicalName="BrowserExtension.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- WinForms/WPF isim çakışmalarını (Application, Color, Point...) önlemek için -->

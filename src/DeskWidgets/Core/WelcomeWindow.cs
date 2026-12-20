@@ -19,13 +19,13 @@ public sealed class WelcomeWindow : Window
     private static readonly Page[] Pages =
     {
         new("", "DeskWidgets'a hoş geldin",
-            "Masaüstünü sadece süsleyen değil, gerçekten işe yarayan bir araç setine çeviren küçük bir uygulama. Bu tur birkaç dakikanda her parçayı anlatıyor; istediğin an Esc ile çıkabilirsin.",
+            "Masaüstünü sadece süsleyen değil, gerçekten işe yarayan bir araç setine çeviren küçük bir uygulama. Bu tur birkaç dakikada her parçayı anlatıyor; istediğin an Esc ile çıkabilirsin.",
             new[]
             {
                 "Masaüstünde duran widget'lar: müzik, hava, sistem durumu, saat, notlar, robot ve daha fazlası.",
                 "Ekranın üstünde macOS tarzı bir üst çubuk, altında kayan bir Dock.",
                 "Klavyeden açılan araçlar: komut kutusu, pano geçmişi, raf, ekran görüntüsü, birleşik üst panel.",
-                "Hepsi tepsi simgesinden (saatin yanındaki küçük ikon) yönetilir; bu turu da oradan istediğin zaman yeniden açabilirsin.",
+                "Hepsi tepsi simgesinden (saatin yanındaki küçük simge) ve üst çubuktaki menüden yönetilir. Görev çubuğunu gizlediysen ayarlar ve bu tur \"Widget paneli\"nin Genel sekmesindedir.",
                 "Hiçbir araç dosyalarını silmez. Raf ve temizlik robotu yalnızca taşır ya da kopyalar, var olan bir dosyanın üstüne asla yazmaz.",
             }),
         new("", "Birleşik üst panel",
@@ -37,6 +37,15 @@ public sealed class WelcomeWindow : Window
                 "Sağ üstteki iğne düğmesi paneli açık tutar. Rafa dosya sürüklerken ya da bir şeyi panodan başka pencereye taşırken işe yarar.",
                 "Üst çubuktaki panel simgesine tıklayarak ya da tepsi menüsündeki \"Üst panel\" ile de açabilirsin.",
             }, "Ctrl+Alt+P"),
+        new("\uE896", "İndirici",
+            "Video ve ses indir: bağlantıyı yapıştır, kaliteyi seç.",
+            new[]
+            {
+                "Üst çubuktaki aşağı ok düğmesiyle, Başlat panelindeki \"İndirici\" aracıyla ya da komut kutusuna bağlantı yapıştırarak açılır.",
+                "4K ve 60 fps'ye kadar video, MP3 ya da M4A ses, isteğe bağlı Türkçe ve İngilizce altyazı.",
+                "Tarayıcıda video açıkken köşede \"İndir\" düğmesi çıkar. Gömülü oynatıcılar için isteğe bağlı tarayıcı eklentisi vardır.",
+                "Yalnızca indirme hakkın olan içerikleri indir. DRM korumalı yayınlar indirilemez; hiçbir dosyanın üzerine yazılmaz.",
+            }),
         new("\uE80F", "Başlat paneli",
             "Windows menüsü yerine kendi panelin: uygulamalar, arama, ajanda ve güç düğmeleri bir arada.",
             new[]
@@ -118,7 +127,7 @@ public sealed class WelcomeWindow : Window
             {
                 "Üst çubukta CPU/RAM yazısına tıkla. \"Arka planda\" sekmesi görev çubuğunda penceresi olmayan programları (tepsiye küçülenler dahil) bellek ve işlemciyle listeler.",
                 "\"Kapat\" iki adımlıdır: ilk tık onay ister. Pencereli programlara kapatma isteği gider, kaydedilmemiş iş varsa program sorar. \"Gizle\" bir programı listeden saklar, kapatmaz.",
-                "\"Optimize et\" sekmesi DeskWidgets'in yerini tuttuğu programları (Flow Launcher, TranslucentTB, Ditto gibi) ve gereksiz yardımcıları işaretli getirir; ne kadar bellek boşalacağını gösterir. İstediğinin işaretini kaldır, sonra tek onayla kapat.",
+                "\"Optimize et\" sekmesi DeskWidgets'ın yerini tuttuğu programları (Flow Launcher, TranslucentTB, Ditto gibi) ve gereksiz yardımcıları işaretli getirir; ne kadar bellek boşalacağını gösterir. İstediğinin işaretini kaldır, sonra tek onayla kapat.",
                 "Windows'un kendi süreçlerine ve açık pencerelere asla dokunulmaz.",
             }, "Programlar"),
         new("\uE787", "Takvimini bağla",
@@ -150,7 +159,7 @@ public sealed class WelcomeWindow : Window
             {
                 "Üst çubukta \"Claude %36 · hafta %22\" ve \"Codex %5 · hafta %4\": 5 saatlik oturum ve haftalık kullanım yüzdesi.",
                 "Sıfırlanma saatini görmek için yazının üzerine gel. Veriler Claude Code ve Codex CLI oturumlarından otomatik gelir.",
-                "Üst panel menüsünden bu öğeleri gizleyebilirsin.",
+                "Widget panelinin Genel sekmesinden bu öğeleri gizleyebilirsin.",
             }, "Claude"),
         new("\uE7B3", "Space ile dosya önizleme",
             "Explorer'da ya da masaüstünde bir dosyayı seç, Space'e bas: dosya açılmadan içine bakarsın. Space ya da Esc kapatır.",
@@ -190,6 +199,7 @@ public sealed class WelcomeWindow : Window
     {
         ["DeskWidgets'a hoş geldin"] = new[] { ("bar", "Üst çubuk burada"), ("dock", "Dock: fareyi alt kenara götür"), ("tray", "Tepsi simgesi: her şey buradan yönetilir"), ("widget", "Widget'lar masaüstünde durur") },
         ["Birleşik üst panel"] = new[] { ("bar:panel", "Üst paneli bu düğme açar") },
+        ["İndirici"] = new[] { ("bar:download", "İndirici bu düğmeyle açılır") },
         ["Komut kutusu"] = new[] { ("bar:command", "Komut kutusu bu büyüteçle de açılır") },
         ["Raf"] = new[] { ("bar:panel", "Raf, üst panelin sekmelerinden biri") },
         ["Ekran görüntüleri"] = new[] { ("bar:tools", "Ekran görüntüsü ve yazı kopyalama düğmeleri") },

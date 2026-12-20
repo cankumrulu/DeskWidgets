@@ -375,7 +375,7 @@ public sealed partial class StartPanel
         // Sağdan sola eklenir.
         Add(Dock.Right, "\uE7E8", "Bilgisayarı kapat", () => Run(() => Power("Bilgisayar kapatılsın mı?", "/s /t 0")));
         var restart = Add(Dock.Right, "\uE777", "Yeniden başlat (sağ tık: gelişmiş başlatma)", () => Run(() => Power("Bilgisayar yeniden başlatılsın mı?", "/r /t 0")));
-        restart.ContextMenu = Popup(("Gelişmiş başlatma seçenekleriyle yeniden başlat", () => Run(() => Power("Bilgisayar gelişmiş başlatma ekranına yeniden başlatılsın mı?", "/r /o /t 0"))));
+        restart.ContextMenu = Popup(("Gelişmiş başlatma seçenekleriyle yeniden başlat", () => Run(() => Power("Bilgisayar yeniden başlatılıp gelişmiş başlatma ekranı açılsın mı?", "/r /o /t 0"))));
         Add(Dock.Right, "\uF3B1", "Oturumu kapat", () => Run(() => Power("Oturum kapatılsın mı?", "/l")));
         if (IsPwrHibernateAllowed())
             Add(Dock.Right, "\uE823", "Hazırda beklet", () => Run(() => Forms.Application.SetSuspendState(Forms.PowerState.Hibernate, false, false)));

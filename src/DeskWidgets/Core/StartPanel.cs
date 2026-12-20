@@ -435,7 +435,7 @@ public sealed partial class StartPanel : Window
         }
 
         Choice("Panel boyutu", look.Size, new[] { "Küçük", "Orta", "Büyük" }, (l, v) => l.Size = v);
-        Choice("İkon boyutu", look.Icons, new[] { "Küçük", "Orta", "Büyük" }, (l, v) => l.Icons = v);
+        Choice("Simge boyutu", look.Icons, new[] { "Küçük", "Orta", "Büyük" }, (l, v) => l.Icons = v);
         Choice("Konum", look.Left ? 1 : 0, new[] { "Ortada", "Solda" }, (l, v) => l.Left = v == 1);
         var backgrounds = new[] { "", "card", "accent", "night", "violet", "forest" };
         Choice("Zemin", Math.Max(0, Array.IndexOf(backgrounds, look.Background)), new[] { "Koyu", "Tema kartı", "Vurgu tonu", "Gece", "Mor", "Orman" }, (l, v) => l.Background = backgrounds[v]);

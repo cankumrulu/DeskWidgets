@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "DeskWidgets İndirici",
+  "version": "1.2.0",
+  "description": "Videonun üstündeki düğmeyle indir; işi bilgisayarındaki DeskWidgets yapar.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA7gHxIV3TKAuNsYQqEBliq2lAkh+oTIYYRWd/oEz/jyC/pFdc50crxcP98VPQtcv2z5AGSctor6Vs9kvh1glH1wnEyo8aucGVIUYYe7cIcymUf2+H5mfJjkD8qoC7r74OxhkZA6XrHJRww4gjc0g9TXqWxZz2WZV2/W7WWvGjYZXbup0TmEsTRlRKv7xi1MQLW8vdIFTSLNGYFVLxbenjrRO4G3J0Nnt/nna2iXwFCOQHx1nk23rqIcox9NDLzaaSkJj15ZoiZ5uFJ1pEeCc5u2iOBvZAPB9idCGUKtbbYUo/IP+EA8cqOoSoJYNqLXuDsD9vPvd5sI+h+FfYGf73HwIDAQAB",
+  "permissions": ["nativeMessaging", "webRequest", "storage"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -99,6 +99,13 @@ public sealed class AppSettings
     public List<DockItem>? StartPins { get; set; }
     public StartLook StartLook { get; set; } = new();
     /// <summary>Başlat'ta "Bu listeden kaldır" denen sık kullanılan ve son dosyalar.</summary>
+    /// <summary>İndiricinin kayıt klasörü (boşsa İndirilenler) ve son seçilen biçim.</summary>
+    public string? DownloadFolder { get; set; }
+    /// <summary>Tarayıcıda video açıkken yüzen "İndir" düğmesi.</summary>
+    public bool DownloadButton { get; set; } = true;
+    public int DownloadFormat { get; set; } = 1;
+    public bool DownloadSubtitles { get; set; }
+
     public List<string>? StartHidden { get; set; }
 
     /// <summary>Raftaki dosya yolları. Dosyaların kendisi değil, yalnızca yolları tutulur.</summary>

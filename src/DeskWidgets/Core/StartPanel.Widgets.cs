@@ -339,6 +339,7 @@ public sealed partial class StartPanel
         Tool("\uE8D2", "Yazı oku", () => _ = ScreenTools.ReadTextAsync());
         Tool("\uEF3C", "Renk seç", () => _ = ScreenTools.PickColorAsync());
         Tool("\uE77F", "Pano", () => IslandWindow.Toggle("clipboard"));
+        Tool("\uE896", "İndirici", () => DownloadWindow.Open(_manager!));
         Tool("\uE8F1", "Raf", () => ShelfWindow.Toggle(_manager!));
         Tool("\uE9E9", "Denetim", () => IslandWindow.Toggle("control"));
         return row;

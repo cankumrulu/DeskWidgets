@@ -401,6 +401,40 @@ Parse("Seçili gün varken göreli süre", "5 çay", new DateTime(2026, 12, 17, 
 
     Verify("Çalıştır: sistem programı bulunur", CommandEngine.Runnable("regedit")?.EndsWith("regedit.exe", StringComparison.OrdinalIgnoreCase) == true);
     Verify("Çalıştır: sıradan yazı ve ağ yolu sayılmaz", CommandEngine.Runnable("merhaba dünya") is null && CommandEngine.Runnable(@"\\sunucu\pay") is null);
+
+    var hash = new string('a', 64);
+    Verify("İndirici: toplam dosya adına göre bulunur", Downloader.Checksum($"{new string('b', 64)}  diger.zip\n{hash} *arac.exe\n", "arac.exe") == hash);
+    Verify("İndirici: tek toplamlı dosya kabul edilir", Downloader.Checksum($"Algorithm : SHA256\nHash      : {hash}\n", "x.zip") == hash);
+    Verify("İndirici: adı olmayan toplam reddedilir", Downloader.Checksum($"{hash}  a\n{hash}  b\n", "c") is null);
+    var built = Downloader.Arguments(" https://ornek.com/v?x=1 ", DownloadFormat.P720, @"C:\a", @"C:\b");
+    Verify("İndirici: bağlantı seçeneklerden sonra verilir", built[^2] == "--" && built[^1] == "https://ornek.com/v?x=1" && built.Contains("res:720,fps,vcodec:h264,acodec:m4a"));
+    Verify("İndirici: MP3 sese dönüştürür", Downloader.Arguments("https://ornek.com/v", DownloadFormat.Mp3, "a", "b").Contains("mp3"));
+    var step = Downloader.ParseProgress("PROGRESS| 42.5%|  3.1MiB/s|00:12");
+    Verify("İndirici: ilerleme satırı okunur", step is { Percent: 42.5, Speed: "3.1MiB/s", Eta: "00:12" } && Downloader.ParseProgress("PROGRESS|N/A|x|y") is null);
+    Verify("İndirici: yalnızca web bağlantısı", Downloader.IsWebUrl("https://youtu.be/abc") && !Downloader.IsWebUrl("--exec calc") && !Downloader.IsWebUrl("file:///c:/x.txt") && !Downloader.IsWebUrl("merhaba"));
+    var folder = Directory.CreateTempSubdirectory("deskwidgets-test-").FullName;
+    File.WriteAllText(Path.Combine(folder, "a.mp4"), "");
+    Verify("İndirici: var olan dosyanın üzerine yazılmaz", Path.GetFileName(Downloader.Unique(folder, "a.mp4")) == "a (2).mp4");
+    Directory.Delete(folder, true);
+
+    var asked = BrowserBridge.Parse("""{"url":"https://ornek.com/a.m3u8","format":"720","referer":"https://ornek.com/izle","title":"Bölüm 1\r\nX-Kotu: 1","userAgent":"UA"}""");
+    Verify("Köprü: geçerli istek çözülür", asked is { Format: DownloadFormat.P720, Referer: "https://ornek.com/izle", Title: "Bölüm 1X-Kotu: 1" });
+    Verify("Köprü: web dışı adres ve bilinmeyen biçim reddedilir",
+        BrowserBridge.Parse("""{"url":"file:///c:/a","format":"720"}""") is null && BrowserBridge.Parse("""{"url":"https://a.com/v","format":"exe"}""") is null && BrowserBridge.Parse("bozuk") is null);
+    Verify("Köprü: yalnızca kendi eklentimiz sunucu sayılır",
+        BrowserBridge.IsHostLaunch(new[] { $"chrome-extension://{BrowserBridge.ExtensionId}/", "--parent-window=0" }) && !BrowserBridge.IsHostLaunch(new[] { "chrome-extension://baska/" }));
+    Verify("İndirici: sayfa başlığı güvenli dosya adı olur", Downloader.SafeName("..\\a/b: 100% <x>?") == "a b 100% x");
+    var named = Downloader.Arguments("https://ornek.com/a.m3u8", DownloadFormat.Best, "a", "b", "https://ornek.com/", "UA", "Yüzde 100%");
+    Verify("İndirici: akışta referans ve ad kullanılır", named.Contains("--referer") && named.Contains("Yüzde 100%%.%(ext)s") && named[^2] == "--");
+
+    Verify("Düğme: adres çubuğu bağlantıya çevrilir", VideoLinks.Address("youtube.com/watch?v=x") == "https://youtube.com/watch?v=x" && VideoLinks.Address("kedi videoları") is null && VideoLinks.Address("opera://settings") is null);
+    Verify("Düğme: video sayfaları tanınır", VideoLinks.IsVideoPage("https://www.youtube.com/watch?v=x") && VideoLinks.IsVideoPage("https://instagram.com/reel/abc/") && !VideoLinks.IsVideoPage("https://www.youtube.com/") && !VideoLinks.IsVideoPage("https://ornek.com/youtube.com/watch?v=x"));
+    Verify("Düğme: DRM'li sitelerde çıkmaz", VideoLinks.IsProtected("https://www.netflix.com/watch/1") && !VideoLinks.IsProtected("https://ornek.com/netflix.com"));
+
+    var uhd = Downloader.Arguments("https://ornek.com/v", DownloadFormat.P2160, "a", "b", subtitles: true);
+    Verify("İndirici: 4K 60 fps ve altyazı", uhd.Contains("res:2160,fps,vcodec:h264,acodec:m4a") && uhd.Contains("--embed-subs") && uhd[^1] == "https://ornek.com/v");
+    Verify("İndirici: seste altyazı istenmez", !Downloader.Arguments("https://ornek.com/v", DownloadFormat.Mp3, "a", "b", subtitles: true).Contains("--embed-subs"));
+    Verify("Köprü: 4K ve altyazı çözülür", BrowserBridge.Parse("{\"url\":\"https://ornek.com/v\",\"format\":\"2160\",\"subtitles\":true}") is { Format: DownloadFormat.P2160, Subtitles: true });
 }
 
 Console.WriteLine(failed == 0 ? "Tüm testler geçti." : $"{failed} test başarısız.");

@@ -19,6 +19,7 @@ public partial class App : Application
     private DockWindow? _dock;
     private ClipboardHistoryService? _clipboard;
     private SpacePreviewService? _spacePreview;
+    private DownloadButton? _downloadButton;
     private WinKeyService? _winKey;
     private TaskbarHider? _taskbar;
 
@@ -28,6 +29,14 @@ public partial class App : Application
         if (e.Args is [TaskbarHider.WatchArgument, var id, var state])
         {
             TaskbarHider.WatchAndRestore(int.Parse(id), int.Parse(state));
+            Shutdown();
+            return;
+        }
+
+        // Tarayıcı eklentisi başlattıysa yalnızca isteği açık uygulamaya iletir.
+        if (BrowserBridge.IsHostLaunch(e.Args))
+        {
+            BrowserBridge.RunHost();
             Shutdown();
             return;
         }
@@ -116,8 +125,30 @@ public partial class App : Application
         UsageService.Configure(_manager);
         ScreenTime.Shared.Start(() => _manager.Settings.ScreenTimeEnabled);
         CalendarFeed.Configure(_manager);
+        BrowserBridge.Listen(OnBrowserRequest);
+        _downloadButton = new DownloadButton(_manager);
         _ = FileIndex.GetAsync();
         _ = WarmUpAsync(); // Komut kutusu ve Başlat paneli ilk açılışta beklemesin.
+    }
+
+    /// <summary>Tarayıcı eklentisinden gelen indirme: pencere açılır ve indirme başlar.</summary>
+    private Task<string> OnBrowserRequest(BrowserRequest request)
+    {
+        var manager = _manager!;
+        if (!Downloader.ToolsReady)
+        {
+            DownloadWindow.Open(manager, request.Url);
+            return Task.FromResult(BrowserBridge.Reply(false, "Önce DeskWidgets İndirici'de araçları kur."));
+        }
+        var folder = manager.Settings.DownloadFolder is { Length: > 0 } chosen ? chosen
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        DownloadWindow.Open(manager, "");
+        _ = Downloader.StartAsync(new DownloadJob
+        {
+            Url = request.Url, Format = request.Format, Folder = folder, Title = request.Title ?? request.Url,
+            Referer = request.Referer, UserAgent = request.UserAgent, Name = request.Title, Subtitles = request.Subtitles,
+        });
+        return Task.FromResult(BrowserBridge.Reply(true, "İndirme başladı."));
     }
 
     /// <summary>Uygulama listesini ve ikonlarını arka planda önceden okur.</summary>
@@ -149,6 +180,8 @@ public partial class App : Application
         _clipboard?.Dispose();
         _spacePreview?.Dispose();
         _winKey?.Dispose();
+        _downloadButton?.Dispose();
+        Downloader.CancelAll();
         ScreenTime.Shared.Stop();
         if (_ownsMutex) _mutex?.ReleaseMutex();
         _mutex?.Dispose();

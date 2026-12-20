@@ -69,6 +69,9 @@ Clock & date · Weather · Now playing (seek, volume, lyrics) · CPU / RAM · To
 - **Command box:** find apps and files, calculate (`250*18%`), set reminders (`hatırlat 18:30 spor`), add notes (`not …`) and tasks (`yap …`), find files (`bul …`), search the web (`ara …`). Command words are Turkish.
 - **Clipboard history:** text, links and images; pin and filter by type.
 - **Shelf:** park files, move or copy them together, convert images to PNG/JPG, shrink them or merge into a PDF.
+- **Downloader:** paste a link, pick video quality or MP3/M4A (yt-dlp, FFmpeg and Deno are fetched on first use; DRM-protected streams are not supported)
+- **Download button:** a floating button while a video is open in your browser, no extension needed (YouTube, Instagram, TikTok, X, Vimeo…)
+- **Browser extension:** optional; a download button on top of videos, including embedded players (installed from the Downloader window)
 - **Screen tools:** region screenshot, text recognition (OCR), colour picker, pin a screen snippet.
 - **Space to preview:** peek into a file in Explorer without opening it.
 - **Top panel:** music, calendar, clipboard, shelf, screenshots, programs and control center in one place.
