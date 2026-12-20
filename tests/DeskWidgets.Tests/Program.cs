@@ -318,6 +318,91 @@ Parse("Seçili ileri gün", "18:30 spor", new DateTime(2026, 12, 20, 18, 30, 0),
 Parse("Seçili gün bugünse eski davranış", "08:00 x", new DateTime(2026, 12, 18, 8, 0, 0), "x", selected: new DateTime(2026, 12, 17));
 Parse("Seçili gün varken göreli süre", "5 çay", new DateTime(2026, 12, 17, 10, 5, 0), "çay", selected: new DateTime(2026, 12, 20));
 
+// Windows tuşu: yalnızca tek başına bırakılınca Başlat paneli açılır.
+{
+    const int win = 0x5B, e = 0x45;
+    var key = new LoneWinKey();
+    Verify("Win tuşu: tek başına basıp bırakınca açar", !key.Feed(win, true) && key.Feed(win, false));
+    Verify("Win tuşu: Win+E açmaz", !key.Feed(win, true) && !key.Feed(e, true) && !key.Feed(e, false) && !key.Feed(win, false));
+    Verify("Win tuşu: tekrar eden basışlar birleşimi unutturmaz", !key.Feed(win, true) && !key.Feed(e, true) && !key.Feed(win, true) && !key.Feed(win, false));
+    Verify("Win tuşu: birleşimden sonra tek basış yine açar", !key.Feed(win, true) && key.Feed(win, false));
+    Verify("Win tuşu: basılışını görmediği bırakma açmaz", !key.Feed(win, false));
+}
+
+// Başlat paneli: sabitlenenleri sıralama ve son dosyaların seçimi.
+{
+    List<DockItem> Pins() => new() { new("a", "a"), new("b", "b"), new("c", "c") };
+    string Order(List<DockItem> pins) => string.Concat(pins.Select(p => p.Id));
+    var pins = Pins(); StartPanel.Move(pins, "a", "c");
+    Verify("Başlat: öğe sağa taşınır", Order(pins) == "bca");
+    pins = Pins(); StartPanel.Move(pins, "c", "a");
+    Verify("Başlat: öğe sola taşınır", Order(pins) == "cab");
+    pins = Pins(); StartPanel.Move(pins, "x", "a");
+    Verify("Başlat: listede olmayan öğe sırayı bozmaz", Order(pins) == "abc");
+    var picked = RecentFiles.Pick(new[] { "1", "", @"\\sunucu\x", "yok", "1", "2", "3" }, f => f != "yok", 2);
+    Verify("Başlat: son dosyalar boş, ağ, yinelenen ve silinmişleri atlar", picked.SequenceEqual(new[] { "1", "2" }));
+}
+
+// Başlat paneli: mini takvim ve karşılama.
+{
+    var grid = StartPanel.MonthGrid(new DateTime(2026, 12, 19));
+    Verify("Başlat: takvim 6 hafta ve pazartesiyle başlar", grid.Count == 42 && grid[0] == new DateTime(2026, 11, 30));
+    Verify("Başlat: pazartesi başlayan ay ilk hücrede", StartPanel.MonthGrid(new DateTime(2026, 6, 10))[0] == new DateTime(2026, 6, 1));
+    Verify("Başlat: karşılama saate göre", StartPanel.Greeting(8) == "Günaydın" && StartPanel.Greeting(20) == "İyi akşamlar" && StartPanel.Greeting(2) == "İyi geceler");
+}
+
+// Uygulama adları.
+{
+    Verify("Ad: paket eki atılır", AppNames.Clean("WhatsApp.Root") == "WhatsApp");
+    Verify("Ad: uzantı atılır", AppNames.Clean("steam.exe") == "steam");
+    Verify("Ad: teknik ek atılır", AppNames.Clean("Wallpaper Engine User Interface") == "Wallpaper Engine" && AppNames.Clean("Opera GX Internet Browser") == "Opera GX");
+    Verify("Ad: adın parçası olan nokta kalır", AppNames.Clean("Node.js") == "Node.js" && AppNames.Clean("Paint.NET") == "Paint.NET");
+    var known = new HashSet<string> { "Wallpaper Engine" };
+    Verify("Ad: başlatıcı ana uygulamayla birleşir", AppNames.Merge("Wallpaper Engine Launcher", known) == "Wallpaper Engine");
+    Verify("Ad: tek başına başlatıcı adı kalır", AppNames.Merge("Minecraft Launcher", known) == "Minecraft Launcher");
+    Verify("Ad: kullanıcının verdiği ad korunur", new DockItem("Benim.exe", "x") { Renamed = true }.Label == "Benim.exe" && new DockItem("WhatsApp.Root", "x").Label == "WhatsApp");
+}
+
+// Uygulama ikonları: küçük ikonun etrafındaki boş çerçeve atılır.
+{
+    byte[] Canvas(bool frame, int from, int to)
+    {
+        var px = new byte[64 * 64 * 4];
+        for (int y = 0; y < 64; y++)
+            for (int x = 0; x < 64; x++)
+                if ((frame && (x == 0 || y == 0 || x == 63 || y == 63)) || (x >= from && x < to && y >= from && y < to))
+                    px[(y * 64 + x) * 4 + 3] = 255;
+        return px;
+    }
+    var area = DeskWidgets.Docking.ShellIcon.Content(Canvas(true, 24, 40), 64, 64, out bool framed);
+    Verify("İkon: çerçeveli küçük resim bulunur", framed && area.X == 24 && area.Width == 16);
+    area = DeskWidgets.Docking.ShellIcon.Content(Canvas(false, 4, 60), 64, 64, out framed);
+    Verify("İkon: normal ikon olduğu gibi kırpılır", !framed && area.X == 4 && area.Width == 56);
+    area = DeskWidgets.Docking.ShellIcon.Content(Canvas(true, 4, 60), 64, 64, out framed);
+    Verify("İkon: büyük resimli çerçeve korunur", !framed && area.Width == 64);
+}
+
+// Başlat paneli: gruplar, son eklenenler ve çalıştır.
+{
+    var pins = new List<DockItem> { new("a", "a"), new("b", "b"), new("c", "c") };
+    StartPanel.AddToGroup(pins, pins[1], "group:1", "Oyunlar");
+    Verify("Grup: öğenin yerinde açılır", pins.Count == 3 && pins[1].Children?.Single().Id == "b" && pins[1].Label == "Oyunlar");
+    StartPanel.AddToGroup(pins, pins[0], "group:1");
+    Verify("Grup: var olan gruba eklenir", pins.Count == 2 && pins[0].Children!.Count == 2);
+    Verify("Grup: içindekiler sabitli sayılır", string.Concat(StartPanel.Flatten(pins).Select(p => p.Id)) == "bac");
+    StartPanel.Remove(pins, "b");
+    StartPanel.Remove(pins, "a");
+    Verify("Grup: boşalan grup silinir", pins.Count == 1 && pins[0].Id == "c");
+
+    var apps = new List<InstalledApp> { new("Yeni", "1"), new("Eski", "2") };
+    var today = new DateTime(2026, 12, 19);
+    var added = RecentApps.Pick(new[] { ("Yeni", today.AddDays(-1)), ("Eski", today.AddDays(-40)), ("Bilinmeyen", today) }, apps, today, 3);
+    Verify("Son eklenenler: yalnızca yeni ve listedekiler", added.Count == 1 && added[0].Id == "1");
+
+    Verify("Çalıştır: sistem programı bulunur", CommandEngine.Runnable("regedit")?.EndsWith("regedit.exe", StringComparison.OrdinalIgnoreCase) == true);
+    Verify("Çalıştır: sıradan yazı ve ağ yolu sayılmaz", CommandEngine.Runnable("merhaba dünya") is null && CommandEngine.Runnable(@"\\sunucu\pay") is null);
+}
+
 Console.WriteLine(failed == 0 ? "Tüm testler geçti." : $"{failed} test başarısız.");
 return failed == 0 ? 0 : 1;
 

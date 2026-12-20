@@ -237,6 +237,8 @@ public sealed partial class PanelWindow : Window
             _manager.Settings.DockAutoHide, on => { _manager.Settings.DockAutoHide = on; _manager.Save(); }));
         _body.Children.Add(Option("Windows görev çubuğunu gizle", "Yerini Dock alır. Başlat için Windows tuşu. Uygulamadan çıkınca geri gelir.",
             _manager.Settings.HideTaskbar, _manager.SetHideTaskbar));
+        _body.Children.Add(Option("Windows tuşu Başlat panelini açsın", "Windows menüsü yerine DeskWidgets paneli (Ctrl+Alt+B). Windows menüsü için Ctrl+Esc.",
+            _manager.Settings.StartWinKey, _manager.SetStartWinKey));
         _body.Children.Add(Option("Pano geçmişi", "Kopyalanan metinler (Ctrl+Alt+V). Yalnızca bellekte, uygulama kapanınca silinir.",
             _manager.Settings.ClipboardHistory, on => { _manager.Settings.ClipboardHistory = on; _manager.Save(); }));
         _body.Children.Add(Option("Tam ekranda gizle", "Oyun, film ya da sunum tam ekrandayken widget'lar kaybolur.",
@@ -257,6 +259,7 @@ public sealed partial class PanelWindow : Window
 
         _body.Children.Add(Heading("Kısayollar ve ipuçları"));
         _body.Children.Add(Text("Ctrl+Alt+K  ·  komut kutusu: uygulama aç, hesapla, hatırlatıcı kur, not ekle\n" +
+                                "Ctrl+Alt+B  ·  Başlat paneli\n" +
                                 "Ctrl+Alt+V  ·  pano geçmişi\n" +
                                 "Ctrl+Alt+X  ·  ekran görüntüsü    Ctrl+Alt+O  ·  ekrandaki yazıyı kopyala\n" +
                                 "Ctrl+Alt+U  ·  öndeki pencereyi üstte sabitle\n" +

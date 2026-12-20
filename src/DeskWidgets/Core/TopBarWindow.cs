@@ -420,6 +420,7 @@ public sealed class TopBarWindow : Window
         }
         void Separator() => list.Children.Add(new Border { Height = 1, Margin = new Thickness(4), Background = (Brush)FindResource("CardBorder") });
 
+        Add("Başlat paneli", StartPanel.Toggle);
         Add("Komut kutusu", _showCommands);
         Add("Widget paneli…", () => PanelWindow.Open(_manager));
         Add(_manager.Hidden ? "Widget'ları göster" : "Widget'ları gizle", () => _manager.SetHidden(!_manager.Hidden));

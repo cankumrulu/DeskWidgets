@@ -111,7 +111,7 @@ public sealed class ProcessList
             if (!string.IsNullOrWhiteSpace(description) && !description.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name = description.Trim();
         }
         catch (Exception ex) when (ex is FileNotFoundException or UnauthorizedAccessException) { }
-        return Names[exe] = name;
+        return Names[exe] = Core.AppNames.Clean(name);
     }
 
     /// <summary>Pencereli programa kapatma isteği yollar (kayıt sorabilir); penceresizi sonlandırır. Kaç süreç etkilendi döner.</summary>

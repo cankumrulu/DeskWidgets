@@ -42,7 +42,7 @@ DeskWidgets tek bir blok değil. Parçaları tepsi menüsünden ya da **Widget p
 | Space ile önizleme | Tepsi menüsü | Space tuşu eskisi gibi çalışır |
 | Ekran süresi | Tepsi menüsü → *Ekran süresini kaydet* | Kayıt durur |
 
-**Boşta kaynak kullanımı:** `~X MB RAM, %0-1 CPU`
+**Boşta kaynak kullanımı:** `~220–270 MB özel bellek, %1'in altında CPU`
 <!--
 ÖLÇ ve X'i doldur: yayın exe'si (publish\DeskWidgets.exe ya da kurulu sürüm; Debug derlemesi değil),
 açıldıktan 5 dakika sonra, hiçbir panel açık değilken. Görev Yöneticisi → Ayrıntılar →
@@ -64,6 +64,7 @@ Saat ve Tarih · Hava Durumu · Şu An Çalan (sarma, ses, şarkı sözleri) · 
 - **Claude Code ve Codex limitleri** (ilgili CLI ile oturum açtıysan).
 
 ### ⚡ Hızlı araçlar
+- **Başlat paneli:** arama (uygulama, dosya, Windows ayarları, çalıştır), gruplanabilen sabitlenenler (sürükleyip sıralanır), son eklenenler, uygulama başına son açılan dosyalar, hesap ve güç seçenekleri, sık kullanılanlar, son dosyalar, tüm uygulamalar, hızlı araçlar, saat, mini takvim, müzik denetimi, işlemci/bellek durumu, buzlu cam (boyut, ikonlar, konum, zemin, köşeler ve her bölüm özelleştirilir), günün ajandası ve güç düğmeleri. İstersen `Windows` tuşu da bunu açar (varsayılan kapalı).
 - **Komut kutusu:** uygulama ve dosya ara, hesap yap (`250*18%`), `hatırlat 18:30 spor`, `not …`, `yap …`, `bul …`, `ara …`
 - **Pano geçmişi:** metin, bağlantı ve resim; sabitleme ve türe göre süzme.
 - **Raf:** dosyaları geçici olarak bırak, topluca taşı/kopyala, resimleri PNG/JPG'ye çevir, küçült ya da PDF yap.
@@ -84,6 +85,7 @@ Vurgu ve kart rengi (özel renk dahil), üst çubuk/Dock zemini, köşe yuvarlak
 
 | Kısayol | İşlev |
 |---|---|
+| `Ctrl+Alt+B` | Başlat paneli (istenirse `Windows` tuşu) |
 | `Ctrl+Alt+P` | Üst panel |
 | `Ctrl+Alt+K` | Komut kutusu |
 | `Ctrl+Alt+V` | Pano geçmişi |

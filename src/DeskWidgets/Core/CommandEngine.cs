@@ -12,7 +12,11 @@ using DeskWidgets.Widgets.Robot;
 namespace DeskWidgets.Core;
 
 /// <summary>Komut kutusundaki bir satır.</summary>
-public sealed record Command(string Icon, string Title, string Detail, Action Run);
+public sealed record Command(string Icon, string Title, string Detail, Action Run)
+{
+    /// <summary>Satır bir uygulama, dosya ya da klasör açıyorsa kimliği (AppsFolder adı ya da yol); sabitlenebilir.</summary>
+    public string? Target { get; init; }
+}
 
 /// <summary>Yazılan metni komut önerilerine çevirir. Öneri yalnızca Enter ya da tıklamayla çalışır.</summary>
 public sealed class CommandEngine
@@ -27,7 +31,7 @@ public sealed class CommandEngine
         _assistant = assistant;
     }
 
-    public IReadOnlyList<Command> Query(string input, IReadOnlyList<InstalledApp> apps)
+    public IReadOnlyList<Command> Query(string input, IReadOnlyList<InstalledApp> apps, int limit = 8)
     {
         var text = input.Trim();
         if (text.Length == 0) return Examples();
@@ -77,14 +81,38 @@ public sealed class CommandEngine
             .ThenBy(a => a.Name.Length)
             .Take(6)
             .Select(a => new Command("", a.Name, "Uygulamayı aç",
-                () => Start("explorer.exe", $"shell:AppsFolder\\{a.Id}"))));
+                () => Start("explorer.exe", $"shell:AppsFolder\\{a.Id}")) { Target = a.Id }));
+
+        // Windows ayar sayfaları.
+        if (text.Length >= 2)
+            results.AddRange(WindowsSettings.Pages
+                .Where(p => Contains(p.Name, text) || (text.Length >= 3 && Contains(p.Words, text)))
+                .OrderByDescending(p => p.Name.StartsWith(text, true, Tr))
+                .Take(3)
+                .Select(p => new Command("\uE713", p.Name, "Windows ayarı", () => Start(p.Uri))));
+
+        // Çalıştır penceresi gibi: tam yol ya da program adı (regedit, cmd, services.msc).
+        if (Runnable(text) is { } program)
+            results.Add(new Command("\uE756", $"Çalıştır: {text}", program, () => Start(program)) { Target = program });
 
         // Dosya adıyla da eşleşenler (en fazla 3), uygulamalardan sonra ve web aramasından önce.
         if (text.Length >= 3)
             results.AddRange(FileIndex.Search(FileIndex.Ready, text, 3).Select(FileCommand));
 
         if (results.Count == 0 || word is not ("ara" or "g")) results.Add(Search(text));
-        return results.Take(8).ToList();
+        return results.Take(limit).ToList();
+    }
+
+    /// <summary>Yazılan şey var olan bir yol ya da bilinen bir program adıysa tam yolu.</summary>
+    public static string? Runnable(string text)
+    {
+        if (text.Length < 2 || text.StartsWith(@"\\", StringComparison.Ordinal) || text.IndexOfAny(Path.GetInvalidPathChars()) >= 0) return null;
+        if (Path.IsPathFullyQualified(text)) return File.Exists(text) || Directory.Exists(text) ? text : null;
+        if (text.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
+        var names = Path.HasExtension(text) ? new[] { text } : new[] { text + ".exe", text + ".msc", text + ".cpl" };
+        var folders = new[] { Environment.SystemDirectory, Environment.GetFolderPath(Environment.SpecialFolder.Windows) };
+        return folders.SelectMany(folder => names.Select(n => Path.Combine(folder, n)))
+            .FirstOrDefault(path => Path.GetExtension(path).ToLowerInvariant() is ".exe" or ".msc" or ".cpl" && File.Exists(path));
     }
 
     private static Command FileCommand(FileEntry file)
@@ -92,7 +120,7 @@ public sealed class CommandEngine
         var parent = Path.GetDirectoryName(file.Path) ?? "";
         var where = Path.GetFileName(parent) is { Length: > 0 } leaf ? leaf : parent;
         return new Command(file.IsFolder ? "\uE8B7" : "\uE8A5", file.Name, $"{(file.IsFolder ? "Klasör" : "Dosya")}  ·  {where}  ·  {file.Modified:d MMM yyyy}",
-            () => Start(file.Path));
+            () => Start(file.Path)) { Target = file.Path };
     }
 
     private void AddBuiltIns(List<Command> results, string text)
@@ -108,6 +136,7 @@ public sealed class CommandEngine
                     _assistant.SetKeepAwake(!_assistant.KeepAwake);
                     ToastWindow.Show("Uyanık tut", _assistant.KeepAwake ? "Açık: ekran kapanmayacak." : "Kapalı.");
                 }),
+            new("\uE80F", "Başlat paneli", "Ctrl+Alt+B  ·  sabitlenenler, tüm uygulamalar, güç düğmeleri", StartPanel.Toggle),
             new("\uE71D", "Üst panel", "Ctrl+Alt+P  ·  müzik, takvim, pano, raf, ekran görüntüleri, denetim", () => IslandWindow.Toggle()),
             new("\uE8F1", "Raf", "Ctrl+Alt+R  ·  dosyaları geçici olarak bırak, sürükle, kopyala, taşı", () => ShelfWindow.Toggle(_manager)),
             new("\uE7C8", "Ekran görüntüleri paneli", "Son görüntüler; kopyala, aç, JPG'ye çevir, rafa ekle", () => ScreenPanel.Toggle(_manager)),

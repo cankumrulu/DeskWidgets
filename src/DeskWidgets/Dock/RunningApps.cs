@@ -50,7 +50,7 @@ public static class RunningApps
         {
             var title = new StringBuilder(100);
             GetWindowText(window, title, title.Capacity);
-            return title.ToString();
+            return Core.AppNames.Clean(title.ToString());
         }
         if (Names.TryGetValue(exe, out var name)) return name;
         name = Path.GetFileNameWithoutExtension(exe);
@@ -64,7 +64,7 @@ public static class RunningApps
         {
             // Süreç bu arada güncellenmiş ya da silinmiş olabilir.
         }
-        return Names[exe] = name;
+        return Names[exe] = Core.AppNames.Clean(name);
     }
 
     private static string ExePath(int processId)

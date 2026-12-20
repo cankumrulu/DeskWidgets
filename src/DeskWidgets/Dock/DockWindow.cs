@@ -26,7 +26,7 @@ public sealed class DockWindow : Window
 
     private sealed record Entry(DockItem? Pinned, RunningApp? Running)
     {
-        public string Name => Pinned?.Name ?? Running!.Name;
+        public string Name => Pinned?.Label ?? Running!.Name;
     }
 
     /// <summary>Ekrandaki bir ikon. Açık/kapalı durumu değişince ikon yeniden oluşturulmaz, yalnızca güncellenir.</summary>
@@ -83,7 +83,8 @@ public sealed class DockWindow : Window
         Width = 400;
         AllowDrop = true;
 
-        // 256 px ikonlar küçültülürken tırtıklanmasın.
+        // İkonlar büyütme boyutuna indirilmiş olarak gelir; kalan küçültme yumuşak kalsın.
+        UseLayoutRounding = true;
         RenderOptions.SetBitmapScalingMode(_icons, BitmapScalingMode.HighQuality);
 
         var shelf = new Border
@@ -198,7 +199,7 @@ public sealed class DockWindow : Window
         (app.ExePath.Length > 0 && TargetPath(item.Id).Equals(app.ExePath, StringComparison.OrdinalIgnoreCase)) ||
         item.Id.Equals(app.Key, StringComparison.OrdinalIgnoreCase) ||
         item.Id.Equals(app.ExePath, StringComparison.OrdinalIgnoreCase) ||
-        item.Name.Equals(app.Name, StringComparison.OrdinalIgnoreCase) ||
+        item.Label.Equals(app.Name, StringComparison.OrdinalIgnoreCase) ||
         (item.Id.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && app.ExePath.Length > 0 &&
          Path.GetFileName(item.Id).Equals(Path.GetFileName(app.ExePath), StringComparison.OrdinalIgnoreCase));
 
@@ -286,6 +287,12 @@ public sealed class DockWindow : Window
         var holder = Holder(art, Dot(), "Başlat");
         holder.MouseLeftButtonUp += (_, _) =>
         {
+            // Windows tuşu panele bağlandıysa Dock düğmesi de onu açar.
+            if (_manager.Settings.StartWinKey)
+            {
+                StartPanel.Toggle();
+                return;
+            }
             const byte windows = 0x5B;
             keybd_event(windows, 0, 0, UIntPtr.Zero);
             keybd_event(windows, 0, 0x2, UIntPtr.Zero);
@@ -293,10 +300,13 @@ public sealed class DockWindow : Window
         return holder;
     }
 
+    /// <summary>İkon, üzerine gelince ulaştığı en büyük boyuta göre hazırlanır.</summary>
+    private System.Windows.Media.Imaging.BitmapSource? Art(System.Windows.Media.Imaging.BitmapSource? icon) => ShellIcon.Fit(icon, IconSize * (1 + Magnify));
+
     private FrameworkElement TrashButton()
     {
         _trashFull = TrashCount() > 0;
-        _trash = new Image { Source = ShellIcon.Get(RecycleBin, fresh: true), Width = IconSize, Height = IconSize };
+        _trash = new Image { Source = Art(ShellIcon.Get(RecycleBin, fresh: true)), Width = IconSize, Height = IconSize };
         var holder = Holder(_trash, Dot(), "Geri Dönüşüm Kutusu");
         holder.MouseLeftButtonUp += (_, _) => OpenTrash();
         holder.MouseRightButtonUp += (_, e) =>
@@ -322,7 +332,7 @@ public sealed class DockWindow : Window
         bool full = TrashCount() > 0;
         if (_trash is null || full == _trashFull) return;
         _trashFull = full;
-        _trash.Source = ShellIcon.Get(RecycleBin, fresh: true);
+        _trash.Source = Art(ShellIcon.Get(RecycleBin, fresh: true));
     }
 
     private static long TrashCount()
@@ -343,7 +353,7 @@ public sealed class DockWindow : Window
                 Text = "\uE71D", FontFamily = (FontFamily)Application.Current.FindResource("IconFont"), FontSize = IconSize * 0.65,
                 Foreground = Brushes.White, Width = IconSize, Height = IconSize, TextAlignment = TextAlignment.Center,
             }
-            : new Image { Source = image, Width = IconSize, Height = IconSize };
+            : new Image { Source = Art(image), Width = IconSize, Height = IconSize };
         art.RenderTransform = new TranslateTransform();
 
         var dot = Dot();

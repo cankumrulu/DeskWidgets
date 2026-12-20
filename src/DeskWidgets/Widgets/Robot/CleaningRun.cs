@@ -114,7 +114,7 @@ public sealed class CleaningRun
                     area.Top + area.Height * 0.14 + (i / columns + random.NextDouble() * 0.5) * area.Height * 0.6 / rows);
 
             var stack = new StackPanel { Width = 80, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(1, 1) };
-            stack.Children.Add(new Image { Source = ShellIcon.Get(item.Path), Width = 42, Height = 42 });
+            stack.Children.Add(new Image { Source = ShellIcon.Fit(ShellIcon.Get(item.Path), 42), Width = 42, Height = 42 });
             stack.Children.Add(new TextBlock
             {
                 Text = Path.GetFileName(item.Path), Foreground = Brushes.White, FontSize = 11,

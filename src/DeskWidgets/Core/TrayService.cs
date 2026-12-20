@@ -80,6 +80,7 @@ public sealed class TrayService : IDisposable
         };
         menu.Items.Add(calendarAlerts);
 
+        menu.Items.Add("Başlat paneli  (Ctrl+Alt+B)", null, (_, _) => StartPanel.Toggle());
         menu.Items.Add("Üst panel", null, (_, _) => IslandWindow.Toggle());
         menu.Items.Add("Hoş geldin turu", null, (_, _) => WelcomeWindow.Open());
         menu.Items.Add("Raf", null, (_, _) => ShelfWindow.Toggle(manager));

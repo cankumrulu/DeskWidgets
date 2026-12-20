@@ -8,7 +8,7 @@ public sealed class HotkeyService : IDisposable
 {
     private const int WmHotkey = 0x0312;
     private const uint ModAlt = 0x1, ModControl = 0x2, ModNoRepeat = 0x4000;
-    public const uint KeyW = 0x57, KeyK = 0x4B, KeyX = 0x58, KeyO = 0x4F, KeyU = 0x55, KeyV = 0x56, KeyR = 0x52, KeyP = 0x50;
+    public const uint KeyW = 0x57, KeyK = 0x4B, KeyX = 0x58, KeyO = 0x4F, KeyU = 0x55, KeyV = 0x56, KeyR = 0x52, KeyP = 0x50, KeyB = 0x42;
     private const int Id = 1;
 
     private readonly HwndSource _source;

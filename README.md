@@ -44,7 +44,7 @@ DeskWidgets is not one monolithic block. Switch parts off from the tray menu or 
 | Space preview | Tray menu → *Space ile önizleme* | Space behaves as usual |
 | Screen time | Tray menu → *Ekran süresini kaydet* | Tracking stops |
 
-**Idle resource use:** `~X MB RAM, 0-1% CPU`
+**Idle resource use:** `~220–270 MB private memory, under 1% CPU`
 <!--
 MEASURE and replace X: use the release exe (publish\DeskWidgets.exe or the installed one, not a Debug build),
 5 minutes after start, with no panel open. Task Manager → Details → "Memory (active private working set)";
@@ -65,6 +65,7 @@ Clock & date · Weather · Now playing (seek, volume, lyrics) · CPU / RAM · To
 - **Claude Code and Codex usage limits** (if you are signed in to those CLIs).
 
 ### ⚡ Quick tools
+- **Start panel:** search (apps, files, Windows settings, run commands), pinned apps, folders and files with groups (drag to reorder), recently added apps, per-app recent files (jump lists), account and power options, frequently used apps, recent files, all apps, quick tools, clock, mini calendar, media controls, CPU/RAM status, frosted glass (size, icons, position, background, corners and every section are customisable), today's agenda and power buttons. It can take over the `Windows` key (off by default).
 - **Command box:** find apps and files, calculate (`250*18%`), set reminders (`hatırlat 18:30 spor`), add notes (`not …`) and tasks (`yap …`), find files (`bul …`), search the web (`ara …`). Command words are Turkish.
 - **Clipboard history:** text, links and images; pin and filter by type.
 - **Shelf:** park files, move or copy them together, convert images to PNG/JPG, shrink them or merge into a PDF.
@@ -85,6 +86,7 @@ Accent and card colour (custom colours too), top bar/Dock background, corner rad
 
 | Shortcut | Action |
 |---|---|
+| `Ctrl+Alt+B` | Start panel (optionally the `Windows` key) |
 | `Ctrl+Alt+P` | Top panel |
 | `Ctrl+Alt+K` | Command box |
 | `Ctrl+Alt+V` | Clipboard history |

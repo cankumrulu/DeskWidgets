@@ -63,8 +63,11 @@ public sealed class CommandWindow : Window
         Loaded += async (_, _) =>
         {
             Update();
+            var files = FileIndex.GetAsync();
             _apps = await AppIndex.GetAsync();
             Update();
+            await files; // Dizin hazır olunca yazılmış arama yenilenir.
+            if (!_closing) Update();
         };
     }
 

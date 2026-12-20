@@ -3,15 +3,39 @@ using System.Text;
 
 namespace DeskWidgets.Core;
 
-public sealed record FileEntry(string Name, string Path, bool IsFolder, DateTime Modified)
+public sealed class FileEntry
 {
+    private readonly string _folder;
+
+    public FileEntry(string name, string path, bool isFolder, DateTime modified)
+        : this(modified, System.IO.Path.GetDirectoryName(path) ?? "", name, isFolder)
+    {
+    }
+
+    private FileEntry(DateTime modified, string folder, string name, bool isFolder)
+    {
+        _folder = folder;
+        Name = name;
+        IsFolder = isFolder;
+        Modified = modified;
+        var folded = FileIndex.Fold(name);
+        Folded = folded == name ? name : folded; // Aynıysa ikinci bir kopya tutulmaz.
+    }
+
+    /// <summary>Aynı klasördeki girdiler klasör yolunu paylaşır; yüz binlerce dosyada bellek buradan kazanılır.</summary>
+    public static FileEntry In(string folder, string name, bool isFolder, DateTime modified) => new(modified, folder, name, isFolder);
+
+    public string Name { get; }
+    public string Path => System.IO.Path.Join(_folder, Name);
+    public bool IsFolder { get; }
+    public DateTime Modified { get; }
     /// <summary>Aksansız küçük harfli ad; taramada bir kez hesaplanır, her aramada tekrar hesaplanmaz.</summary>
-    public string Folded { get; } = FileIndex.Fold(Name);
+    public string Folded { get; }
 }
 
 /// <summary>
 /// Komut kutusundaki dosya arama: kullanıcının kendi klasörlerini (Masaüstü, Belgeler, İndirilenler, Resimler,
-/// Videolar, Müzik) arka planda bir kez tarar ve ada göre arar. Yalnızca dosya adı ve yolu tutulur; içerik okunmaz.
+/// Videolar, Müzik) arka planda tarar ve ada göre arar. Yalnızca dosya adı ve yolu tutulur; içerik okunmaz.
 /// </summary>
 public static class FileIndex
 {
@@ -73,7 +97,7 @@ public static class FileIndex
             if (entries.Count >= MaxEntries) return;
             var isFolder = info.Attributes.HasFlag(FileAttributes.Directory);
             if (isFolder && (SkippedFolders.Contains(info.Name) || info.Attributes.HasFlag(FileAttributes.ReparsePoint))) continue;
-            entries.Add(new FileEntry(info.Name, info.FullName, isFolder, info.LastWriteTime));
+            entries.Add(FileEntry.In(folder, info.Name, isFolder, info.LastWriteTime));
             if (isFolder && depth < MaxDepth) Walk(info.FullName, depth + 1, entries);
         }
     }

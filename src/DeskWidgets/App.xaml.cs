@@ -19,6 +19,7 @@ public partial class App : Application
     private DockWindow? _dock;
     private ClipboardHistoryService? _clipboard;
     private SpacePreviewService? _spacePreview;
+    private WinKeyService? _winKey;
     private TaskbarHider? _taskbar;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -106,13 +107,24 @@ public partial class App : Application
         _toolHotkeys.Add(new HotkeyService(HotkeyService.KeyR, () => ShelfWindow.Toggle(_manager)));
         IslandWindow.Configure(_manager, _assistant, _clipboard);
         _toolHotkeys.Add(new HotkeyService(HotkeyService.KeyP, () => IslandWindow.Toggle()));
+        StartPanel.Configure(_manager, commands);
+        _toolHotkeys.Add(new HotkeyService(HotkeyService.KeyB, StartPanel.Toggle));
+        _winKey = new WinKeyService(() => _manager.Settings.StartWinKey, StartPanel.Toggle);
+        _manager.Changed += _winKey.Sync;
         _spacePreview = new SpacePreviewService(() => _manager.Settings.SpacePreview, PreviewWindow.Open);
         WelcomeWindow.ShowOnce(_manager);
         UsageService.Configure(_manager);
         ScreenTime.Shared.Start(() => _manager.Settings.ScreenTimeEnabled);
         CalendarFeed.Configure(_manager);
         _ = FileIndex.GetAsync();
-        _ = AppIndex.GetAsync(); // Komut kutusu ilk açılışta beklemesin.
+        _ = WarmUpAsync(); // Komut kutusu ve Başlat paneli ilk açılışta beklemesin.
+    }
+
+    /// <summary>Uygulama listesini ve ikonlarını arka planda önceden okur.</summary>
+    private static async Task WarmUpAsync()
+    {
+        var apps = await AppIndex.GetAsync();
+        ShellIcon.LoadInBackground(apps.Select(a => $"shell:AppsFolder\\{a.Id}").ToList(), (_, _) => { });
     }
 
     private void ExitApp()
@@ -136,6 +148,7 @@ public partial class App : Application
         _assistant?.Dispose();
         _clipboard?.Dispose();
         _spacePreview?.Dispose();
+        _winKey?.Dispose();
         ScreenTime.Shared.Stop();
         if (_ownsMutex) _mutex?.ReleaseMutex();
         _mutex?.Dispose();

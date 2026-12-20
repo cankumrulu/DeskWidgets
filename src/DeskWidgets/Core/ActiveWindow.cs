@@ -52,7 +52,7 @@ public sealed class ActiveWindow
             // Yönetici süreçlerinin dosya bilgisi okunamaz; süreç adı yeter.
         }
         if (_names.Count > 200) _names.Clear();
-        return _names[processId] = name;
+        return _names[processId] = AppNames.Clean(name);
     }
 
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();

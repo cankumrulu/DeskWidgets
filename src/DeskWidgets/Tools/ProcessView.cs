@@ -184,7 +184,7 @@ public sealed class ProcessView : UserControl
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var icon = new Image { Width = 22, Height = 22, Source = entry.Exe.Length > 0 ? ShellIcon.Get(entry.Exe) : null, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+            var icon = new Image { Width = 22, Height = 22, Source = entry.Exe.Length > 0 ? ShellIcon.Fit(ShellIcon.Get(entry.Exe), 22) : null, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = entry.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock { Text = entry.Source + (entry.CanToggle ? "" : " · değiştirmek için yönetici gerekir"), FontSize = 10.5, Opacity = 0.55, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -310,7 +310,7 @@ public sealed class ProcessView : UserControl
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(72) });
-            var icon = new Image { Width = 22, Height = 22, Source = ShellIcon.Get(exe), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+            var icon = new Image { Width = 22, Height = 22, Source = ShellIcon.Fit(ShellIcon.Get(exe), 22), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = AppName(exe), FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             var share = new Grid { Height = 4, Margin = new Thickness(0, 4, 0, 0) };
@@ -340,7 +340,7 @@ public sealed class ProcessView : UserControl
             if (!string.IsNullOrWhiteSpace(description) && description.Length <= 40) name = description.Trim();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        return AppNames[exe] = name;
+        return AppNames[exe] = Core.AppNames.Clean(name);
     }
 
     private bool IsSelected(ProcessGroup group) =>
@@ -411,7 +411,7 @@ public sealed class ProcessView : UserControl
             _confirmAll = false;
             Refresh();
         };
-        var icon = new Image { Width = 22, Height = 22, Source = ShellIcon.Get(group.Exe), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+        var icon = new Image { Width = 22, Height = 22, Source = ShellIcon.Fit(ShellIcon.Get(group.Exe), 22), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock { Text = group.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
         text.Children.Add(new TextBlock { Text = reason, FontSize = 10.5, Opacity = 0.6, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -438,7 +438,7 @@ public sealed class ProcessView : UserControl
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var icon = new Image { Width = 24, Height = 24, Source = ShellIcon.Get(group.Exe), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+        var icon = new Image { Width = 24, Height = 24, Source = ShellIcon.Fit(ShellIcon.Get(group.Exe), 24), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
         RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
 
         var name = new StackPanel { VerticalAlignment = VerticalAlignment.Center };

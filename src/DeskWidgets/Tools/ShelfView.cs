@@ -141,7 +141,7 @@ public sealed class ShelfView : UserControl
             FontSize = 11, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxHeight = 30, TextTrimming = TextTrimming.CharacterEllipsis,
         };
         var stack = new StackPanel { Width = 84, Background = Brushes.Transparent, ToolTip = path };
-        stack.Children.Add(new Image { Source = ShellIcon.Get(path), Width = 40, Height = 40, Margin = new Thickness(0, 6, 0, 4) });
+        stack.Children.Add(new Image { Source = ShellIcon.Fit(ShellIcon.Get(path), 40), Width = 40, Height = 40, Margin = new Thickness(0, 6, 0, 4) });
         stack.Children.Add(name);
 
         var remove = new Button

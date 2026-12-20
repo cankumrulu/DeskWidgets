@@ -37,6 +37,14 @@ public sealed class WelcomeWindow : Window
                 "Sağ üstteki iğne düğmesi paneli açık tutar. Rafa dosya sürüklerken ya da bir şeyi panodan başka pencereye taşırken işe yarar.",
                 "Üst çubuktaki panel simgesine tıklayarak ya da tepsi menüsündeki \"Üst panel\" ile de açabilirsin.",
             }, "Ctrl+Alt+P"),
+        new("\uE80F", "Başlat paneli",
+            "Windows menüsü yerine kendi panelin: uygulamalar, arama, ajanda ve güç düğmeleri bir arada.",
+            new[]
+            {
+                "Ctrl+Alt+B ile açılır. Yazmaya başlayınca uygulama ve dosya arar, hesap yapar; Enter seçileni açar.",
+                "Uygulamaya ya da dosyaya sağ tıklayıp sabitle, \"+ Ekle\" ile klasör seç; karoları sürükleyerek sırala, sağ tıkla grup yap. Sağda saat, takvim, müzik ve sistem durumu; palet düğmesiyle görünümü ve bölümleri ayarla. Altta sık kullandıkların ve son dosyaların durur.",
+                "Panel → Genel'den açarsan Windows tuşu da bu paneli açar. Windows'un kendi menüsü Ctrl+Esc ile yine gelir.",
+            }, "Ctrl+Alt+B"),
         new("", "Komut kutusu",
             "Ekranın ortasında açılan tek satırlık bir kutu. Yazmaya başla, sonuçlar altında listelenir; Enter ile çalıştır.",
             new[]

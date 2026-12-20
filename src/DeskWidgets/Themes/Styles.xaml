@@ -98,6 +98,11 @@
         </Setter>
     </Style>
 
+    <!-- 256 px ikonlar küçültülürken tırtıklanmasın. -->
+    <Style TargetType="Image">
+        <Setter Property="RenderOptions.BitmapScalingMode" Value="HighQuality" />
+    </Style>
+
     <!-- Listede tıklanabilir tek satır -->
     <Style x:Key="RowButton" TargetType="Button">
         <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />

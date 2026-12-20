@@ -121,7 +121,8 @@ public sealed class SystemStats
 
         _processTimes = times;
         _processTime = time;
-        return apps.Values.OrderByDescending(p => p.Cpu).ThenByDescending(p => p.Memory).Take(count).ToList();
+        return apps.Values.OrderByDescending(p => p.Cpu).ThenByDescending(p => p.Memory).Take(count)
+            .Select(p => p with { Name = Core.AppNames.Clean(p.Name) }).ToList();
     }
 
     [StructLayout(LayoutKind.Sequential)]

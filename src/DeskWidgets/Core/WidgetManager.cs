@@ -193,6 +193,13 @@ public sealed class WidgetManager
         Changed?.Invoke();
     }
 
+    public void SetStartWinKey(bool enabled)
+    {
+        Settings.StartWinKey = enabled;
+        Save();
+        Changed?.Invoke();
+    }
+
     public void SetTopBar(bool enabled)
     {
         Settings.TopBar = enabled;

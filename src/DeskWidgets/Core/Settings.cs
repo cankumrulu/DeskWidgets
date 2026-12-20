@@ -19,9 +19,45 @@ public sealed class WidgetConfig
 /// <summary>Bir düzendeki tek widget'ın yeri. İçerik (not, liste) düzene dahil değildir.</summary>
 public sealed record ProfileItem(string Id, string Type, double Left, double Top, double Opacity, bool Topmost);
 
-public sealed record DockItem(string Name, string Id);
+public sealed record DockItem(string Name, string Id)
+{
+    /// <summary>Kullanıcının verdiği ad olduğu gibi gösterilir; diğerleri sadeleştirilir.</summary>
+    public bool Renamed { get; init; }
+
+    /// <summary>Başlat panelindeki grup karosunun içindekiler; tek öğede null.</summary>
+    public List<DockItem>? Children { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Label => Renamed ? Name : AppNames.Clean(Name);
+}
 
 public sealed record Reminder(DateTime When, string Text);
+
+/// <summary>Başlat panelinin görünümü.</summary>
+public sealed class StartLook
+{
+    /// <summary>0 küçük, 1 orta, 2 büyük.</summary>
+    public int Size { get; set; } = 1;
+    public int Icons { get; set; } = 1;
+    public bool Left { get; set; }
+    /// <summary>Boş = koyu, "card" = temanın kart rengi, "accent" = vurgu tonu.</summary>
+    public string Background { get; set; } = "";
+    /// <summary>0 opak, 1 hafif saydam, 2 saydam.</summary>
+    public int Glass { get; set; }
+    public bool Frequent { get; set; } = true;
+    public bool Recent { get; set; } = true;
+    public bool Agenda { get; set; } = true;
+    public bool Greeting { get; set; } = true;
+    public bool Clock { get; set; } = true;
+    public bool Calendar { get; set; } = true;
+    public bool Media { get; set; } = true;
+    public bool System { get; set; } = true;
+    public bool Tools { get; set; } = true;
+    /// <summary>0 keskin, 1 yumuşak, 2 yuvarlak.</summary>
+    public int Corners { get; set; } = 1;
+    /// <summary>Alt şeritte gösterilen klasörler.</summary>
+    public List<string> Folders { get; set; } = new() { "documents", "downloads", "pictures" };
+}
 
 public sealed class AppSettings
 {
@@ -55,6 +91,15 @@ public sealed class AppSettings
     /// <summary>Dock'a sabitlenenler; null ise ilk açılışta varsayılanlar eklenir.</summary>
     public List<DockItem>? DockItems { get; set; }
     public bool ClipboardHistory { get; set; } = true;
+
+    /// <summary>Windows tuşu Windows menüsü yerine Başlat panelini açsın.</summary>
+    public bool StartWinKey { get; set; }
+
+    /// <summary>Başlat panelinde sabitlenenler; null ise Dock'takiler gösterilir.</summary>
+    public List<DockItem>? StartPins { get; set; }
+    public StartLook StartLook { get; set; } = new();
+    /// <summary>Başlat'ta "Bu listeden kaldır" denen sık kullanılan ve son dosyalar.</summary>
+    public List<string>? StartHidden { get; set; }
 
     /// <summary>Raftaki dosya yolları. Dosyaların kendisi değil, yalnızca yolları tutulur.</summary>
     public List<string> Shelf { get; set; } = new();
