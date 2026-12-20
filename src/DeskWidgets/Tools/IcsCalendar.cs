@@ -9,7 +9,7 @@ public sealed record CalendarEvent(string Title, DateTime Start, DateTime End, b
 
 /// <summary>
 /// iCalendar (.ics) okuyucu: Google/Outlook "gizli adres" takvimleri için. Yinelenen olayları (RRULE: günlük, haftalık,
-/// aylık, yıllık; INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY), istisnaları (EXDATE), değişen tekil örnekleri (RECURRENCE-ID),
+/// aylık, yıllık, saatlik, dakikalık; INTERVAL, COUNT, UNTIL, BY… kuralları, WKST), istisnaları (EXDATE), değişen tekil örnekleri (RECURRENCE-ID),
 /// saat dilimlerini (TZID, UTC) ve tüm gün olaylarını çözer.
 /// </summary>
 public static class IcsCalendar
@@ -88,6 +88,15 @@ public static class IcsCalendar
             }
         }
         return result.OrderBy(x => x.Start).ThenBy(x => x.Title).ToList();
+    }
+
+    /// <summary>Takvimin kendi adı (X-WR-CALNAME); yoksa null.</summary>
+    public static string? CalendarName(string ics)
+    {
+        var line = Unfold(ics).FirstOrDefault(l => l.StartsWith("X-WR-CALNAME", StringComparison.OrdinalIgnoreCase));
+        if (line is null || ParseLine(line) is not { } prop) return null;
+        var name = Unescape(prop.Value).Replace('\n', ' ').Trim();
+        return name.Length == 0 ? null : name.Length > 40 ? name[..40] + "…" : name;
     }
 
     // ---- Satır ve blok işleme ----
@@ -232,68 +241,139 @@ public static class IcsCalendar
         var byDay = parts.TryGetValue("BYDAY", out var bd)
             ? bd.Split(',').Select(ParseByDay).Where(x => x.Day.HasValue).Select(x => (x.Ordinal, Day: x.Day!.Value)).ToList()
             : new List<(int Ordinal, DayOfWeek Day)>();
-        var byMonthDay = parts.TryGetValue("BYMONTHDAY", out var bm) ? bm.Split(',').Select(s => int.TryParse(s, out var n) ? n : 0).Where(n => n != 0).ToList() : new List<int>();
-        var byMonth = parts.TryGetValue("BYMONTH", out var bmo) ? bmo.Split(',').Select(s => int.TryParse(s, out var n) ? n : 0).Where(n => n > 0).ToList() : new List<int>();
+        List<int> Numbers(string key) => parts.TryGetValue(key, out var text)
+            ? text.Split(',').Select(s => int.TryParse(s, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) ? n : 0).Where(n => n != 0).ToList()
+            : new List<int>();
+        var byMonthDay = Numbers("BYMONTHDAY");
+        var byMonth = Numbers("BYMONTH");
+        var bySetPos = Numbers("BYSETPOS");
+        var byWeekNo = Numbers("BYWEEKNO");
+        var byYearDay = Numbers("BYYEARDAY");
+        var weekStart = parts.TryGetValue("WKST", out var wk) && Days.TryGetValue(wk.Trim().ToUpperInvariant(), out var first) ? first : DayOfWeek.Monday;
+
+        if (freq is "HOURLY" or "MINUTELY")
+        {
+            foreach (var at in ExpandShort()) yield return at;
+            yield break;
+        }
         if (freq is not ("DAILY" or "WEEKLY" or "MONTHLY" or "YEARLY")) yield break;
 
         var time = start.TimeOfDay;
         var firstDay = start.Date;
-        var weekOne = firstDay.AddDays(-(((int)firstDay.DayOfWeek + 6) % 7)); // Pazartesi başlangıçlı hafta.
-        int produced = 0;
-        int guard = 0;
-        for (var day = firstDay; guard < 40000; day = day.AddDays(1), guard++)
-        {
-            var at = day + time;
-            if (until is { } limit && at > limit) yield break;
-            if (at > windowEnd) yield break;
-            if (!Matches(day)) continue;
-            produced++;
-            if (produced > count) yield break;
-            if (at >= windowStart) yield return at;
-        }
+        DateTime WeekOf(DateTime d) => d.AddDays(-(((int)d.DayOfWeek - (int)weekStart + 7) % 7));
 
-        bool Matches(DateTime d)
+        int produced = 0;
+        for (int period = 0; period < 40000; period++)
         {
-            if (byMonth.Count > 0 && !byMonth.Contains(d.Month)) return false;
+            // Dönem (gün, hafta, ay, yıl) içindeki uygun günler; BYSETPOS bu kümenin içinden seçer.
+            DateTime periodStart;
+            List<DateTime> days;
+            int step = checked(period * interval);
             switch (freq)
             {
                 case "DAILY":
-                    return (d - firstDay).Days % interval == 0 && (byDay.Count == 0 || byDay.Any(x => x.Day == d.DayOfWeek));
+                    periodStart = firstDay.AddDays(step);
+                    days = new List<DateTime>();
+                    if (byDay.Count == 0 || byDay.Any(x => x.Day == periodStart.DayOfWeek))
+                        if (byMonthDay.Count == 0 || MatchesDayNumber(periodStart)) days.Add(periodStart);
+                    break;
                 case "WEEKLY":
-                {
-                    int weeks = (d.AddDays(-(((int)d.DayOfWeek + 6) % 7)) - weekOne).Days / 7;
-                    if (weeks % interval != 0) return false;
-                    return byDay.Count == 0 ? d.DayOfWeek == start.DayOfWeek : byDay.Any(x => x.Day == d.DayOfWeek);
-                }
+                    periodStart = WeekOf(firstDay).AddDays(checked(step * 7));
+                    days = Range(periodStart, 7).Where(d => byDay.Count == 0 ? d.DayOfWeek == start.DayOfWeek : byDay.Any(x => x.Day == d.DayOfWeek)).ToList();
+                    break;
                 case "MONTHLY":
-                {
-                    int months = (d.Year - start.Year) * 12 + d.Month - start.Month;
-                    if (months < 0 || months % interval != 0) return false;
-                    return MatchesMonthDay(d);
-                }
+                    periodStart = new DateTime(start.Year, start.Month, 1).AddMonths(step);
+                    days = Range(periodStart, DateTime.DaysInMonth(periodStart.Year, periodStart.Month)).Where(MatchesMonthDay).ToList();
+                    break;
                 default: // YEARLY
-                {
-                    int years = d.Year - start.Year;
-                    if (years < 0 || years % interval != 0) return false;
-                    if (byMonth.Count == 0 && d.Month != start.Month) return false;
-                    return byDay.Count == 0 && byMonthDay.Count == 0 ? d.Day == start.Day : MatchesMonthDay(d);
-                }
+                    periodStart = new DateTime(start.Year + step, 1, 1);
+                    days = YearDays(periodStart.Year);
+                    break;
+            }
+            // Hafta numarası yıl sınırının birkaç gün öncesine taşabilir.
+            var earliest = byWeekNo.Count > 0 ? periodStart.AddDays(-3) : periodStart;
+            if (earliest > windowEnd || (until is { } last && earliest > last)) yield break;
+
+            if (byMonth.Count > 0 && byWeekNo.Count == 0) days = days.Where(d => byMonth.Contains(d.Month)).ToList();
+            if (bySetPos.Count > 0)
+                days = bySetPos.Select(n => n > 0 ? n - 1 : days.Count + n).Where(n => n >= 0 && n < days.Count).Distinct().OrderBy(n => n).Select(n => days[n]).ToList();
+
+            foreach (var day in days)
+            {
+                if (day < firstDay) continue;
+                var at = day + time;
+                if (until is { } limit && at > limit) yield break;
+                if (at > windowEnd) yield break;
+                if (++produced > count) yield break;
+                if (at >= windowStart) yield return at;
             }
         }
 
-        bool MatchesMonthDay(DateTime d)
+        static IEnumerable<DateTime> Range(DateTime from, int length) => Enumerable.Range(0, length).Select(i => from.AddDays(i));
+
+        bool MatchesDayNumber(DateTime d)
         {
             int daysInMonth = DateTime.DaysInMonth(d.Year, d.Month);
-            if (byMonthDay.Count > 0) return byMonthDay.Any(n => n > 0 ? d.Day == n : d.Day == daysInMonth + 1 + n);
-            if (byDay.Count > 0)
-                return byDay.Any(x =>
-                {
-                    if (x.Day != d.DayOfWeek) return false;
-                    if (x.Ordinal == 0) return true;
-                    int nth = (d.Day - 1) / 7 + 1, fromEnd = (daysInMonth - d.Day) / 7 + 1;
-                    return x.Ordinal > 0 ? nth == x.Ordinal : fromEnd == -x.Ordinal;
-                });
-            return d.Day == start.Day;
+            return byMonthDay.Any(n => n > 0 ? d.Day == n : d.Day == daysInMonth + 1 + n);
+        }
+
+        // Sıra sayılı gün ("2. salı", "son cuma"): index 0 tabanlı gün, length ayın ya da yılın uzunluğu.
+        bool MatchesByDay(DateTime d, int index, int length) => byDay.Any(x =>
+            x.Day == d.DayOfWeek && (x.Ordinal == 0 || (x.Ordinal > 0 ? index / 7 + 1 == x.Ordinal : (length - 1 - index) / 7 + 1 == -x.Ordinal)));
+
+        bool MatchesMonthDay(DateTime d)
+        {
+            if (byMonthDay.Count == 0 && byDay.Count == 0) return d.Day == start.Day;
+            return (byMonthDay.Count == 0 || MatchesDayNumber(d))
+                && (byDay.Count == 0 || MatchesByDay(d, d.Day - 1, DateTime.DaysInMonth(d.Year, d.Month)));
+        }
+
+        // Yılın ilk haftası, o yıldan en az dört gün içeren haftadır.
+        DateTime WeekOne(int year) => WeekOf(new DateTime(year, 1, 4));
+
+        List<DateTime> YearDays(int year)
+        {
+            var january = new DateTime(year, 1, 1);
+            int length = DateTime.IsLeapYear(year) ? 366 : 365;
+            if (byWeekNo.Count > 0)
+            {
+                var one = WeekOne(year);
+                int weeks = (WeekOne(year + 1) - one).Days / 7;
+                return byWeekNo.Select(n => n > 0 ? n : weeks + 1 + n).Where(n => n >= 1 && n <= weeks).Distinct().OrderBy(n => n)
+                    .SelectMany(n => Range(one.AddDays((n - 1) * 7), 7))
+                    .Where(d => byDay.Count == 0 ? d.DayOfWeek == start.DayOfWeek : byDay.Any(x => x.Day == d.DayOfWeek)).ToList();
+            }
+            var all = Range(january, length);
+            if (byYearDay.Count > 0)
+                return all.Where(d => byYearDay.Any(n => n > 0 ? d.DayOfYear == n : d.DayOfYear == length + 1 + n)
+                    && (byDay.Count == 0 || byDay.Any(x => x.Day == d.DayOfWeek))).ToList();
+            if (byDay.Count == 0 && byMonthDay.Count == 0)
+                return all.Where(d => d.Day == start.Day && (byMonth.Count > 0 || d.Month == start.Month)).ToList();
+            // BYMONTH yoksa "20. pazartesi" yılın tamamında sayılır.
+            if (byMonth.Count == 0 && byMonthDay.Count == 0) return all.Where(d => MatchesByDay(d, d.DayOfYear - 1, length)).ToList();
+            return all.Where(MatchesMonthDay).ToList();
+        }
+
+        IEnumerable<DateTime> ExpandShort()
+        {
+            var step = freq == "HOURLY" ? TimeSpan.FromHours(interval) : TimeSpan.FromMinutes(interval);
+            var byHour = parts.TryGetValue("BYHOUR", out var bh) ? bh.Split(',').Select(s => int.TryParse(s, out var n) ? n : -1).ToList() : new List<int>();
+            // Sayı sınırı yoksa yıllar öncesinden tek tek gelmeye gerek yok.
+            long index = count == int.MaxValue && windowStart > start ? (windowStart - start).Ticks / step.Ticks : 0;
+            int made = 0, emitted = 0;
+            for (int guard = 0; guard < 2_000_000 && emitted < 5000; guard++, index++)
+            {
+                var at = start + TimeSpan.FromTicks(checked(index * step.Ticks));
+                if (at > windowEnd || (until is { } limit && at > limit)) yield break;
+                if (byHour.Count > 0 && !byHour.Contains(at.Hour)) continue;
+                if (byDay.Count > 0 && !byDay.Any(x => x.Day == at.DayOfWeek)) continue;
+                if (byMonth.Count > 0 && !byMonth.Contains(at.Month)) continue;
+                if (byMonthDay.Count > 0 && !byMonthDay.Any(n => n > 0 ? at.Day == n : at.Day == DateTime.DaysInMonth(at.Year, at.Month) + 1 + n)) continue;
+                if (++made > count) yield break;
+                if (at < windowStart) continue;
+                emitted++;
+                yield return at;
+            }
         }
     }
 

@@ -33,6 +33,9 @@ public sealed class ScreenTime
     private DateTime _lastSave = DateTime.Now;
     private bool _dirty;
 
+    /// <summary>Bir programa süre eklendiğinde (arayüz iş parçacığında).</summary>
+    public event Action<string>? Counted;
+
     public ScreenTime(string path)
     {
         _path = path;
@@ -78,7 +81,9 @@ public sealed class ScreenTime
             if (enabled())
             {
                 bool idle = IdleSeconds() >= IdleAfterSeconds;
-                Add(now, idle ? null : ForegroundExe(), idle, seconds);
+                var exe = idle ? null : ForegroundExe();
+                Add(now, exe, idle, seconds);
+                if (exe is not null) Counted?.Invoke(exe);
             }
             if (_dirty && (now - _lastSave).TotalSeconds >= 60) Save();
         };

@@ -4,8 +4,9 @@ using DeskWidgets.Docking;
 namespace DeskWidgets.Tools;
 
 /// <summary>Aynı programa ait süreçler tek satırda (ör. tarayıcının onlarca alt süreci).</summary>
+/// <param name="Io">Son okumadan beri saniyede okunan + yazılan bayt.</param>
 /// <param name="Cpu">Son okumadan beri işlemci yüzdesi (tüm çekirdeklere göre, 0–100).</param>
-public sealed record ProcessGroup(string Name, string Exe, int Count, long Memory, double Cpu, bool HasWindow, IReadOnlyList<int> Ids);
+public sealed record ProcessGroup(string Name, string Exe, int Count, long Memory, double Cpu, bool HasWindow, IReadOnlyList<int> Ids, double Io = 0, int Connections = 0);
 
 /// <summary>Çalışan programları listeler: pencereli olanlar ve arka planda sessizce çalışanlar.</summary>
 public sealed class ProcessList
@@ -19,7 +20,7 @@ public sealed class ProcessList
         "WindowsTerminal", "vctip", "MSBuild", "VBCSCompiler", "ServiceHub.Host.dotnet.x64",
     };
 
-    private readonly Dictionary<int, (TimeSpan Total, DateTime At)> _previous = new();
+    private readonly Dictionary<int, (TimeSpan Total, DateTime At, long Io)> _previous = new();
     private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase);
     private static readonly string WindowsDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
 
@@ -29,7 +30,9 @@ public sealed class ProcessList
     /// </summary>
     private static readonly (string[] Names, string Reason)[] Suggestions =
     {
-        (new[] { "flow.launcher", "wox", "keypirinha", "listary", "albert" }, "Komut kutusu (Ctrl+Alt+K) aynı işi yapar"),
+        (new[] { "flow.launcher", "wox", "keypirinha", "listary", "albert", "powertoys.powerlauncher" }, "Komut kutusu (Ctrl+Alt+K) aynı işi yapar"),
+        (new[] { "everything" }, "Komut kutusunda dosya arama var (bul …); gelişmiş arama için kalsın"),
+        (new[] { "lively" }, "Duvar kâğıdı artık DeskWidgets'te"),
         (new[] { "translucenttb" }, "Görev çubuğu zaten Dock ve üst çubukla değişti"),
         (new[] { "ditto", "clipclip", "clipboardfusion", "1clipboard" }, "Pano geçmişi (Ctrl+Alt+V) var"),
         (new[] { "greenshot", "lightshot", "sharex", "snagit32", "snippingtool" }, "Ekran görüntüsü araçları (Ctrl+Alt+X) var"),
@@ -40,12 +43,22 @@ public sealed class ProcessList
         (new[] { "spotifylauncher", "spotifywebhelper" }, "Spotify yardımcısı; müzik widget'ı Spotify'dan bağımsız çalışır"),
         (new[] { "onedrivesetup", "teams", "ms-teams", "skype", "skypeapp" }, "Açılışta kendiliğinden başlayan iletişim uygulaması"),
         (new[] { "adobeipcbroker", "ccxprocess", "creative cloud helper", "adobeupdateservice", "armsvc", "adobearm" }, "Adobe arka plan yardımcıları"),
-        (new[] { "miservice", "hpsupportassistant", "hpsysinfo", "omencommandcenterbackground", "omenmqtt" }, "Üretici yardımcı yazılımı; çoğu zaman gerekmez"),
+        (new[] { "miservice", "hpsupportassistant", "hpsysinfo", "omencommandcenterbackground", "omenmqtt", "razerappengine", "razer central", "supportassist", "lenovovantage" }, "Üretici yardımcı yazılımı; çoğu zaman gerekmez"),
     };
 
-    /// <summary>Program önerilen "gereksiz" listesindeyse nedenini verir, değilse null.</summary>
-    public static string? SuggestionFor(string exe)
+    // Dosya adıyla tutulur: güncellenince sürümlü klasörü değişen program yine tanınsın.
+    public static bool IsKept(List<string> kept, string exe) => kept.Contains(Path.GetFileName(exe), StringComparer.OrdinalIgnoreCase);
+
+    public static void Keep(List<string> kept, string exe, bool keep)
     {
+        kept.RemoveAll(name => name.Equals(Path.GetFileName(exe), StringComparison.OrdinalIgnoreCase));
+        if (keep) kept.Add(Path.GetFileName(exe));
+    }
+
+    /// <summary>Program önerilen "gereksiz" listesindeyse nedenini verir, değilse null.</summary>
+    public static string? SuggestionFor(string exe, List<string>? own = null)
+    {
+        if (own is not null && IsKept(own, exe)) return "Senin kuralın: her zaman önerilir";
         var file = Path.GetFileNameWithoutExtension(exe).ToLowerInvariant();
         foreach (var (names, reason) in Suggestions)
             if (names.Contains(file)) return reason;
@@ -65,7 +78,8 @@ public sealed class ProcessList
         var now = clock ?? DateTime.Now;
         int session = Process.GetCurrentProcess().SessionId;
         var windowed = new HashSet<string>(RunningApps.Read().Select(a => a.ExePath).Where(p => p.Length > 0), StringComparer.OrdinalIgnoreCase);
-        var groups = new Dictionary<string, (List<int> Ids, long Memory, double Cpu)>(StringComparer.OrdinalIgnoreCase);
+        var connections = ProcessIo.Connections();
+        var groups = new Dictionary<string, (List<int> Ids, long Memory, double Cpu, double Io, int Connections)>(StringComparer.OrdinalIgnoreCase);
         var seen = new HashSet<int>();
 
         foreach (var process in Process.GetProcesses())
@@ -76,18 +90,23 @@ public sealed class ProcessList
                 {
                     if (process.SessionId != session || process.Id == Environment.ProcessId) continue;
                     var exe = process.MainModule?.FileName;
-                    if (string.IsNullOrEmpty(exe) || exe.StartsWith(WindowsDir, StringComparison.OrdinalIgnoreCase)) continue;
+                    // Kendi yardımcı süreçlerimiz de (görev çubuğu gözcüsü) kapatılacak program gibi listelenmez.
+                    if (string.IsNullOrEmpty(exe) || exe.StartsWith(WindowsDir, StringComparison.OrdinalIgnoreCase) || exe.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)) continue;
 
-                    double cpu = 0;
+                    double cpu = 0, io = 0;
+                    var bytes = ProcessIo.Bytes(process.Id);
                     var total = process.TotalProcessorTime;
                     seen.Add(process.Id);
                     if (_previous.TryGetValue(process.Id, out var before) && now > before.At)
+                    {
+                        io = Math.Max(0, bytes - before.Io) / (now - before.At).TotalSeconds;
                         cpu = 100 * (total - before.Total).TotalSeconds / (now - before.At).TotalSeconds / Environment.ProcessorCount;
-                    _previous[process.Id] = (total, now);
+                    }
+                    _previous[process.Id] = (total, now, bytes);
 
-                    if (!groups.TryGetValue(exe, out var g)) g = (new List<int>(), 0, 0);
+                    if (!groups.TryGetValue(exe, out var g)) g = (new List<int>(), 0, 0, 0, 0);
                     g.Ids.Add(process.Id);
-                    groups[exe] = (g.Ids, g.Memory + process.WorkingSet64, g.Cpu + Math.Max(0, cpu));
+                    groups[exe] = (g.Ids, g.Memory + process.WorkingSet64, g.Cpu + Math.Max(0, cpu), g.Io + io, g.Connections + connections.GetValueOrDefault(process.Id));
                 }
                 catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
                 {
@@ -97,9 +116,13 @@ public sealed class ProcessList
         }
         foreach (var gone in _previous.Keys.Where(id => !seen.Contains(id)).ToList()) _previous.Remove(gone);
 
-        return groups.Select(g => new ProcessGroup(Name(g.Key), g.Key, g.Value.Ids.Count, g.Value.Memory, Math.Min(100, g.Value.Cpu), windowed.Contains(g.Key), g.Value.Ids))
+        return groups.Select(g => new ProcessGroup(Name(g.Key), g.Key, g.Value.Ids.Count, g.Value.Memory, Math.Min(100, g.Value.Cpu), windowed.Contains(g.Key), g.Value.Ids, g.Value.Io, g.Value.Connections))
             .OrderByDescending(g => g.Memory).ToList();
     }
+
+    /// <summary>Satır altına eklenen "okuma/yazma … · N bağlantı"; kayda değer bir şey yoksa boş.</summary>
+    public static string Activity(ProcessGroup group) =>
+        (group.Io >= 100 * 1024 ? $" · okuma/yazma {(group.Io < 1 << 20 ? $"{group.Io / 1024:0} KB" : Size((long)group.Io))}/sn" : "") + (group.Connections > 0 ? $" · {group.Connections} bağlantı" : "");
 
     private static string Name(string exe)
     {

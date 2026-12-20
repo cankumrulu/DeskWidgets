@@ -216,14 +216,14 @@ public sealed partial class StartPanel
         return new Border
         {
             Child = Scroll(panel), CornerRadius = new CornerRadius(Radius + 4), Padding = new Thickness(14, 4, 8, 4),
-            Background = ThemeService.Brush("#24000000"), VerticalAlignment = VerticalAlignment.Stretch,
+            Background = ThemeService.Tone("#24000000"), VerticalAlignment = VerticalAlignment.Stretch,
         };
     }
 
     private static Border SideSection(UIElement content) => new()
     {
         Child = content, Padding = new Thickness(0, 10, 4, 12),
-        BorderBrush = ThemeService.Brush("#18FFFFFF"), BorderThickness = new Thickness(0, 0, 0, 1),
+        BorderBrush = ThemeService.Tone("#18FFFFFF"), BorderThickness = new Thickness(0, 0, 0, 1),
     };
 
     private FrameworkElement SystemCard()
@@ -236,7 +236,7 @@ public sealed partial class StartPanel
             DockPanel.SetDock(value, Dock.Right);
             row.Children.Add(value);
             row.Children.Add(new TextBlock { Text = title, FontSize = 11.5 });
-            var bar = new ProgressBar { Height = 4, Maximum = 100, BorderThickness = new Thickness(0), Background = ThemeService.Brush("#22FFFFFF"), Margin = new Thickness(0, 0, 0, 5) };
+            var bar = new ProgressBar { Height = 4, Maximum = 100, BorderThickness = new Thickness(0), Background = ThemeService.Tone("#22FFFFFF"), Margin = new Thickness(0, 0, 0, 5) };
             bar.SetResourceReference(Control.ForegroundProperty, "Accent");
             panel.Children.Add(row);
             panel.Children.Add(bar);
@@ -280,8 +280,12 @@ public sealed partial class StartPanel
             cell.Children.Add(new TextBlock { Text = "•", FontSize = 8, LineHeight = 7, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, TextAlignment = TextAlignment.Center, Opacity = marked ? 0.9 : 0 });
             var button = new Button { Content = cell, Style = FlatStyle, Height = 24, Width = 26, HorizontalContentAlignment = HorizontalAlignment.Center };
             // Bugün vurgu rengiyle, seçilen gün hafif zeminle belli olur.
-            if (date == DateTime.Today) button.SetResourceReference(Control.BackgroundProperty, "Accent");
-            else if (date == _day) button.Background = ThemeService.Brush("#2CFFFFFF");
+            if (date == DateTime.Today)
+            {
+                button.SetResourceReference(Control.BackgroundProperty, "Accent");
+                cell.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "OnAccent");
+            }
+            else if (date == _day) button.Background = ThemeService.Tone("#2CFFFFFF");
             button.Click += (_, _) => { _day = date; _month = date; Render(); };
             grid.Children.Add(button);
         }
@@ -326,7 +330,7 @@ public sealed partial class StartPanel
         var row = new UniformGrid { Rows = 1 };
         void Tool(string glyph, string title, Action action)
         {
-            var circle = new Border { Width = 42, Height = 42, CornerRadius = new CornerRadius(21), Background = ThemeService.Brush("#1AFFFFFF"), Child = Glyph(glyph, 17), HorizontalAlignment = HorizontalAlignment.Center };
+            var circle = new Border { Width = 42, Height = 42, CornerRadius = new CornerRadius(21), Background = ThemeService.Tone("#1AFFFFFF"), Child = Glyph(glyph, 17), HorizontalAlignment = HorizontalAlignment.Center };
             var stack = new StackPanel();
             stack.Children.Add(circle);
             stack.Children.Add(new TextBlock { Text = title, FontSize = 10.5, Opacity = 0.7, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 5, 0, 0) });

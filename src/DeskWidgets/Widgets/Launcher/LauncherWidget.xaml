@@ -11,7 +11,7 @@
                 <TextBlock Text="Hızlı Başlat" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
             </DockPanel>
             <WrapPanel x:Name="ItemsPanel" Margin="0,8,0,0" />
-            <TextBlock x:Name="Hint" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextSecondary}"
+            <TextBlock x:Name="Hint" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}"
                        Text="Dosya, klasör ya da kısayolu buraya sürükle; web sitesi için + düğmesini kullan." />
         </StackPanel>
     </Border>

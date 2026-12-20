@@ -177,6 +177,7 @@ public sealed class WidgetManager
 
     /// <summary>Uygulamayı kapatır; tepsi ikonu görünmediğinde menülerden çağrılır.</summary>
     public Action Exit { get; set; } = () => { };
+    public Action Restart { get; set; } = () => { };
 
     public void SetHideTaskbar(bool hide)
     {
@@ -221,7 +222,12 @@ public sealed class WidgetManager
         if (bar is not null) Settings.BarColor = bar;
         if (radius is not null) Settings.CardRadius = radius.Value;
         if (font is not null) Settings.FontName = font;
+        bool light = ThemeService.Light;
         ThemeService.Apply(Settings);
+        // Koddan kurulan pencereler renklerini açılırken alır.
+        if (light != ThemeService.Light)
+            ToastWindow.Ask(ThemeService.Light ? "Açık temaya geçildi" : "Koyu temaya geçildi",
+                "Her yere uygulanması için DeskWidgets yeniden başlatılmalı.", ("Yeniden başlat", false, () => Restart()));
         Save();
         Changed?.Invoke();
     }
@@ -271,6 +277,7 @@ public sealed class WidgetManager
         Settings.Profiles[name] = _windows
             .Select(w => new ProfileItem(w.Config.Id, w.Config.Type, w.Config.Left, w.Config.Top, w.Config.Opacity, w.Config.Topmost))
             .ToList();
+        Settings.ProfileLooks[name] = new ProfileLook(Settings.Accent, Settings.CardColor, Settings.BarColor, Settings.CardRadius, Settings.FontName);
         Save();
         Changed?.Invoke();
     }
@@ -278,6 +285,7 @@ public sealed class WidgetManager
     public void DeleteProfile(string name)
     {
         Settings.Profiles.Remove(name);
+        Settings.ProfileLooks.Remove(name);
         Save();
         Changed?.Invoke();
     }
@@ -287,6 +295,9 @@ public sealed class WidgetManager
     {
         if (!Settings.Profiles.TryGetValue(name, out var items)) return;
         SetHidden(false);
+        // Görünümü kaydedilmemiş eski düzenler renklere dokunmaz.
+        if (Settings.ProfileLooks.TryGetValue(name, out var look))
+            SetTheme(look.Accent, look.CardColor, look.BarColor, look.CardRadius, look.FontName);
 
         // Düzendeki her kayıt için açık bir pencere eşle: önce aynı widget, sonra aynı tür.
         var free = _windows.ToList();

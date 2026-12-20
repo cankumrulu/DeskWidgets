@@ -85,7 +85,7 @@ public sealed partial class StartPanel
     {
         var grid = new UniformGrid { Columns = 2, Rows = 2 };
         foreach (var child in group.Children!.Take(4)) grid.Children.Add(AppIcon(child.Id, size / 2 - 4));
-        return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size / 5), Background = ThemeService.Brush("#24FFFFFF"), Child = grid, Padding = new Thickness(2) };
+        return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size / 5), Background = ThemeService.Tone("#24FFFFFF"), Child = grid, Padding = new Thickness(2) };
     }
 
     private void Rename(DockItem item)
@@ -346,6 +346,7 @@ public sealed partial class StartPanel
         var initial = new TextBlock { Text = Environment.UserName[..1].ToUpper(Tr), FontSize = 13, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var avatar = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Child = initial, Margin = new Thickness(0, 0, 9, 0) };
         avatar.SetResourceReference(Border.BackgroundProperty, "Accent");
+        initial.SetResourceReference(TextBlock.ForegroundProperty, "OnAccent");
         var who = new StackPanel { Orientation = Orientation.Horizontal };
         who.Children.Add(avatar);
         who.Children.Add(new TextBlock { Text = Environment.UserName, VerticalAlignment = VerticalAlignment.Center, FontSize = 13 });
@@ -381,7 +382,7 @@ public sealed partial class StartPanel
             Add(Dock.Right, "\uE823", "Hazırda beklet", () => Run(() => Forms.Application.SetSuspendState(Forms.PowerState.Hibernate, false, false)));
         Add(Dock.Right, "\uE708", "Uyku", () => Run(() => Forms.Application.SetSuspendState(Forms.PowerState.Suspend, false, false)));
         Add(Dock.Right, "\uE72E", "Kilitle", () => Run(() => LockWorkStation()));
-        return new Border { Child = bar, Padding = new Thickness(18, 9, 16, 9), Background = ThemeService.Brush("#2E000000") };
+        return new Border { Child = bar, Padding = new Thickness(18, 9, 16, 9), Background = ThemeService.Tone("#2E000000") };
     }
 
     // ---- Klavye ----

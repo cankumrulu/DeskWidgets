@@ -246,7 +246,7 @@ public sealed class DockWindow : Window
     private FrameworkElement Divider() => new Border
     {
         Width = 1, Height = IconSize - 8, Margin = new Thickness(6, 0, 6, 8),
-        VerticalAlignment = VerticalAlignment.Bottom, Background = ThemeService.Brush("#40FFFFFF"),
+        VerticalAlignment = VerticalAlignment.Bottom, Background = ThemeService.Tone("#40FFFFFF"),
     };
 
     /// <summary>İkon ve altındaki noktadan oluşan, fare yaklaşınca büyüyen kutu.</summary>
@@ -351,7 +351,7 @@ public sealed class DockWindow : Window
             ? new TextBlock
             {
                 Text = "\uE71D", FontFamily = (FontFamily)Application.Current.FindResource("IconFont"), FontSize = IconSize * 0.65,
-                Foreground = Brushes.White, Width = IconSize, Height = IconSize, TextAlignment = TextAlignment.Center,
+                Foreground = ThemeService.Ink, Width = IconSize, Height = IconSize, TextAlignment = TextAlignment.Center,
             }
             : new Image { Source = Art(image), Width = IconSize, Height = IconSize };
         art.RenderTransform = new TranslateTransform();
@@ -393,7 +393,7 @@ public sealed class DockWindow : Window
         slot.Dot.Width = active ? 14 : 5;
         if (entry.Running is null) slot.Dot.Background = Brushes.Transparent;
         else if (active) slot.Dot.SetResourceReference(Border.BackgroundProperty, "Accent");
-        else slot.Dot.Background = ThemeService.Brush("#B0FFFFFF");
+        else slot.Dot.Background = ThemeService.Tone("#B0FFFFFF");
         // Açık uygulamada ad yerine pencere önizlemesi çıkıyor.
         slot.Holder.ToolTip = entry.Running is null ? entry.Name : null;
         if (entry.Running is not null && slot.Bouncing)

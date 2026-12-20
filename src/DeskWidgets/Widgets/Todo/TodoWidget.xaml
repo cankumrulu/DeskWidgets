@@ -6,7 +6,7 @@
         <StackPanel>
             <DockPanel>
                 <TextBlock x:Name="CountText" DockPanel.Dock="Right" FontSize="12" VerticalAlignment="Center"
-                           Foreground="{StaticResource TextSecondary}" />
+                           Foreground="{DynamicResource TextSecondary}" />
                 <TextBlock Text="Yapılacaklar" FontSize="15" FontWeight="SemiBold" />
             </DockPanel>
 
@@ -18,7 +18,7 @@
                 <TextBox x:Name="InputBox" Style="{StaticResource CardTextBox}" MaxLength="200" />
                 <TextBlock x:Name="Hint" Text="Yeni görev yaz, Enter'a bas" Margin="10,0,0,0" FontSize="12"
                            IsHitTestVisible="False" VerticalAlignment="Center"
-                           Foreground="{StaticResource TextSecondary}" />
+                           Foreground="{DynamicResource TextSecondary}" />
             </Grid>
         </StackPanel>
     </Border>

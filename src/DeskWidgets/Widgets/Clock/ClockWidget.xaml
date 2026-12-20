@@ -7,7 +7,7 @@
             <TextBlock x:Name="TimeText" FontSize="56" FontWeight="Light"
                        Typography.NumeralAlignment="Tabular" Text="00:00" />
             <TextBlock x:Name="DateText" FontSize="16" Margin="2,-4,0,0"
-                       Foreground="{StaticResource TextSecondary}" />
+                       Foreground="{DynamicResource TextSecondary}" />
         </StackPanel>
     </Border>
 </core:WidgetBase>

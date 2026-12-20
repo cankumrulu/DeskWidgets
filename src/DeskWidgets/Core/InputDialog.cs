@@ -15,7 +15,7 @@ public static class DarkChrome
     public static void Apply(Window window)
     {
         var handle = new WindowInteropHelper(window).Handle;
-        int dark = 1, color = 0x001C1717; // COLORREF: 0x00BBGGRR. Renk nitelikleri Windows 10'da yok sayılır.
+        int dark = ThemeService.Light ? 0 : 1, color = ThemeService.Light ? 0x00F6F4F4 : 0x001C1717; // COLORREF: 0x00BBGGRR. Renk nitelikleri Windows 10'da yok sayılır.
         DwmSetWindowAttribute(handle, 20 /* koyu başlık */, ref dark, sizeof(int));
         DwmSetWindowAttribute(handle, 35 /* başlık rengi */, ref color, sizeof(int));
         DwmSetWindowAttribute(handle, 34 /* kenarlık rengi */, ref color, sizeof(int));
@@ -72,8 +72,8 @@ public static class Dialogs
             Topmost = true,
             Owner = owner,
             WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
-            Background = ThemeService.Brush(DarkChrome.Background),
-            Foreground = Brushes.White,
+            Background = ThemeService.Tone(DarkChrome.Background),
+            Foreground = ThemeService.Ink,
         };
         window.SetResourceReference(Control.FontFamilyProperty, "UiFont");
         window.SourceInitialized += (_, _) => DarkChrome.Apply(window);

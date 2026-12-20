@@ -168,11 +168,11 @@ public sealed class IslandWindow : Window
         if (selected)
         {
             button.SetResourceReference(Control.ForegroundProperty, "Accent");
-            button.Background = ThemeService.Brush("#26FFFFFF");
+            button.Background = ThemeService.Tone("#26FFFFFF");
         }
         else
         {
-            button.Foreground = Brushes.White;
+            button.Foreground = ThemeService.Ink;
             button.Background = Brushes.Transparent;
         }
     }
@@ -192,7 +192,7 @@ public sealed class IslandWindow : Window
     {
         _pinned = !_pinned;
         if (_pinned) _pin!.SetResourceReference(Control.ForegroundProperty, "Accent");
-        else _pin!.Foreground = Brushes.White;
+        else _pin!.Foreground = ThemeService.Ink;
         _pin.ToolTip = _pinned ? "Açık tutma: kapat" : "Açık tut";
     }
 

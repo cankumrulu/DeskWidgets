@@ -47,20 +47,22 @@ public static class FileConverter
         encoder.Frames.Add(BitmapFrame.Create(image));
 
         string suffix = maxSide > 0 ? " (küçük)" : "";
+        // Büyütülmeyen resim "küçük" diye adlandırılmaz.
+        if (maxSide > 0 && Math.Max(frame.PixelWidth, frame.PixelHeight) <= maxSide) suffix = "";
         string baseName = Path.GetFileNameWithoutExtension(source) + suffix;
         string extension = kind == ImageKind.Png ? ".png" : ".jpg";
         return WriteNew(Path.Combine(Path.GetDirectoryName(source) ?? "", baseName + extension), encoder);
     }
 
     /// <summary>Resimleri verilen sırayla, her biri bir sayfa olacak biçimde tek PDF yapar.</summary>
-    public static string? ToPdf(IReadOnlyList<string> sources, string? fileName = null)
+    public static string? ToPdf(IReadOnlyList<string> sources, string? fileName = null, int quality = 90)
     {
         var pages = new List<(byte[] Jpeg, int Width, int Height)>();
         foreach (var source in sources)
         {
             if (Load(source) is not { } frame) continue;
             var flat = OnWhite(frame);
-            var encoder = new JpegBitmapEncoder { QualityLevel = 90 };
+            var encoder = new JpegBitmapEncoder { QualityLevel = Math.Clamp(quality, 1, 100) };
             encoder.Frames.Add(BitmapFrame.Create(flat));
             using var stream = new MemoryStream();
             encoder.Save(stream);
@@ -94,12 +96,39 @@ public static class FileConverter
             var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
             var frame = decoder.Frames[0];
             frame.Freeze();
-            return frame;
+            return Upright(frame);
         }
         catch (Exception ex) when (ex is IOException or NotSupportedException or InvalidOperationException or FileFormatException or UnauthorizedAccessException)
         {
             return null;
         }
+    }
+
+    /// <summary>Telefon fotoğrafları yan kaydedilip yönü EXIF'e yazılır; yeni dosyada o bilgi kalmayacağı için pikseller döndürülür.</summary>
+    private static BitmapSource Upright(BitmapFrame frame)
+    {
+        int orientation = 1;
+        try
+        {
+            if (frame.Metadata is BitmapMetadata metadata)
+                foreach (var query in new[] { "/app1/ifd/{ushort=274}", "/ifd/{ushort=274}" }) // JPEG, TIFF
+                    if (metadata.ContainsQuery(query) && metadata.GetQuery(query) is ushort value) orientation = value;
+        }
+        catch (Exception ex) when (ex is NotSupportedException or ArgumentException or System.Runtime.InteropServices.COMException) { }
+
+        var (angle, mirror) = orientation switch
+        {
+            2 => (0, true), 3 => (180, false), 4 => (180, true),
+            5 => (90, true), 6 => (90, false), 7 => (270, true), 8 => (270, false),
+            _ => (0, false),
+        };
+        if (angle == 0 && !mirror) return frame;
+        var turn = new TransformGroup();
+        turn.Children.Add(new RotateTransform(angle));
+        if (mirror) turn.Children.Add(new ScaleTransform(-1, 1));
+        var upright = new TransformedBitmap(frame, turn);
+        upright.Freeze();
+        return upright;
     }
 
     private static BitmapSource Shrink(BitmapSource image, int maxSide)

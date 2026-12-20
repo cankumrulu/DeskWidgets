@@ -90,7 +90,7 @@ public sealed class ClipboardView : UserControl
                 CornerRadius = new CornerRadius(12), Padding = new Thickness(11, 3, 11, 3), Margin = new Thickness(0, 0, 6, 0),
                 Cursor = Cursors.Hand,
                 Background = i == _filter ? (Brush)Application.Current.FindResource("Accent") : (Brush)Application.Current.FindResource("SubtleFill"),
-                Child = new TextBlock { Text = Filters[i].Name, FontSize = 12, Foreground = i == _filter ? Brushes.Black : Brushes.White },
+                Child = new TextBlock { Text = Filters[i].Name, FontSize = 12, Foreground = i == _filter ? Brushes.Black : ThemeService.Ink },
             };
             chip.MouseLeftButtonUp += (_, _) =>
             {

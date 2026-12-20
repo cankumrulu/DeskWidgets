@@ -12,17 +12,25 @@
     <SolidColorBrush x:Key="Accent" Color="#1DB954" />
     <SolidColorBrush x:Key="TextPrimary" Color="#FFFFFFFF" />
     <SolidColorBrush x:Key="TextSecondary" Color="#B3FFFFFF" />
+    <!-- Açık temada ThemeService bunları koyuya çevirir. -->
+    <SolidColorBrush x:Key="Ink14" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="Ink1F" Color="#1FFFFFFF" />
+    <SolidColorBrush x:Key="Ink33" Color="#33FFFFFF" />
+    <SolidColorBrush x:Key="Ink40" Color="#40FFFFFF" />
+    <SolidColorBrush x:Key="Ink80" Color="#80FFFFFF" />
+    <SolidColorBrush x:Key="PopupBackground" Color="#F5202027" />
+    <SolidColorBrush x:Key="OnAccent" Color="#FFFFFFFF" />
 
     <!-- Tüm widget'ların ortak kart görünümü -->
     <Style x:Key="WidgetCard" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource CardBackground}" />
-        <Setter Property="BorderBrush" Value="{StaticResource CardBorder}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{DynamicResource CardRadius}" />
         <Setter Property="Padding" Value="18,14" />
         <!-- Gölgenin kesilmemesi için pencere içinde boşluk -->
         <Setter Property="Margin" Value="12" />
-        <Setter Property="TextElement.Foreground" Value="{StaticResource TextPrimary}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource TextPrimary}" />
         <Setter Property="TextElement.FontFamily" Value="{DynamicResource UiFont}" />
         <Setter Property="Effect">
             <Setter.Value>
@@ -34,7 +42,7 @@
     <Style x:Key="IconButton" TargetType="Button">
         <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
         <Setter Property="FontSize" Value="15" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Width" Value="36" />
         <Setter Property="Height" Value="36" />
@@ -48,7 +56,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource SubtleFill}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFill}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.7" />
@@ -68,7 +76,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ProgressBar">
                     <Grid x:Name="PART_Track">
-                        <Border Background="{StaticResource SubtleFill}" CornerRadius="2" />
+                        <Border Background="{DynamicResource SubtleFill}" CornerRadius="2" />
                         <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}"
                                 CornerRadius="2" HorizontalAlignment="Left" />
                     </Grid>
@@ -79,9 +87,9 @@
 
     <!-- Koyu kart üzerinde metin kutusu -->
     <Style x:Key="CardTextBox" TargetType="TextBox">
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
-        <Setter Property="CaretBrush" Value="{StaticResource TextPrimary}" />
-        <Setter Property="Background" Value="{StaticResource SubtleFill}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="Background" Value="{DynamicResource SubtleFill}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Padding" Value="6" />
         <Setter Property="MinHeight" Value="32" />
@@ -106,7 +114,7 @@
 
     <!-- Listede tıklanabilir tek satır -->
     <Style x:Key="RowButton" TargetType="Button">
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Focusable" Value="False" />
@@ -114,12 +122,12 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{StaticResource SubtleFill}" CornerRadius="6" Padding="8,5">
+                    <Border x:Name="Bd" Background="{DynamicResource SubtleFill}" CornerRadius="6" Padding="8,5">
                         <ContentPresenter />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource CardBorder}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardBorder}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.6" />

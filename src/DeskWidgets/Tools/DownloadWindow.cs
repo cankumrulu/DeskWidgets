@@ -21,8 +21,8 @@ public sealed class DownloadWindow : Window
     /// <summary>Zemini ve hizayı düğmenin kendisinden alan düz düğme.</summary>
     private static readonly Style FlatStyle = (Style)XamlReader.Parse("""
         <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Button">
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="Background" Value="#1FFFFFFF" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="Background" Value="{DynamicResource Ink1F}" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Template">
@@ -106,6 +106,7 @@ public sealed class DownloadWindow : Window
         _start.Margin = new Thickness(0, 8, 0, 0);
         _start.Height = 36;
         _start.SetResourceReference(BackgroundProperty, "Accent");
+        _start.SetResourceReference(ForegroundProperty, "OnAccent");
 
         var update = Flat("yt-dlp'yi güncelle", () => _ = UpdateAsync());
         update.Opacity = 0.7;
@@ -151,7 +152,7 @@ public sealed class DownloadWindow : Window
         };
     }
 
-    private static Button Flat(string text, Action click)
+    internal static Button Flat(string text, Action click)
     {
         var button = new Button { Content = text, Style = FlatStyle, Padding = new Thickness(10, 4, 10, 4), FontSize = 12.5 };
         button.Click += (_, _) => click();
@@ -191,7 +192,11 @@ public sealed class DownloadWindow : Window
                 ShowFormats();
             });
             chip.Margin = new Thickness(0, 0, 6, 4);
-            if (value == _manager.Settings.DownloadFormat) chip.SetResourceReference(BackgroundProperty, "Accent");
+            if (value == _manager.Settings.DownloadFormat)
+            {
+                chip.SetResourceReference(BackgroundProperty, "Accent");
+                chip.SetResourceReference(ForegroundProperty, "OnAccent");
+            }
             _formats.Children.Add(chip);
         }
         var subtitles = Flat("Altyazı (TR/EN)", () =>
@@ -203,7 +208,11 @@ public sealed class DownloadWindow : Window
         subtitles.Margin = new Thickness(0, 0, 6, 4);
         subtitles.ToolTip = "Varsa altyazıyı videoya gömer ve yanına .srt olarak da kaydeder";
         subtitles.IsEnabled = (DownloadFormat)_manager.Settings.DownloadFormat is not (DownloadFormat.Mp3 or DownloadFormat.M4a);
-        if (_manager.Settings.DownloadSubtitles) subtitles.SetResourceReference(BackgroundProperty, "Accent");
+        if (_manager.Settings.DownloadSubtitles)
+        {
+            subtitles.SetResourceReference(BackgroundProperty, "Accent");
+            subtitles.SetResourceReference(ForegroundProperty, "OnAccent");
+        }
         _formats.Children.Add(subtitles);
     }
 

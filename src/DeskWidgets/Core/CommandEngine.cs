@@ -31,6 +31,76 @@ public sealed class CommandEngine
         _assistant = assistant;
     }
 
+    /// <summary>Komut kutusu açılırken Explorer'da ya da masaüstünde seçili olan dosyalar.</summary>
+    /// <remarks>null: seçim henüz okunuyor.</remarks>
+    public IReadOnlyList<string>? Selection { get; set; } = Array.Empty<string>();
+
+    private IEnumerable<Command> Conversions(string argument)
+    {
+        // Seçim okunmadan "en son resim" önerilirse hızlı bir Enter yanlış dosyayı çevirir.
+        if (Selection is null) return new[] { new Command("\uE91B", "Seçili dosya okunuyor…", "Bir an bekle", () => { }) };
+        var images = Selection.Where(FileConverter.IsImage).ToList();
+        var videos = Selection.Where(GifConverter.IsVideo).ToList();
+        var pdfs = Selection.Where(PdfTools.IsPdf).ToList();
+        // "çevir böl / birleştir", ya da yalnızca PDF seçiliyken "çevir".
+        if (argument.Length > 0 ? IsStartOf(argument, "böl") || IsStartOf(argument, "birleştir") : pdfs.Count > 0 && images.Count == 0 && videos.Count == 0)
+            return Pdf(argument, pdfs);
+        // "çevir gif", ya da yalnızca video seçiliyken "çevir": GIF.
+        if (argument.StartsWith("g", StringComparison.OrdinalIgnoreCase) || (argument.Length == 0 && images.Count == 0 && videos.Count > 0))
+            return Gif(videos);
+        var source = "Seçili dosya";
+        if (images.Count == 0 && ConvertCommand.Latest() is { } latest)
+        {
+            images.Add(latest);
+            source = $"En son resim  ·  {Path.GetFileName(Path.GetDirectoryName(latest))}";
+        }
+        return ConvertCommand.Options(argument, images, _manager.Settings.ConvertQuality)
+            .Select(option => new Command("\uE91B", option.Title, $"{source}  ·  yeni dosya olur", async () =>
+            {
+                var made = await Task.Run(option.Run);
+                ToastWindow.Show(made.Count > 0 ? "Dönüştürüldü" : "Dönüştürülemedi",
+                    made.Count == 1 ? $"{Path.GetFileName(made[0])} kaynağın yanında oluşturuldu."
+                    : made.Count > 1 ? $"{made.Count} yeni dosya oluşturuldu." : "Resim okunamadı ya da yeni dosya yazılamadı.");
+            }));
+    }
+
+    private static bool IsStartOf(string typed, string word) => word.StartsWith(typed, StringComparison.CurrentCultureIgnoreCase);
+
+    private static IEnumerable<Command> Pdf(string argument, List<string> pdfs)
+    {
+        var source = "Seçili PDF";
+        // Birleştirme yalnızca seçimle; bölme seçim yoksa en son PDF'i alır.
+        if (pdfs.Count == 0 && IsStartOf(argument, "böl") && ConvertCommand.Latest(wanted: PdfTools.IsPdf) is { } latest)
+        {
+            pdfs.Add(latest);
+            source = $"En son PDF  ·  {Path.GetFileName(Path.GetDirectoryName(latest))}";
+        }
+        if (pdfs.Count == 1 && (argument.Length == 0 || IsStartOf(argument, "böl")))
+            yield return new Command("\uE8A5", $"Sayfalara böl: {Path.GetFileName(pdfs[0])}", $"{source}  ·  yeni klasör olur",
+                () => _ = PdfTools.SplitWithToastAsync(pdfs[0]));
+        if (pdfs.Count > 1 && (argument.Length == 0 || IsStartOf(argument, "birleştir")))
+        {
+            // Explorer seçim sırasını korumaz; ada göre birleştirilir.
+            var ordered = pdfs.OrderBy(Path.GetFileName, StringComparer.CurrentCultureIgnoreCase).ToList();
+            yield return new Command("\uE8A5", $"{ordered.Count} PDF'i birleştir", $"Ada göre sırayla, {Path.GetFileName(ordered[0])} ilk  ·  yeni dosya olur",
+                () => _ = PdfTools.MergeWithToastAsync(ordered));
+        }
+    }
+
+    private static IEnumerable<Command> Gif(List<string> videos)
+    {
+        var source = "Seçili video";
+        if (videos.Count == 0 && ConvertCommand.Latest(wanted: GifConverter.IsVideo) is { } latest)
+        {
+            videos.Add(latest);
+            source = $"En son video  ·  {Path.GetFileName(Path.GetDirectoryName(latest))}";
+        }
+        if (videos.Count == 0) yield break;
+        var what = videos.Count == 1 ? Path.GetFileName(videos[0]) : $"{videos.Count} video";
+        yield return new Command("\uE714", $"GIF yap: {what}", $"{source}  ·  ilk {GifConverter.Seconds} saniye  ·  yeni dosya olur",
+            () => _ = GifConverter.ConvertWithToastAsync(videos));
+    }
+
     public IReadOnlyList<Command> Query(string input, IReadOnlyList<InstalledApp> apps, int limit = 8)
     {
         var text = input.Trim();
@@ -66,6 +136,11 @@ public sealed class CommandEngine
                 if (found.Count == 0)
                     results.Add(new Command("\uE721", FileIndex.Ready.Count == 0 ? "Dosyalar taranıyor…" : $"\"{rest}\" bulunamadı",
                         "Masaüstü, Belgeler, İndirilenler, Resimler, Videolar, Müzik", () => { }));
+                return results;
+            case "çevir":
+                results.AddRange(Conversions(rest));
+                if (results.Count == 0)
+                    results.Add(new Command("\uE91B", "Dönüştürülecek dosya bulunamadı", "png · jpg · pdf · küçült 1280 · gif (video) · böl, birleştir (PDF)", () => { }));
                 return results;
             case "ara" or "g" when rest.Length > 0:
                 results.Add(Search(rest));
@@ -141,6 +216,7 @@ public sealed class CommandEngine
                     ToastWindow.Show("Uyanık tut", _assistant.KeepAwake ? "Açık: ekran kapanmayacak." : "Kapalı.");
                 }),
             new("\uE80F", "Başlat paneli", "Ctrl+Alt+B  ·  sabitlenenler, tüm uygulamalar, güç düğmeleri", StartPanel.Toggle),
+            new("\uE91B", "Duvar kâğıdı", "Resim, GIF ya da video duvar kâğıdı", () => WallpaperWindow.Open(_manager)),
             new("\uE71D", "Üst panel", "Ctrl+Alt+P  ·  müzik, takvim, pano, raf, ekran görüntüleri, denetim", () => IslandWindow.Toggle()),
             new("\uE8F1", "Raf", "Ctrl+Alt+R  ·  dosyaları geçici olarak bırak, sürükle, kopyala, taşı", () => ShelfWindow.Toggle(_manager)),
             new("\uE7C8", "Ekran görüntüleri paneli", "Son görüntüler; kopyala, aç, JPG'ye çevir, rafa ekle", () => ScreenPanel.Toggle(_manager)),
@@ -202,6 +278,7 @@ public sealed class CommandEngine
         new Command("\uE721", "ara …", "Web'de ara", () => { }),
         new Command("\uE896", "indir <bağlantı>", "Video ya da ses indir (bağlantıyı yapıştırman da yeter)", () => { }),
         new Command("\uE8A5", "bul …", "Masaüstü, Belgeler, İndirilenler ve Resimler'de dosya ara (ya da doğrudan dosya adını yaz)", () => { }),
+        new Command("\uE91B", "çevir png", "Seçili ya da en son resmi çevir (jpg, pdf, küçült 1280; videodan gif; PDF için böl, birleştir)", () => { }),
         new Command("\uE722", "ekran · renk · pano", "Ekran araçları ve pano metni komutları", () => { }),
     };
 

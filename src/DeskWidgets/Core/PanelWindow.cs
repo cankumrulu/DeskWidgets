@@ -38,8 +38,8 @@ public sealed partial class PanelWindow : Window
         Height = 560;
         ResizeMode = ResizeMode.CanMinimize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Background = ThemeService.Brush("#FF17171C");
-        Foreground = Brushes.White;
+        Background = ThemeService.Tone("#FF17171C");
+        Foreground = ThemeService.Ink;
         FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI");
 
         var root = new DockPanel();
@@ -122,6 +122,8 @@ public sealed partial class PanelWindow : Window
     private void BuildAppearance()
     {
         var settings = _manager.Settings;
+        _body.Children.Add(Heading("Duvar kâğıdı"));
+        _body.Children.Add(Wrap(Button("Duvar kâğıdı seç  (resim, GIF, video)", () => WallpaperWindow.Open(_manager))));
         _body.Children.Add(Heading("Vurgu rengi"));
         AddColorRow(ThemeService.Accents, settings.Accent, hex => _manager.SetTheme(accent: hex), ColorTarget.Accent);
 
@@ -181,7 +183,7 @@ public sealed partial class PanelWindow : Window
     private void BuildProfiles()
     {
         _body.Children.Add(Text("Widget'ları istediğin gibi yerleştir, sonra düzeni adıyla kaydet. " +
-                                "Tek tıkla (buradan ya da tepsi menüsünden) o düzene geç. Not ve liste içerikleri değişmez.", 12, faded: true));
+                                "Renkler ve yazı tipi de kaydedilir. Tek tıkla (buradan ya da tepsi menüsünden) o düzene geç. Not ve liste içerikleri değişmez.", 12, faded: true));
 
         _body.Children.Add(Heading("Şu anki düzeni kaydet"));
         _body.Children.Add(Wrap(new[] { "Çalışma", "Oyun", "Sade" }
@@ -331,7 +333,7 @@ public sealed partial class PanelWindow : Window
 
     private static Border Card(UIElement child, Thickness margin, double minHeight = 0) => new()
     {
-        Background = ThemeService.Brush("#12FFFFFF"),
+        Background = ThemeService.Tone("#12FFFFFF"),
         CornerRadius = new CornerRadius(12),
         Padding = new Thickness(12, 10, 12, 10),
         Margin = margin,
@@ -345,7 +347,7 @@ public sealed partial class PanelWindow : Window
         Height = 14,
         Margin = new Thickness(0, 0, 8, 0),
         Fill = ThemeService.Brush(hex),
-        Stroke = ThemeService.Brush("#60FFFFFF"),
+        Stroke = ThemeService.Tone("#60FFFFFF"),
         VerticalAlignment = VerticalAlignment.Center,
     };
 

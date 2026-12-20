@@ -9,9 +9,9 @@
             <!-- Bir şey çalmıyorken -->
             <StackPanel x:Name="EmptyPanel" Orientation="Horizontal" Margin="0,10">
                 <TextBlock Text="&#xE8D6;" FontFamily="{StaticResource IconFont}" FontSize="22"
-                           Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+                           Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
                 <TextBlock x:Name="EmptyText" Text="Şu an bir şey çalmıyor" Margin="12,0,0,0" FontSize="14"
-                           Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+                           Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
             </StackPanel>
 
             <StackPanel x:Name="ContentPanel" Visibility="Collapsed">
@@ -23,18 +23,18 @@
                     </Grid.ColumnDefinitions>
 
                     <Border x:Name="ArtBorder" Width="84" Height="84" CornerRadius="10"
-                            Background="{StaticResource SubtleFill}">
+                            Background="{DynamicResource SubtleFill}">
                         <TextBlock x:Name="ArtPlaceholder" Text="&#xE8D6;" FontFamily="{StaticResource IconFont}"
                                    FontSize="28" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Foreground="{StaticResource TextSecondary}" />
+                                   Foreground="{DynamicResource TextSecondary}" />
                     </Border>
 
                     <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
                         <TextBlock x:Name="TitleText" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                         <TextBlock x:Name="ArtistText" FontSize="13" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
-                                   Foreground="{StaticResource TextSecondary}" />
+                                   Foreground="{DynamicResource TextSecondary}" />
                         <TextBlock x:Name="SourceText" FontSize="11" Margin="0,6,0,0"
-                                   Foreground="{StaticResource TextSecondary}" />
+                                   Foreground="{DynamicResource TextSecondary}" />
                     </StackPanel>
                 </Grid>
 
@@ -44,9 +44,9 @@
                 </Border>
                 <DockPanel>
                     <TextBlock x:Name="DurationText" DockPanel.Dock="Right" FontSize="11"
-                               Typography.NumeralAlignment="Tabular" Foreground="{StaticResource TextSecondary}" />
+                               Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource TextSecondary}" />
                     <TextBlock x:Name="TimeText" FontSize="11" Typography.NumeralAlignment="Tabular"
-                               Foreground="{StaticResource TextSecondary}" />
+                               Foreground="{DynamicResource TextSecondary}" />
                 </DockPanel>
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,0">
@@ -65,11 +65,11 @@
                     <Button x:Name="MuteButton" Style="{StaticResource IconButton}" Content="&#xE767;" Width="30" Height="30" />
                     <TextBlock x:Name="VolumeText" DockPanel.Dock="Right" Width="36" FontSize="11" TextAlignment="Right"
                                VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"
-                               Foreground="{StaticResource TextSecondary}" />
+                               Foreground="{DynamicResource TextSecondary}" />
                     <Border x:Name="VolumeArea" Background="Transparent" Padding="0,8" Margin="8,0,0,0"
                             VerticalAlignment="Center" Cursor="Hand">
                         <ProgressBar x:Name="VolumeBar" Style="{StaticResource SlimProgress}"
-                                     Foreground="{StaticResource TextPrimary}" />
+                                     Foreground="{DynamicResource TextPrimary}" />
                     </Border>
                 </DockPanel>
             </StackPanel>

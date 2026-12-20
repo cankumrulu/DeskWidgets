@@ -34,7 +34,7 @@ public sealed partial class StartPanel : Window
     /// <summary>Üzerine gelince hafifçe aydınlanan, içeriği kendi yazı tipiyle gösteren düz düğme.</summary>
     private static readonly Style FlatStyle = (Style)XamlReader.Parse("""
         <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Button">
-            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -46,10 +46,10 @@ public sealed partial class StartPanel : Window
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#33FFFFFF" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Ink33}" />
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#22FFFFFF" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Ink1F}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.7" />
@@ -63,8 +63,8 @@ public sealed partial class StartPanel : Window
 
     private static readonly Style BareTextBox = (Style)XamlReader.Parse("""
         <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="TextBox">
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="CaretBrush" Value="White" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource TextPrimary}" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -89,7 +89,7 @@ public sealed partial class StartPanel : Window
                                 <Thumb>
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Border Background="#30FFFFFF" CornerRadius="2" Margin="2,0,0,0" />
+                                            <Border Background="{DynamicResource Ink33}" CornerRadius="2" Margin="2,0,0,0" />
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>
@@ -181,11 +181,11 @@ public sealed partial class StartPanel : Window
         var searchBox = new Border
         {
             Child = line, Height = 44, Padding = new Thickness(18, 0, 16, 0), CornerRadius = new CornerRadius(22),
-            Background = ThemeService.Brush("#26000000"), BorderBrush = ThemeService.Brush("#22FFFFFF"), BorderThickness = new Thickness(1),
+            Background = ThemeService.Tone("#26000000"), BorderBrush = ThemeService.Tone("#22FFFFFF"), BorderThickness = new Thickness(1),
         };
         // Yazarken çerçeve vurgu rengine döner.
         _search.GotKeyboardFocus += (_, _) => searchBox.SetResourceReference(Border.BorderBrushProperty, "Accent");
-        _search.LostKeyboardFocus += (_, _) => searchBox.BorderBrush = ThemeService.Brush("#22FFFFFF");
+        _search.LostKeyboardFocus += (_, _) => searchBox.BorderBrush = ThemeService.Tone("#22FFFFFF");
 
         var head = new DockPanel { Margin = new Thickness(24, 16, 24, 14) };
         DockPanel.SetDock(_clock, Dock.Right);
@@ -344,7 +344,7 @@ public sealed partial class StartPanel : Window
         Left = look.Left ? 12 : (SystemParameters.PrimaryScreenWidth - Width) / 2;
         Top = Math.Max(30, SystemParameters.PrimaryScreenHeight - Height - 86);
 
-        var color = ThemeService.Brush(look.Background switch
+        var color = ThemeService.Tone(look.Background switch
         {
             "card" => _manager!.Settings.CardColor,
             "accent" => ThemeService.BarHex(new AppSettings { Accent = _manager!.Settings.Accent, BarColor = "accent" }),
@@ -352,7 +352,7 @@ public sealed partial class StartPanel : Window
             "violet" => "#261A38",
             "forest" => "#14281F",
             _ => "#1A1A20",
-        }, "#1A1A20").Color;
+        }).Color;
         color.A = look.Glass switch { 1 => 0xDA, 2 => 0xA6, _ => 0xFF };
         // Üstten alta hafif bir ışık geçişi düz zemini derinleştirir.
         var light = Color.FromArgb(color.A, (byte)Math.Min(255, color.R + 16), (byte)Math.Min(255, color.G + 16), (byte)Math.Min(255, color.B + 20));
@@ -506,7 +506,7 @@ public sealed partial class StartPanel : Window
     {
         _selected = (index + _results.Count) % _results.Count;
         for (int i = 0; i < _results.Count; i++)
-            _results[i].Row.Background = i == _selected ? ThemeService.Brush("#30FFFFFF") : Brushes.Transparent;
+            _results[i].Row.Background = i == _selected ? ThemeService.Tone("#30FFFFFF") : Brushes.Transparent;
         _results[_selected].Row.BringIntoView();
     }
 
@@ -639,6 +639,30 @@ public sealed partial class StartPanel : Window
         });
     }
 
+    /// <summary>Karonun orta yarısına bırakmak "grup yap", kenarları "sırayı değiştir" demektir.</summary>
+    public static bool IntoGroup(double x, double width) => x > width * 0.25 && x < width * 0.75;
+
+    /// <summary>İkisi de sabitlenenlerin üst düzeyinde ve sürüklenen grup değilse gruplanabilir.</summary>
+    public static bool CanGroup(List<DockItem> pins, string id, string onto) =>
+        id != onto && pins.Any(p => p.Id == id && p.Children is null) && pins.Any(p => p.Id == onto);
+
+    public static void DropOn(List<DockItem> pins, string id, string onto, bool into, string newGroupId)
+    {
+        if (!into || !CanGroup(pins, id, onto))
+        {
+            Move(pins, id, onto);
+            return;
+        }
+        var source = pins.First(p => p.Id == id);
+        var target = pins.First(p => p.Id == onto);
+        if (target.Children is not null) AddToGroup(pins, source, target.Id);
+        else
+        {
+            AddToGroup(pins, target, newGroupId, "Grup");
+            AddToGroup(pins, source, newGroupId);
+        }
+    }
+
     /// <summary>Sürüklenen öğe, bırakıldığı öğenin yerine geçer; aradakiler kayar.</summary>
     public static void Move(List<DockItem> pins, string id, string onto)
     {
@@ -691,7 +715,7 @@ public sealed partial class StartPanel : Window
             }
         };
         button.ContextMenu = Menu(item);
-        // Sürükleyip başka bir karonun üstüne bırakınca sıra değişir.
+        // Sürükleyip bir karonun ortasına bırakınca grup olur, kenarına bırakınca sıra değişir.
         button.PreviewMouseLeftButtonDown += (_, e) => _pressed = e.GetPosition(this);
         button.PreviewMouseMove += (_, e) =>
         {
@@ -702,14 +726,23 @@ public sealed partial class StartPanel : Window
             DragDrop.DoDragDrop(button, new DataObject(PinFormat, item.Id), DragDropEffects.Move);
         };
         button.AllowDrop = true;
+        button.RenderTransformOrigin = new Point(0.5, 0.5);
+        bool Grouping(DragEventArgs e) => e.Data.GetData(PinFormat) is string id && id != item.Id
+            && IntoGroup(e.GetPosition(button).X, button.ActualWidth) && CanGroup(Pins(), id, item.Id);
         button.DragOver += (_, e) =>
         {
             e.Effects = e.Data.GetDataPresent(PinFormat) ? DragDropEffects.Move : DragDropEffects.None;
+            // Grup olacaksa hedef karo büyür.
+            button.RenderTransform = Grouping(e) ? new ScaleTransform(1.15, 1.15) : Transform.Identity;
             e.Handled = true;
         };
+        button.DragLeave += (_, _) => button.RenderTransform = Transform.Identity;
         button.Drop += (_, e) =>
         {
-            if (e.Data.GetData(PinFormat) is string id) ChangePins(pins => Move(pins, id, item.Id));
+            bool into = Grouping(e);
+            button.RenderTransform = Transform.Identity;
+            if (e.Data.GetData(PinFormat) is string id)
+                ChangePins(pins => DropOn(pins, id, item.Id, into, "group:" + Guid.NewGuid().ToString("N")));
         };
         return button;
     }

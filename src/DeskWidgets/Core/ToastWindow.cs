@@ -31,6 +31,39 @@ public sealed class ToastWindow : Window
         timer.Start();
     }
 
+    /// <summary>Düğmeli bildirim: 30 sn sonra (fare üstünde değilse) kapanır. confirm=true olan düğme iki tık ister.</summary>
+    public static void Ask(string title, string message, params (string Label, bool Confirm, Action Run)[] actions)
+    {
+        var toast = new ToastWindow(title, message);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+        foreach (var (label, confirm, run) in actions)
+        {
+            var button = new Button { Content = label, Style = (Style)Application.Current.FindResource("PanelButton"), Margin = new Thickness(0, 0, 6, 0), MinWidth = 70 };
+            button.Click += (_, _) =>
+            {
+                if (confirm && !"Eminim".Equals(button.Content)) { button.Content = "Eminim"; return; }
+                toast.Close();
+                run();
+            };
+            row.Children.Add(button);
+        }
+        ((StackPanel)((Border)toast.Content).Child).Children.Insert(2, row);
+        Open.Add(toast);
+        toast.Show();
+        Place();
+        SystemSounds.Asterisk.Play();
+
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        timer.Tick += (_, _) =>
+        {
+            if (toast.IsMouseOver) return;
+            timer.Stop();
+            toast.Close();
+        };
+        toast.Closed += (_, _) => timer.Stop();
+        timer.Start();
+    }
+
     private static void Place()
     {
         var area = SystemParameters.WorkArea;

@@ -19,6 +19,8 @@ public sealed class WidgetConfig
 /// <summary>Bir düzendeki tek widget'ın yeri. İçerik (not, liste) düzene dahil değildir.</summary>
 public sealed record ProfileItem(string Id, string Type, double Left, double Top, double Opacity, bool Topmost);
 
+public sealed record ProfileLook(string Accent, string CardColor, string BarColor, int CardRadius, string FontName);
+
 public sealed record DockItem(string Name, string Id)
 {
     /// <summary>Kullanıcının verdiği ad olduğu gibi gösterilir; diğerleri sadeleştirilir.</summary>
@@ -106,21 +108,49 @@ public sealed class AppSettings
     public int DownloadFormat { get; set; } = 1;
     public bool DownloadSubtitles { get; set; }
 
+    /// <summary>Uygulanan duvar kâğıdı, DeskWidgets'tan önceki ve galerideki dosyalar.</summary>
+    public string? Wallpaper { get; set; }
+    public string? OriginalWallpaper { get; set; }
+    public List<string> Wallpapers { get; set; } = new();
+    public bool WallpaperMuted { get; set; } = true;
+    public bool WallpaperFit { get; set; }
+    public bool WallpaperPauseCovered { get; set; } = true;
+    public bool WallpaperPauseBattery { get; set; }
+
     public List<string>? StartHidden { get; set; }
 
     /// <summary>Raftaki dosya yolları. Dosyaların kendisi değil, yalnızca yolları tutulur.</summary>
     public List<string> Shelf { get; set; } = new();
+    /// <summary>Resim dönüştürmede JPG (ve PDF) kalitesi.</summary>
+    public int ConvertQuality { get; set; } = 90;
 
     /// <summary>Birleşik üst panelde son açık kalan sekme.</summary>
     public string IslandTab { get; set; } = "music";
 
     /// <summary>Programlar panelinde "arka plan" listesinden gizlenen programlar (exe yolu).</summary>
     public List<string> HiddenProcesses { get; set; } = new();
+    /// <summary>Optimize'da işareti kaldırılan (kapatılmak istenmeyen) programların dosya adları.</summary>
+    public List<string> KeptProcesses { get; set; } = new();
+    /// <summary>Kullanıcının Optimize önerilerine kendi eklediği programların dosya adları.</summary>
+    public List<string> SuggestedProcesses { get; set; } = new();
+    /// <summary>Son optimizasyonda kapatılan programlar ve açılış kayıtları ("Geri al" için).</summary>
+    public List<string> LastOptimized { get; set; } = new();
+    public List<string> LastOptimizedStartup { get; set; } = new();
+    /// <summary>Son 7 günün optimizasyonları (haftalık özet).</summary>
+    public List<DeskWidgets.Tools.OptimizeRecord> OptimizeHistory { get; set; } = new();
+    /// <summary>Bir program bu kadar GB'tan çok bellek tutunca sorulur; 0 kapalı.</summary>
+    public int MemoryAlertGb { get; set; } = 2;
+    public List<string> MemoryAlertIgnored { get; set; } = new();
+    /// <summary>Uygulama başına günlük hedef: dosya adı → dakika.</summary>
+    public Dictionary<string, int> ScreenGoals { get; set; } = new();
+    public List<string> ScreenGoalsWarned { get; set; } = new();
 
     /// <summary>Explorer ve masaüstünde Space ile dosya önizleme.</summary>
     public bool SpacePreview { get; set; } = true;
     public bool ScreenTimeEnabled { get; set; } = true;
-    /// <summary>Takvimin gizli ICS adresi. Gizli bilgidir: günlüğe yazılmaz, hiçbir yere gönderilmez.</summary>
+    /// <summary>Takvimlerin gizli ICS adresleri. Gizli bilgidir: günlüğe yazılmaz, hiçbir yere gönderilmez.</summary>
+    public List<string> CalendarUrls { get; set; } = new();
+    /// <summary>Tek adresli eski ayar; açılışta <see cref="CalendarUrls"/> içine taşınır.</summary>
     public string CalendarUrl { get; set; } = "";
     public bool CalendarAlerts { get; set; } = true;
 
@@ -143,6 +173,8 @@ public sealed class AppSettings
 
     /// <summary>Adlandırılmış düzenler (ör. "Çalışma", "Oyun").</summary>
     public Dictionary<string, List<ProfileItem>> Profiles { get; set; } = new();
+    /// <summary>Düzenle birlikte kaydedilen görünüm (aynı adla).</summary>
+    public Dictionary<string, ProfileLook> ProfileLooks { get; set; } = new();
     public List<WidgetConfig> Widgets { get; set; } = new();
 
     /// <summary>Kaldırılan widget'lar: yeniden eklenince içerik ve konum geri gelir.</summary>

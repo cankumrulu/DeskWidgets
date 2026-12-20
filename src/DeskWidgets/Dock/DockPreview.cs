@@ -39,8 +39,8 @@ public sealed class DockPreview : Window
         WindowStartupLocation = WindowStartupLocation.Manual;
         Left = centerX;
         Top = bottom - ThumbHeight - 50;
-        Background = ThemeService.Brush("#FF1E1E25");
-        Foreground = Brushes.White;
+        Background = ThemeService.Tone("#FF1E1E25");
+        Foreground = ThemeService.Ink;
         Content = new Border { Child = _cards, Padding = new Thickness(6) };
 
         foreach (var window in windows.Take(MaxCards)) _cards.Children.Add(Card(window));
@@ -99,7 +99,7 @@ public sealed class DockPreview : Window
             Child = stack, Width = CardWidth, Padding = new Thickness(8, 6, 8, 8), CornerRadius = new CornerRadius(8),
             Background = Brushes.Transparent, Cursor = Cursors.Hand,
         };
-        card.MouseEnter += (_, _) => card.Background = ThemeService.Brush("#1FFFFFFF");
+        card.MouseEnter += (_, _) => card.Background = ThemeService.Tone("#1FFFFFFF");
         card.MouseLeave += (_, _) => card.Background = Brushes.Transparent;
         card.MouseLeftButtonUp += (_, _) =>
         {

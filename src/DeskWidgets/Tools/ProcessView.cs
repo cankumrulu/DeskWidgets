@@ -6,13 +6,15 @@ using System.Windows.Threading;
 using DeskWidgets.Core;
 using DeskWidgets.Docking;
 
+using DeskWidgets.Widgets.SystemMonitor;
+
 namespace DeskWidgets.Tools;
 
 /// <summary>Programlar paneli: arka planda sessizce çalışanlar ve tüm programlar; bellek, işlemci, kapat, gizle.</summary>
 public sealed class ProcessView : UserControl
 {
     private enum Mode { Background, All, Optimize, Startup, ScreenTime }
-    private enum Sort { Memory, Cpu, Name }
+    private enum Sort { Memory, Cpu, Io, Network, Name }
 
     private readonly WidgetManager _manager;
     private readonly ProcessList _list = new();
@@ -28,16 +30,18 @@ public sealed class ProcessView : UserControl
     private bool _confirmClear;
     private static readonly Dictionary<string, string> AppNames = new(StringComparer.OrdinalIgnoreCase);
     private readonly StackPanel _allTools = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
-    private readonly TextBox _search = new() { Width = 200, Padding = new Thickness(4, 3, 4, 3), ToolTip = "Program ara" };
+    private readonly TextBox _search = new() { Width = 200, Padding = new Thickness(8, 4, 8, 4), ToolTip = "Program ara", Style = (Style)Application.Current.FindResource("CardTextBox") };
     private List<ProcessGroup> _last = new();
     private Sort _sort = Sort.Memory;
     private bool _alsoStartup = true;
-    private readonly HashSet<string> _unchecked = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _expanded = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<int, (int Parent, string Name)> _parents = new();
     private readonly HashSet<string> _checkedExtra = new(StringComparer.OrdinalIgnoreCase);
     private bool _confirmAll;
     private Mode _mode = Mode.Background;
     private bool _showHidden;
     private string? _confirming;
+    private int _readingStartup;
     private int _busy;
 
     /// <summary>Doğrudan "Ekran süresi" sekmesiyle açmak için (tepsi menüsü).</summary>
@@ -64,7 +68,7 @@ public sealed class ProcessView : UserControl
 
         _allTools.Children.Add(_search);
         _allTools.Children.Add(new TextBlock { Text = "Sırala:", VerticalAlignment = VerticalAlignment.Center, Opacity = 0.65, Margin = new Thickness(12, 0, 6, 0) });
-        foreach (var (label, sort) in new[] { ("Bellek", Sort.Memory), ("İşlemci", Sort.Cpu), ("Ad", Sort.Name) })
+        foreach (var (label, sort) in new[] { ("Bellek", Sort.Memory), ("İşlemci", Sort.Cpu), ("Disk", Sort.Io), ("Ağ", Sort.Network), ("Ad", Sort.Name) })
             _allTools.Children.Add(Tab(label, () => { _sort = sort; Render(_last); }));
         _search.TextChanged += (_, _) => Render(_last);
 
@@ -105,6 +109,7 @@ public sealed class ProcessView : UserControl
     private async void Refresh()
     {
         if (_mode == Mode.ScreenTime) { RenderScreenTime(); return; }
+        if (_mode == Mode.Startup) { RefreshStartup(); return; }
         // Süreç taraması birkaç yüz ms sürebilir; arayüzü dondurmadan arka planda yap.
         if (Interlocked.Exchange(ref _busy, 1) == 1) return;
         try
@@ -129,7 +134,7 @@ public sealed class ProcessView : UserControl
         }
         if (_mode == Mode.Startup)
         {
-            RenderStartup();
+            RefreshStartup();
             return;
         }
         if (_mode == Mode.ScreenTime)
@@ -143,7 +148,15 @@ public sealed class ProcessView : UserControl
         var rows = shown.ToList();
 
         _rows.Children.Clear();
-        foreach (var group in rows) _rows.Children.Add(Row(group, hidden.Contains(group.Exe, StringComparer.OrdinalIgnoreCase)));
+        _parents = ProcessTree.Snapshot();
+        var launchers = _parents.Values.Select(p => p.Parent).ToHashSet();
+        foreach (var group in rows)
+        {
+            bool expandable = group.Count > 1 || group.Ids.Any(launchers.Contains);
+            bool open = expandable && _expanded.Contains(group.Exe);
+            _rows.Children.Add(Row(group, hidden.Contains(group.Exe, StringComparer.OrdinalIgnoreCase), expandable, open));
+            if (open) AddTree(group);
+        }
         if (rows.Count == 0) _rows.Children.Add(new TextBlock { Text = "Arka planda göze çarpan program yok.", Opacity = 0.6, Margin = new Thickness(2, 12, 0, 12) });
 
         long memory = all.Sum(g => g.Memory);
@@ -165,13 +178,29 @@ public sealed class ProcessView : UserControl
     private IEnumerable<ProcessGroup> Sorted(IEnumerable<ProcessGroup> groups) => _sort switch
     {
         Sort.Cpu => groups.OrderByDescending(g => g.Cpu).ThenByDescending(g => g.Memory),
+        Sort.Io => groups.OrderByDescending(g => g.Io).ThenByDescending(g => g.Memory),
+        Sort.Network => groups.OrderByDescending(g => g.Connections).ThenByDescending(g => g.Memory),
         Sort.Name => groups.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase),
         _ => groups.OrderByDescending(g => g.Memory),
     };
 
-    private void RenderStartup()
+    /// <summary>Görevleri ve mağaza uygulamalarını okumak zaman alır; arka planda yapılır.</summary>
+    private async void RefreshStartup()
     {
-        var entries = StartupApps.Read();
+        if (Interlocked.Exchange(ref _readingStartup, 1) == 1) return;
+        try
+        {
+            var entries = await Task.Run(StartupApps.Read);
+            if (_mode == Mode.Startup) RenderStartup(entries);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _readingStartup, 0);
+        }
+    }
+
+    private void RenderStartup(List<StartupEntry> entries)
+    {
         _rows.Children.Clear();
         _rows.Children.Add(new TextBlock
         {
@@ -184,21 +213,23 @@ public sealed class ProcessView : UserControl
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var icon = new Image { Width = 22, Height = 22, Source = entry.Exe.Length > 0 ? ShellIcon.Fit(ShellIcon.Get(entry.Exe), 22) : null, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+            var icon = new Image { Width = 22, Height = 22, Source = (entry.Icon ?? entry.Exe) is { Length: > 0 } picture ? ShellIcon.Fit(ShellIcon.Get(picture), 22) : null, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = entry.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-            text.Children.Add(new TextBlock { Text = entry.Source + (entry.CanToggle ? "" : " · değiştirmek için yönetici gerekir"), FontSize = 10.5, Opacity = 0.55, TextTrimming = TextTrimming.CharacterEllipsis });
+            text.Children.Add(new TextBlock { Text = entry.Source + (!entry.CanToggle ? " · buradan değiştirilemez" : entry.NeedsAdmin ? " · yönetici izni sorar" : ""), FontSize = 10.5, Opacity = 0.55, TextTrimming = TextTrimming.CharacterEllipsis });
             var toggle = new Button
             {
                 Content = entry.Enabled ? "Açık" : "Kapalı",
-                ToolTip = entry.CanToggle ? (entry.Enabled ? "Açılışta başlamasın" : "Açılışta başlasın") : "Tüm kullanıcılar için; yönetici izni gerekir",
+                ToolTip = entry.CanToggle ? (entry.Enabled ? "Açılışta başlamasın" : "Açılışta başlasın") : "Kuruluş ilkesi ya da kayıt adı izin vermiyor",
                 Style = (Style)Application.Current.FindResource("PanelButton"),
                 MinWidth = 64, IsEnabled = entry.CanToggle, Opacity = entry.Enabled ? 1 : 0.6,
             };
-            toggle.Click += (_, _) =>
+            toggle.Click += async (_, _) =>
             {
-                if (!StartupApps.SetEnabled(entry, !entry.Enabled)) ToastWindow.Show("Değiştirilemedi", "Bu başlangıç kaydı değiştirilemedi.");
-                Render(_last);
+                toggle.IsEnabled = false;
+                if (!await Task.Run(() => StartupApps.SetEnabled(entry, !entry.Enabled)))
+                    ToastWindow.Show("Değiştirilemedi", entry.NeedsAdmin ? "Yönetici izni verilmedi ya da kayıt değiştirilemedi." : "Bu başlangıç kaydı değiştirilemedi.");
+                RefreshStartup();
             };
             Grid.SetColumn(text, 1);
             Grid.SetColumn(toggle, 2);
@@ -207,7 +238,7 @@ public sealed class ProcessView : UserControl
         }
         int on = entries.Count(e => e.Enabled);
         _summary.Inlines.Clear();
-        _summary.Inlines.Add($"{entries.Count} kayıt, {on} tanesi açılışta başlıyor. Mağaza uygulamalarının (ör. Spotify) başlangıç görevleri Windows Ayarları > Uygulamalar > Başlangıç'tan yönetilir.");
+        _summary.Inlines.Add($"{entries.Count} kayıt, {on} tanesi açılışta başlıyor.");
     }
 
     private void RenderScreenTime()
@@ -310,6 +341,25 @@ public sealed class ProcessView : UserControl
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(72) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            int goal = ScreenGoals.Minutes(_manager.Settings.ScreenGoals, exe);
+            // Hedef günlüktür: 7 günlük görünümde de bugünkü süreyle karşılaştırılır.
+            bool over = goal > 0 && screen.Day(today).Apps.Where(p => ScreenGoals.Key(p.Key) == ScreenGoals.Key(exe)).Sum(p => p.Value) >= goal * 60;
+            var target = new Button
+            {
+                Content = goal > 0 ? $"Hedef {ScreenTime.Format(goal * 60)}" : "Hedef",
+                ToolTip = "Günlük süre hedefi: aşınca bir kez haber verilir. Değiştirmek için tıkla.",
+                Style = (Style)Application.Current.FindResource("PanelButton"), FontSize = 11, MinWidth = 86,
+                Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = goal > 0 ? 1 : 0.55,
+            };
+            var path = exe;
+            target.Click += (_, _) =>
+            {
+                ScreenGoals.Cycle(_manager.Settings.ScreenGoals, path);
+                _manager.Settings.ScreenGoalsWarned.RemoveAll(w => w.EndsWith("|" + ScreenGoals.Key(path), StringComparison.Ordinal));
+                _manager.Save();
+                RenderScreenTime();
+            };
             var icon = new Image { Width = 22, Height = 22, Source = ShellIcon.Fit(ShellIcon.Get(exe), 22), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = AppName(exe), FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -317,12 +367,14 @@ public sealed class ProcessView : UserControl
             double fraction = Math.Clamp((double)seconds / best, 0.02, 1);
             share.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(fraction, GridUnitType.Star) });
             share.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - fraction + 0.0001, GridUnitType.Star) });
-            share.Children.Add(new Border { Background = accent, CornerRadius = new CornerRadius(2) });
+            share.Children.Add(new Border { Background = over ? Brushes.IndianRed : accent, CornerRadius = new CornerRadius(2) });
             text.Children.Add(share);
             var time = new TextBlock { Text = ScreenTime.Format(seconds), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.85 };
             Grid.SetColumn(text, 1);
             Grid.SetColumn(time, 2);
-            foreach (UIElement element in new UIElement[] { icon, text, time }) grid.Children.Add(element);
+            Grid.SetColumn(target, 3);
+            if (over) time.Foreground = Brushes.IndianRed;
+            foreach (UIElement element in new UIElement[] { icon, text, time, target }) grid.Children.Add(element);
             _rows.Children.Add(grid);
         }
 
@@ -330,7 +382,7 @@ public sealed class ProcessView : UserControl
         _summary.Inlines.Add("Yalnızca program adı ve süre tutulur; pencere başlığı ya da içerik kaydedilmez. Veri bu bilgisayarda kalır. 2 dakika giriş olmazsa \"boşta\" sayılır.");
     }
 
-    private static string AppName(string exe)
+    public static string AppName(string exe)
     {
         if (AppNames.TryGetValue(exe, out var cached)) return cached;
         string name = Path.GetFileNameWithoutExtension(exe);
@@ -343,14 +395,16 @@ public sealed class ProcessView : UserControl
         return AppNames[exe] = Core.AppNames.Clean(name);
     }
 
+    private string? Suggestion(ProcessGroup group) => ProcessList.SuggestionFor(group.Exe, _manager.Settings.SuggestedProcesses);
+
     private bool IsSelected(ProcessGroup group) =>
-        ProcessList.SuggestionFor(group.Exe) is not null ? !_unchecked.Contains(group.Exe) : _checkedExtra.Contains(group.Exe);
+        Suggestion(group) is not null ? !ProcessList.IsKept(_manager.Settings.KeptProcesses, group.Exe) : _checkedExtra.Contains(group.Exe);
 
     private void RenderOptimize(List<ProcessGroup> all, List<string> hidden)
     {
         // Gizlediklerin korunur (listeye girmez); pencereli programlara dokunulmaz.
         var candidates = all.Where(g => !g.HasWindow && !ProcessList.IsInfrastructure(g.Exe) && !hidden.Contains(g.Exe, StringComparer.OrdinalIgnoreCase)).ToList();
-        var suggested = candidates.Where(g => ProcessList.SuggestionFor(g.Exe) is not null).ToList();
+        var suggested = candidates.Where(g => Suggestion(g) is not null).ToList();
         var others = candidates.Except(suggested).ToList();
 
         _rows.Children.Clear();
@@ -362,8 +416,18 @@ public sealed class ProcessView : UserControl
         var startupBox = new CheckBox { Content = "Bilgisayar açılınca da başlamasınlar", IsChecked = _alsoStartup, Margin = new Thickness(2, 0, 0, 8) };
         startupBox.Click += (_, _) => _alsoStartup = startupBox.IsChecked == true;
         _rows.Children.Add(startupBox);
+        var settings = _manager.Settings;
+        _rows.Children.Add(MemoryAlertRow());
+        if (settings.LastOptimized.Count + settings.LastOptimizedStartup.Count > 0) _rows.Children.Add(UndoRow());
+        var week = OptimizeUndo.Week(settings.OptimizeHistory, DateTime.Now);
+        if (week.Times > 0)
+            _rows.Children.Add(new TextBlock
+            {
+                Text = $"Son 7 günde: {week.Times} optimizasyon, {week.Programs} program kapatıldı, ölçülen {ProcessList.Size(week.Freed)} bellek boşaldı.",
+                TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Opacity = 0.7, Margin = new Thickness(2, 0, 8, 8),
+            });
         if (suggested.Count == 0) _rows.Children.Add(new TextBlock { Text = "Önerilecek gereksiz program yok, makine temiz.", Opacity = 0.6, Margin = new Thickness(2, 6, 0, 6) });
-        foreach (var group in suggested) _rows.Children.Add(CheckRow(group, ProcessList.SuggestionFor(group.Exe)!));
+        foreach (var group in suggested) _rows.Children.Add(CheckRow(group, Suggestion(group)!));
         if (others.Count > 0)
         {
             _rows.Children.Add(new TextBlock { Text = "Diğer arka plan programları (işaretlersen onlar da kapanır)", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Opacity = 0.75, Margin = new Thickness(2, 12, 0, 4) });
@@ -375,7 +439,7 @@ public sealed class ProcessView : UserControl
         _summary.Inlines.Clear();
         _summary.Inlines.Add($"{chosen.Count} program seçili, yaklaşık {ProcessList.Size(freed)} bellek boşalır. ");
         var go = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(_confirmAll ? "Emin misin? Kapatmak için tekrar tıkla" : "Seçilenleri kapat")) { Cursor = Cursors.Hand };
-        go.Click += (_, _) =>
+        go.Click += async (_, _) =>
         {
             if (chosen.Count == 0) return;
             if (!_confirmAll)
@@ -388,25 +452,116 @@ public sealed class ProcessView : UserControl
                 return;
             }
             _confirmAll = false;
-            int closed = chosen.Count(g => ProcessList.Close(g) > 0);
-            int startup = 0;
+            var usedBefore = (long)(SystemStats.ReadMemory()?.Used ?? 0);
+            var done = chosen.Where(g => ProcessList.Close(g) > 0).Select(g => g.Exe).ToList();
+            int closed = done.Count;
+            var disabled = new List<string>();
             if (_alsoStartup)
-                foreach (var entry in StartupApps.Read().Where(e => e.Enabled && e.CanToggle && chosen.Any(g => g.Exe.Equals(e.Exe, StringComparison.OrdinalIgnoreCase))))
-                    if (StartupApps.SetEnabled(entry, false)) startup++;
-            ToastWindow.Show("Optimize edildi", $"{closed} program kapatıldı, yaklaşık {ProcessList.Size(freed)} bellek boşaldı." + (startup > 0 ? $" {startup} tanesi açılışta da başlamayacak (Açılışta sekmesinden geri açılır)." : ""));
+                foreach (var entry in StartupApps.Read().Where(e => e.Enabled && e.CanToggle && !e.NeedsAdmin && chosen.Any(g => e.Runs(g.Exe))))
+                    if (StartupApps.SetEnabled(entry, false)) disabled.Add(OptimizeUndo.Key(entry));
+            int startup = disabled.Count;
+            if (closed + startup > 0)
+            {
+                (_manager.Settings.LastOptimized, _manager.Settings.LastOptimizedStartup) = (done, disabled);
+                _manager.Save();
+            }
+            Refresh();
+
+            // Kapanan programların belleği hemen geri dönmez; kısa süre sonra ölçülür.
+            await Task.Delay(3000);
+            var real = OptimizeUndo.Measured(usedBefore, (long)(SystemStats.ReadMemory()?.Used ?? 0), freed);
+            if (closed > 0)
+            {
+                OptimizeUndo.Record(_manager.Settings.OptimizeHistory, new OptimizeRecord(DateTime.Now, closed, real));
+                _manager.Save();
+            }
+            var result = real > 0 ? $"ölçülen {ProcessList.Size(real)} bellek boşaldı." : "bellek kullanımında ölçülebilir bir düşüş olmadı.";
+            ToastWindow.Show("Optimize edildi", $"{closed} program kapatıldı, {result}" + (startup > 0 ? $" {startup} tanesi açılışta da başlamayacak (Açılışta sekmesinden geri açılır)." : ""));
             Refresh();
         };
         _summary.Inlines.Add(go);
     }
 
+    private UIElement MemoryAlertRow()
+    {
+        var settings = _manager.Settings;
+        var row = new WrapPanel { Margin = new Thickness(2, 0, 0, 8) };
+        var limit = new Button
+        {
+            Content = settings.MemoryAlertGb > 0 ? $"Bellek uyarısı: {settings.MemoryAlertGb} GB" : "Bellek uyarısı: kapalı",
+            ToolTip = "Bir program bu kadar bellek tutunca \"kapatılsın mı?\" diye sorulur. Değiştirmek için tıkla.",
+            Style = (Style)Application.Current.FindResource("PanelButton"),
+        };
+        limit.Click += (_, _) =>
+        {
+            settings.MemoryAlertGb = settings.MemoryAlertGb switch { 0 => 1, 1 => 2, 2 => 4, 4 => 8, _ => 0 };
+            _manager.Save();
+            Refresh();
+        };
+        row.Children.Add(limit);
+        if (settings.MemoryAlertIgnored.Count > 0)
+        {
+            var reset = new Button
+            {
+                Content = $"Sorulmayanları sıfırla ({settings.MemoryAlertIgnored.Count})",
+                ToolTip = string.Join("\n", settings.MemoryAlertIgnored),
+                Style = (Style)Application.Current.FindResource("PanelButton"), Margin = new Thickness(6, 0, 0, 0),
+            };
+            reset.Click += (_, _) =>
+            {
+                settings.MemoryAlertIgnored.Clear();
+                _manager.Save();
+                Refresh();
+            };
+            row.Children.Add(reset);
+        }
+        return row;
+    }
+
+    private UIElement UndoRow()
+    {
+        var closed = _manager.Settings.LastOptimized;
+        var undo = new Button
+        {
+            Content = "Geri al", Style = (Style)Application.Current.FindResource("PanelButton"), MinWidth = 70,
+            ToolTip = "Kapatılan programları yeniden başlatır, açılış kayıtlarını geri açar",
+        };
+        undo.Click += async (_, _) =>
+        {
+            undo.IsEnabled = false;
+            // Kopyalar üzerinde çalışılır; ayar listeleri yalnızca arayüz iş parçacığında değişir.
+            var programs = closed.ToList();
+            var startup = _manager.Settings.LastOptimizedStartup.ToList();
+            var count = programs.Count;
+            var failed = await Task.Run(() => OptimizeUndo.Restore(programs, startup));
+            (_manager.Settings.LastOptimized, _manager.Settings.LastOptimizedStartup) = (programs, startup);
+            _manager.Save();
+            ToastWindow.Show("Geri alındı", $"{count - failed} program yeniden başlatıldı." + (failed > 0 ? $" {failed} tanesi başlatılamadı." : ""));
+            Refresh();
+        };
+        var row = new DockPanel { Margin = new Thickness(2, 0, 8, 8), ToolTip = closed.Count > 0 ? string.Join("\n", closed.Select(Path.GetFileName)) : null };
+        DockPanel.SetDock(undo, Dock.Right);
+        row.Children.Add(undo);
+        row.Children.Add(new TextBlock
+        {
+            Text = closed.Count > 0 ? $"Son optimizasyonda {closed.Count} program kapatıldı." : "Son optimizasyonda açılış kayıtları kapatıldı.",
+            VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, FontSize = 12,
+        });
+        return row;
+    }
+
     private UIElement CheckRow(ProcessGroup group, string reason)
     {
         var box = new CheckBox { IsChecked = IsSelected(group), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-        bool suggested = ProcessList.SuggestionFor(group.Exe) is not null;
+        bool suggested = Suggestion(group) is not null;
         box.Click += (_, _) =>
         {
             bool on = box.IsChecked == true;
-            if (suggested) { if (on) _unchecked.Remove(group.Exe); else _unchecked.Add(group.Exe); }
+            if (suggested)
+            {
+                ProcessList.Keep(_manager.Settings.KeptProcesses, group.Exe, !on);
+                _manager.Save();
+            }
             else { if (on) _checkedExtra.Add(group.Exe); else _checkedExtra.Remove(group.Exe); }
             _confirmAll = false;
             Refresh();
@@ -422,14 +577,61 @@ public sealed class ProcessView : UserControl
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(icon, 1);
         Grid.SetColumn(text, 2);
         Grid.SetColumn(memory, 3);
         foreach (UIElement element in new UIElement[] { box, icon, text, memory }) grid.Children.Add(element);
+
+        // Hazır listedekiler için kural gerekmez; kendi eklediğin kural buradan kaldırılır.
+        var own = ProcessList.IsKept(_manager.Settings.SuggestedProcesses, group.Exe);
+        if (own || !suggested)
+        {
+            var rule = new Button
+            {
+                Content = own ? "Kuralı kaldır" : "Her zaman öner",
+                ToolTip = own ? "Bu programı artık önerme" : "Her açtığında işaretli öneri olarak gelsin (kendiliğinden kapatılmaz)",
+                Style = (Style)Application.Current.FindResource("PanelButton"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center,
+            };
+            rule.Click += (_, _) =>
+            {
+                ProcessList.Keep(_manager.Settings.SuggestedProcesses, group.Exe, !own);
+                ProcessList.Keep(_manager.Settings.KeptProcesses, group.Exe, false);
+                _checkedExtra.Remove(group.Exe);
+                _manager.Save();
+                _confirmAll = false;
+                Refresh();
+            };
+            Grid.SetColumn(rule, 4);
+            grid.Children.Add(rule);
+        }
         return grid;
     }
 
-    private UIElement Row(ProcessGroup group, bool isHidden)
+    /// <summary>Açılan satırın altındaki süreçler: kim kimi başlattıysa o kadar girintili.</summary>
+    private void AddTree(ProcessGroup group)
+    {
+        var nodes = ProcessTree.Build(group.Ids, _parents, ProcessTree.StartedBefore);
+        var own = group.Ids.ToHashSet();
+        foreach (var node in nodes.Take(60))
+        {
+            long memory = 0;
+            try { using var process = System.Diagnostics.Process.GetProcessById(node.Id); memory = process.WorkingSet64; }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { continue; }
+
+            var line = new Grid { Height = 22, Margin = new Thickness(34 + Math.Min(node.Depth, 5) * 16, 0, 12, 0), Opacity = own.Contains(node.Id) ? 0.8 : 0.6, Background = Brushes.Transparent };
+            line.ColumnDefinitions.Add(new ColumnDefinition());
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.Children.Add(new TextBlock { Text = $"{(node.Depth > 0 ? "└ " : "")}{node.Name} · {node.Id}", FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+            var size = new TextBlock { Text = ProcessList.Size(memory), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(size, 1);
+            line.Children.Add(size);
+            _rows.Children.Add(line);
+        }
+        if (nodes.Count > 60) _rows.Children.Add(new TextBlock { Text = $"… {nodes.Count - 60} süreç daha", FontSize = 11, Opacity = 0.55, Margin = new Thickness(34, 2, 0, 4) });
+    }
+
+    private UIElement Row(ProcessGroup group, bool isHidden, bool expandable, bool open)
     {
         var grid = new Grid { Margin = new Thickness(0, 2, 6, 2), Height = 40, Background = Brushes.Transparent };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
@@ -445,9 +647,20 @@ public sealed class ProcessView : UserControl
         name.Children.Add(new TextBlock { Text = group.Name, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = FontWeights.SemiBold });
         name.Children.Add(new TextBlock
         {
-            Text = (group.Count > 1 ? $"{group.Count} süreç" : "1 süreç") + (group.HasWindow ? " · pencereli" : " · arka planda"),
-            FontSize = 10.5, Opacity = 0.55,
+            Text = (expandable ? open ? "▾ " : "▸ " : "") + $"{group.Count} süreç" + (group.HasWindow ? " · pencereli" : " · arka planda") + ProcessList.Activity(group),
+            FontSize = 10.5, Opacity = 0.55, TextTrimming = TextTrimming.CharacterEllipsis,
         });
+        if (expandable)
+        {
+            name.Background = Brushes.Transparent;
+            name.Cursor = Cursors.Hand;
+            name.ToolTip = (open ? "Alt süreçleri gizle" : "Alt süreçleri göster") + "\n" + group.Exe;
+            name.MouseLeftButtonUp += (_, _) =>
+            {
+                if (!_expanded.Remove(group.Exe)) _expanded.Add(group.Exe);
+                Render(_last);
+            };
+        }
         grid.ToolTip = group.Exe;
         grid.ContextMenu = RowMenu(group);
 

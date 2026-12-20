@@ -89,7 +89,7 @@ public sealed class TopBarWindow : Window
         Width = SystemParameters.PrimaryScreenWidth;
         Left = 0;
         Top = 0;
-        Foreground = Brushes.White;
+        Foreground = ThemeService.Ink;
         FontSize = 12.5;
         SetResourceReference(FontFamilyProperty, "UiFont");
         SetResourceReference(BackgroundProperty, "BarBackground");
@@ -405,7 +405,7 @@ public sealed class TopBarWindow : Window
     private void UpdateAwake()
     {
         if (_assistant.KeepAwake) _awake.SetResourceReference(ForegroundProperty, "Accent");
-        else _awake.Foreground = Brushes.White;
+        else _awake.Foreground = ThemeService.Ink;
     }
 
     private void ShowMenu(UIElement anchor)
@@ -427,6 +427,7 @@ public sealed class TopBarWindow : Window
         Add("Başlat paneli", StartPanel.Toggle);
         Add("Komut kutusu", _showCommands);
         Add("İndirici…", () => DownloadWindow.Open(_manager));
+        Add("Duvar kâğıdı…", () => WallpaperWindow.Open(_manager));
         Add("Widget paneli…", () => PanelWindow.Open(_manager));
         Add(_manager.Hidden ? "Widget'ları göster" : "Widget'ları gizle", () => _manager.SetHidden(!_manager.Hidden));
         foreach (var name in _manager.Settings.Profiles.Keys) Add($"Düzen: {name}", () => _manager.ApplyProfile(name));
@@ -504,9 +505,9 @@ public sealed class TopBarWindow : Window
             Padding = new Thickness(6),
             BorderThickness = new Thickness(1),
             BorderBrush = (Brush)FindResource("CardBorder"),
-            Background = ThemeService.Brush("#F51C1C22"),
+            Background = ThemeService.Tone("#F51C1C22"),
         };
-        card.SetValue(System.Windows.Documents.TextElement.ForegroundProperty, Brushes.White);
+        card.SetValue(System.Windows.Documents.TextElement.ForegroundProperty, ThemeService.Ink);
         return new Popup
         {
             PlacementTarget = anchor,

@@ -100,8 +100,8 @@ public sealed partial class PanelWindow
 
         var hex = new TextBox
         {
-            Foreground = Brushes.White, Background = ThemeService.Brush("#202027"), CaretBrush = Brushes.White,
-            BorderBrush = ThemeService.Brush("#484851"), Padding = new Thickness(8, 4, 8, 4),
+            Foreground = ThemeService.Ink, Background = ThemeService.Tone("#202027"), CaretBrush = ThemeService.Ink,
+            BorderBrush = ThemeService.Tone("#484851"), Padding = new Thickness(8, 4, 8, 4),
             VerticalContentAlignment = VerticalAlignment.Center, MaxLength = 7
         };
         System.Windows.Automation.AutomationProperties.SetName(hex, "HEX");
@@ -188,7 +188,7 @@ public sealed partial class PanelWindow
             preview.Background = target == ColorTarget.Accent
                 ? ThemeService.Brush(_manager.Settings.CardColor, ThemeService.Cards[0].Hex)
                 : new SolidColorBrush(draft);
-            previewText.Foreground = target == ColorTarget.Accent ? new SolidColorBrush(draft) : Brushes.White;
+            previewText.Foreground = target == ColorTarget.Accent ? new SolidColorBrush(draft) : ThemeService.Ink;
             foreach (var entry in presetButtons)
                 entry.Button.Tag = entry.Color == draft ? "selected" : null;
             PlaceMarker();
@@ -260,7 +260,7 @@ public sealed partial class PanelWindow
         Render();
         return new Border
         {
-            Background = ThemeService.Brush("#222228"), BorderBrush = ThemeService.Brush("#404048"),
+            Background = ThemeService.Tone("#222228"), BorderBrush = ThemeService.Tone("#404048"),
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
             Padding = new Thickness(12), Margin = new Thickness(0, 0, 8, 8), Child = panel
         };

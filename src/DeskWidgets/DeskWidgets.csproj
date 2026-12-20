@@ -15,12 +15,16 @@
     <AssemblyName>DeskWidgets</AssemblyName>
     <RootNamespace>DeskWidgets</RootNamespace>
     <Version>0.1.1</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\DeskWidgets.ico</ApplicationIcon>
   </PropertyGroup>
 
   <!-- Uygulama ve sistem ses düzeyi (Windows Core Audio) -->
   <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <!-- 6.2.4: MIT. 6.5 ve sonrası AGPL, yükseltme. -->
+    <PackageReference Include="PDFsharp" Version="6.2.4" />
   </ItemGroup>
 
   <!-- Tepsi ikonu için aynı ikon uygulamanın içine de gömülür -->

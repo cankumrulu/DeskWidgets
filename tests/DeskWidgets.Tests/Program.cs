@@ -146,7 +146,183 @@ Verify("Elle giriş: gün farkı", UsageService.ParseManual("20 20:00 +3", manua
 Verify("Elle giriş: geçersiz", UsageService.ParseManual("150 10:00", manualNow) is null && UsageService.ParseManual("abc", manualNow) is null);
 Verify("Öneri: Flow Launcher ve TranslucentTB gereksiz sayılır", ProcessList.SuggestionFor(@"C:\Users\x\AppData\Local\FlowLauncher\app-2.1.4\Flow.Launcher.exe") is not null && ProcessList.SuggestionFor(@"C:\Program Files\WindowsApps\TranslucentTB.exe") is not null);
 Verify("Öneri: tarayıcı, Spotify ve Wallpaper Engine önerilmez", ProcessList.SuggestionFor(@"C:\Opera\opera.exe") is null && ProcessList.SuggestionFor(@"C:\x\Spotify.exe") is null && ProcessList.SuggestionFor(@"C:\x\wallpaper64.exe") is null);
+{
+    var kept = new List<string>();
+    ProcessList.Keep(kept, @"C:\x\app-1.0\Flow.Launcher.exe", true);
+    ProcessList.Keep(kept, @"C:\x\app-1.0\Flow.Launcher.exe", true);
+    var remembered = kept.Count == 1 && ProcessList.IsKept(kept, @"C:\x\app-2.0\flow.launcher.exe");
+    ProcessList.Keep(kept, @"C:\x\app-2.0\Flow.Launcher.exe", false);
+    Verify("Optimize: kaldırılan işaret sürüm değişse de hatırlanır, geri konabilir", remembered && kept.Count == 0);
+}
+Verify("Öneri: yeni programlar ve kendi kuralın", ProcessList.SuggestionFor(@"C:\x\PowerToys.PowerLauncher.exe") is not null && ProcessList.SuggestionFor(@"C:\x\Lively.exe") is not null
+    && ProcessList.SuggestionFor(@"C:\x\benim.exe") is null && ProcessList.SuggestionFor(@"C:\y\Benim.exe", new List<string> { "benim.exe" }) is not null);
+Verify("Geri al: açılış bağımsız değişkenleri korunur", OptimizeUndo.Arguments("\"C:\\P F\\x.exe\" --tray /s") == "--tray /s" && OptimizeUndo.Arguments(@"C:\x\y.exe -hidden") == "-hidden" && OptimizeUndo.Arguments(@"C:\x\y.exe") == "");
+{
+    var root = Path.Combine(Path.GetTempPath(), "dw-store-" + Guid.NewGuid().ToString("N"));
+    var package = Path.Combine(root, "WindowsApps", "Ornek.Uygulama_1.2.0.0_x64__abc123");
+    Directory.CreateDirectory(package);
+    File.WriteAllText(Path.Combine(package, "AppxManifest.xml"), "<Package xmlns=\"urn:x\"><Applications><Application Id=\"Yardimci\" Executable=\"y.exe\"/><Application Id=\"App\" Executable=\"app\\x.exe\"/></Applications></Package>");
+    Verify("Geri al: mağaza uygulaması kimliğiyle açılır", OptimizeUndo.StoreId(Path.Combine(package, "app", "x.exe")) == "Ornek.Uygulama_abc123!App" && OptimizeUndo.StoreId(@"C:\x\y.exe") is null);
+    Directory.Delete(root, true);
+}
+{
+    var today = DateTime.Now;
+    var history = new List<OptimizeRecord> { new(today.AddDays(-9), 5, 900) };
+    OptimizeUndo.Record(history, new OptimizeRecord(today.AddDays(-2), 2, 100));
+    OptimizeUndo.Record(history, new OptimizeRecord(today, 3, 50));
+    Verify("Optimize: haftalık özet yalnızca son 7 günü toplar", history.Count == 2 && OptimizeUndo.Week(history, today) == (2, 5, 150));
+    Verify("Optimize: ölçüm eksiye düşmez, kapatılanı aşmaz", OptimizeUndo.Measured(500, 600, 80) == 0 && OptimizeUndo.Measured(900, 100, 80) == 80 && OptimizeUndo.Measured(900, 870, 80) == 30);
+}
+{
+    var alerts = new MemoryAlerts();
+    var big = new ProcessGroup("Büyük", @"C:\x\buyuk.exe", 1, 300, 0, false, new[] { 1 });
+    var list = new List<ProcessGroup> { big };
+    var none = new List<string>();
+    var at = DateTime.Now;
+    var first = alerts.Check(list, 200, none, null, at);
+    var second = alerts.Check(list, 200, none, null, at.AddSeconds(30));
+    var soon = alerts.Check(list, 200, none, null, at.AddMinutes(10));
+    var later = alerts.Check(list, 200, none, null, at.AddHours(2));
+    Verify("Bellek uyarısı: iki ölçümde bir kez sorar, bir saat susar", first is null && second == big && soon is null && later == big);
+    Verify("Bellek uyarısı: sorulmayan, öndeki ve sınır altı program sorulmaz",
+        alerts.Check(list, 200, new List<string> { "BUYUK.exe" }, null, at.AddHours(5)) is null
+        && alerts.Check(list, 200, none, @"C:\x\buyuk.exe", at.AddHours(6)) is null
+        && alerts.Check(list, 400, none, null, at.AddHours(7)) is null);
+}
+{
+    var map = new Dictionary<int, (int Parent, string Name)> { [1] = (0, "explorer.exe"), [10] = (1, "a.exe"), [11] = (10, "a.exe"), [12] = (11, "yardimci.exe"), [13] = (99, "a.exe") };
+    var tree = ProcessTree.Build(new[] { 10, 11, 13 }, map);
+    Verify("Süreç ağacı: alt süreçler girintili, başka programdan olan da altında", string.Join(" ", tree.Select(n => $"{n.Id}:{n.Depth}")) == "10:0 11:1 12:2 13:0");
+    Verify("Süreç ağacı: numarası yeniden kullanılan baba sayılmaz", ProcessTree.Build(new[] { 10, 11 }, map, (_, _) => false).All(n => n.Depth == 0));
+    var live = ProcessTree.Snapshot();
+    Verify("Süreç ağacı: canlı okuma bu süreci ve başlatanını verir", live.TryGetValue(Environment.ProcessId, out var me) && me.Parent > 0 && me.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
+}
+{
+    var before = ProcessIo.Bytes(Environment.ProcessId);
+    var file = Path.GetTempFileName();
+    File.WriteAllBytes(file, new byte[2 << 20]);
+    Verify("Süreç G/Ç: yazılan bayt sayaca yansır", ProcessIo.Bytes(Environment.ProcessId) - before >= 2 << 20);
+    File.Delete(file);
+    ProcessGroup G(double io, int c) => new("x", "x.exe", 1, 1, 0, false, new[] { 1 }, io, c);
+    Verify("Süreç G/Ç: sessiz programda ek yazı yok, hareketlide var", ProcessList.Activity(G(1024, 0)) == "" && ProcessList.Activity(G(2 << 20, 3)).Contains("3 bağlantı")
+        && ProcessList.Activity(G(300 * 1024, 0)) == " · okuma/yazma 300 KB/sn");
+    using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+    listener.Start();
+    using var client = new System.Net.Sockets.TcpClient();
+    client.Connect(System.Net.IPAddress.Loopback, ((System.Net.IPEndPoint)listener.LocalEndpoint).Port);
+    Verify("Süreç G/Ç: bilgisayarın kendi içindeki bağlantı sayılmaz", !ProcessIo.Connections().ContainsKey(Environment.ProcessId));
+    listener.Stop();
+}
+{
+    var goals = new Dictionary<string, int>();
+    var warned = new List<string> { "2000-01-01|eski.exe" };
+    var when = DateTime.Now;
+    var use = new ScreenDay();
+    use.Apps[@"C:\x\app-1\Oyun.exe"] = 1000;
+    use.Apps[@"C:\x\app-2\oyun.exe"] = 900;
+    ScreenGoals.Cycle(goals, @"C:\x\app-1\Oyun.exe");
+    var first = ScreenGoals.Crossed(goals, warned, use, when, @"C:\x\app-2\oyun.exe");
+    var again = ScreenGoals.Crossed(goals, warned, use, when, @"C:\x\app-2\oyun.exe");
+    Verify("Günlük hedef: sürüm klasörleri toplanır, günde bir kez uyarır", first == 1900 && again is null && warned.Count == 1);
+    for (int i = 0; i < 5; i++) ScreenGoals.Cycle(goals, "oyun.exe");
+    Verify("Günlük hedef: tıkladıkça artar, sonunda kalkar", goals.Count == 0 && ScreenGoals.Crossed(goals, warned, use, when, "oyun.exe") is null);
+}
+{
+    var root = Path.Combine(Path.GetTempPath(), "dw-cevir-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(Path.Combine(root, "alt"));
+    foreach (var (file, age) in new[] { ("eski.png", 3), ("yeni.jpg", 1), ("not.txt", 0), (@"alt\derin.png", 0) })
+    {
+        File.WriteAllBytes(Path.Combine(root, file), new byte[] { 1 });
+        File.SetLastWriteTimeUtc(Path.Combine(root, file), DateTime.UtcNow.AddHours(-age));
+    }
+    Verify("Çevir: en son resim seçilir (resim olmayan ve alt klasör sayılmaz)", ConvertCommand.Latest(new[] { root, Path.Combine(root, "yok") }) == Path.Combine(root, "yeni.jpg"));
+    var single1 = new[] { Path.Combine(root, "yeni.jpg") };
+    Verify("Çevir: tür yazdıkça süzülür", ConvertCommand.Options("", single1, 90).Count == 4 && ConvertCommand.Options("p", single1, 90).Count == 2
+        && ConvertCommand.Options("png", single1, 90).Single().Title == "PNG'ye çevir: yeni.jpg" && ConvertCommand.Options("küçült 1280", single1, 90).Single().Title.Contains("1280 px")
+        && ConvertCommand.Options("png", Array.Empty<string>(), 90).Count == 0 && ConvertCommand.Options("webp", single1, 90).Count == 0);
+    Directory.Delete(root, true);
+}
+{
+    var root = Path.Combine(Path.GetTempPath(), "dw-pdf-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(root);
+    var picture = Path.Combine(root, "resim.png");
+    var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+    encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(
+        8, 8, 96, 96, System.Windows.Media.PixelFormats.Bgr24, null, new byte[8 * 8 * 3], 24)));
+    using (var s = File.Create(picture)) encoder.Save(s);
+    var a = FileConverter.ToPdf(new[] { picture }, "bir iki")!;
+    var b = FileConverter.ToPdf(new[] { picture, picture }, "üç dört")!;
+    var before = File.ReadAllBytes(a);
+    var merged = PdfTools.Merge(new[] { a, b });
+    Verify("PDF birleştir: sayfalar toplanır, kaynak değişmez", merged is not null && PdfTools.PageCount(merged) == 3 && before.SequenceEqual(File.ReadAllBytes(a)));
+    Verify("PDF birleştir: ikinci kez yeni ad", PdfTools.Merge(new[] { a, b }) is { } merged2 && merged2.EndsWith("Birleştirilmiş (2).pdf"));
+    var parts = PdfTools.Split(merged!);
+    var pieces = parts is null ? Array.Empty<string>() : Directory.GetFiles(parts);
+    Verify("PDF böl: her sayfa ayrı dosya, yeni klasör", pieces.Length == 3 && pieces.All(f => PdfTools.PageCount(f) == 1) && PdfTools.Split(merged!) != parts);
+    var broken = Path.Combine(root, "bozuk.pdf");
+    File.WriteAllText(broken, "pdf değil");
+    int count = Directory.GetFileSystemEntries(root).Length;
+    Verify("PDF: bozuk dosyada ve tek sayfada çıktı üretilmez", PdfTools.Merge(new[] { a, broken }) is null && PdfTools.Split(broken) is null
+        && PdfTools.Split(a) is null && Directory.GetFileSystemEntries(root).Length == count);
+    Directory.Delete(root, true);
+}
+if (File.Exists(GifConverter.FfmpegPath))
+{
+    var root = Path.Combine(Path.GetTempPath(), "dw-gif-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(root);
+    var video = Path.Combine(root, "klip örneği.mp4");
+    var make = new System.Diagnostics.ProcessStartInfo(GifConverter.FfmpegPath) { CreateNoWindow = true, UseShellExecute = false };
+    foreach (var a in new[] { "-v", "error", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=10:duration=1", video }) make.ArgumentList.Add(a);
+    using (var p = System.Diagnostics.Process.Start(make)!) p.WaitForExit();
+    var first = GifConverter.ToGifAsync(video).GetAwaiter().GetResult();
+    var second = GifConverter.ToGifAsync(video).GetAwaiter().GetResult();
+    var head = first is null ? Array.Empty<byte>() : File.ReadAllBytes(first);
+    Verify("GIF: videodan 480 px GIF, ikincisi yeni ad alır, geçici dosya kalmaz", head.Length > 10 && head[0] == 'G' && BitConverter.ToUInt16(head, 6) == 480
+        && second is not null && second.EndsWith("(2).gif") && Directory.GetFiles(root).Length == 3);
+    File.WriteAllText(Path.Combine(root, "bozuk.mp4"), "video değil");
+    Verify("GIF: bozuk videoda dosya bırakmaz", GifConverter.ToGifAsync(Path.Combine(root, "bozuk.mp4")).GetAwaiter().GetResult() is null && Directory.GetFiles(root).Length == 4);
+    Directory.Delete(root, true);
+}
 Verify("Altyapı süreçleri listelenmez", ProcessList.IsInfrastructure(@"C:\x\conhost.exe") && ProcessList.IsInfrastructure(@"C:\x\opera_crashreporter.exe") && !ProcessList.IsInfrastructure(@"C:\x\TranslucentTB.exe"));
+Verify("Başlangıç: yönetici komutuna tırnaklı ad verilmez", StartupApps.Quotable("Java Update Sched") && !StartupApps.Quotable("a\" /f") && !StartupApps.Quotable(@"a\"));
+Verify("Başlangıç: mağaza kaydı klasöründeki programla eşleşir", new StartupEntry("A", "f\\t", "", "", true, true, StartupKind.Store, Folder: @"C:\Apps\A").Runs(@"C:\Apps\A\bin\a.exe") && !new StartupEntry("A", "f\\t", "", "", true, true, StartupKind.Store, Folder: @"C:\Apps\A").Runs(@"C:\Apps\AB\a.exe"));
+{
+    const string root = @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\DeskWidgets.Test_x";
+    using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(root + @"\Task", true)) key.SetValue("State", 2, Microsoft.Win32.RegistryValueKind.DWord);
+    try
+    {
+        var store = new StartupEntry("Deneme", @"DeskWidgets.Test_x\Task", "", "", true, true, StartupKind.Store);
+        int State() { using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(root + @"\Task")!; return (int)key.GetValue("State")!; }
+        Verify("Başlangıç: mağaza görevi kapatılır ve açılır", StartupApps.SetEnabled(store, false) && State() == 1 && StartupApps.SetEnabled(store, true) && State() == 2);
+    }
+    finally
+    {
+        Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(root, false);
+    }
+}
+{
+    // Kendi kullanıcımız için zararsız bir oturum açma görevi (yönetici gerektirmez); test sonunda kaldırılır.
+    const string taskName = "DeskWidgetsTestTask";
+    dynamic service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service")!)!;
+    service.Connect();
+    dynamic folder = service.GetFolder("\\");
+    dynamic definition = service.NewTask(0);
+    dynamic trigger = definition.Triggers.Create(9);
+    trigger.UserId = Environment.UserDomainName + "\\" + Environment.UserName;
+    definition.Actions.Create(0).Path = @"C:\Windows\System32\where.exe";
+    folder.RegisterTaskDefinition(taskName, definition, 6, null, null, 3);
+    try
+    {
+        StartupEntry FindTask() => StartupApps.Read().First(e => e.Kind == StartupKind.Task && e.Name == taskName);
+        var found = FindTask();
+        Verify("Başlangıç: oturum açma görevi listelenir", found.Enabled && !found.NeedsAdmin && found.Exe.EndsWith("where.exe", StringComparison.OrdinalIgnoreCase));
+        Verify("Başlangıç: görev kapatılır ve açılır", StartupApps.SetEnabled(found, false) && !FindTask().Enabled && StartupApps.SetEnabled(FindTask(), true) && FindTask().Enabled);
+    }
+    finally
+    {
+        folder.DeleteTask(taskName, 0);
+    }
+}
 Verify("Başlangıç komutundan exe yolu", StartupApps.ExtractExe("\"C:\\Program Files\\X\\x.exe\" --tray") == @"C:\Program Files\X\x.exe" && StartupApps.ExtractExe(@"C:\Tools\y.exe /silent") == @"C:\Tools\y.exe");
 {
     const string testName = "DeskWidgetsTestEntry";
@@ -241,6 +417,31 @@ Verify("Kalan süre", ClaudeUsage.Remaining(TimeSpan.FromMinutes(159)) == "2s 39
         }
         Verify("PDF: ikinci kez yeni ad", FileConverter.ToPdf(new[] { source }) is { } p2 && p2.EndsWith("foto.pdf") && FileConverter.ToPdf(new[] { source }) is { } p3 && p3.EndsWith("foto (2).pdf"));
         File.WriteAllText(Path.Combine(dir, "yazi.txt"), "merhaba");
+        {
+            // Sol yarısı kırmızı, "saat yönünde 90° döndür" işaretli yan fotoğraf: dik hâlinde kırmızı üstte olur.
+            var stripes = new byte[40 * 30 * 3];
+            for (int y = 0; y < 30; y++)
+                for (int x = 0; x < 40; x++) stripes[(y * 40 + x) * 3 + (x < 20 ? 2 : 0)] = 255;
+            var side = System.Windows.Media.Imaging.BitmapSource.Create(40, 30, 96, 96, System.Windows.Media.PixelFormats.Bgr24, null, stripes, 40 * 3);
+            var tag = new System.Windows.Media.Imaging.BitmapMetadata("jpg");
+            tag.SetQuery("/app1/ifd/{ushort=274}", (ushort)6);
+            var jpeg = new System.Windows.Media.Imaging.JpegBitmapEncoder { QualityLevel = 100 };
+            jpeg.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(side, null, tag, null));
+            var photo = Path.Combine(dir, "yan.jpg");
+            using (var f = File.Create(photo)) jpeg.Save(f);
+            var made = FileConverter.ConvertImage(photo, ImageKind.Png)!;
+            using var s = File.OpenRead(made);
+            var turned = System.Windows.Media.Imaging.BitmapDecoder.Create(s, System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad).Frames[0];
+            var bgr = new System.Windows.Media.Imaging.FormatConvertedBitmap(turned, System.Windows.Media.PixelFormats.Bgr24, null, 0);
+            var top = new byte[3];
+            var bottom = new byte[3];
+            bgr.CopyPixels(new System.Windows.Int32Rect(15, 5, 1, 1), top, 3, 0);
+            bgr.CopyPixels(new System.Windows.Int32Rect(15, 34, 1, 1), bottom, 3, 0);
+            Verify("Dönüştür: EXIF yönü uygulanır", turned.PixelWidth == 30 && turned.PixelHeight == 40 && top[2] > 200 && bottom[0] > 200);
+            var low = FileConverter.ConvertImage(made, ImageKind.Jpg, quality: 10)!;
+            var high = FileConverter.ConvertImage(made, ImageKind.Jpg, quality: 100)!;
+            Verify("Dönüştür: düşük kalite daha küçük dosya", new FileInfo(low).Length < new FileInfo(high).Length);
+        }
         Verify("Dönüştür: resim olmayan dosya reddedilir", !FileConverter.IsImage(Path.Combine(dir, "yazi.txt")) && FileConverter.ConvertImage(Path.Combine(dir, "yazi.txt"), ImageKind.Png) is null && FileConverter.IsImage(source));
     }
     finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
@@ -293,8 +494,33 @@ Verify("Kalan süre", ClaudeUsage.Remaining(TimeSpan.FromMinutes(159)) == "2s 39
     Verify("ICS: Zoom bağlantısı konumdan bulunur", zoom.Count == 1 && zoom[0].JoinUrl!.StartsWith("https://us02web.zoom.us/j/123456789"));
     var outside = IcsCalendar.Parse(Cal(Ev("UID:m", "DTSTART:20250101T080000", "SUMMARY:Eski"), Ev("BROKEN", "DTSTART:zzz", "SUMMARY:Bozuk")), from, to);
     Verify("ICS: aralık dışı ve bozuk olay listeyi bozmaz", outside.Count == 0);
+    {
+        // Tekrar kuralını açıp günleri "gg.aa" listesi olarak verir.
+        string Run(string start, string rule, DateTime? until = null) => string.Join(" ", IcsCalendar.Parse(Cal(Ev("UID:r", "DTSTART:" + start, "RRULE:" + rule, "SUMMARY:r")), from, until ?? to)
+            .Select(x => x.Start.ToString("dd.MM", System.Globalization.CultureInfo.InvariantCulture)));
+        Verify("ICS: BYSETPOS ayın son iş günü", Run("20261201T090000", "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1") == "31.12 29.01");
+        Verify("ICS: BYSETPOS ilk hafta sonu günü, COUNT ile", Run("20261201T090000", "FREQ=MONTHLY;BYDAY=SA,SU;BYSETPOS=1;COUNT=2") == "05.12 02.01");
+        Verify("ICS: yıllık BYDAY sıra sayısı yıl içinde sayılır", Run("20260101T090000", "FREQ=YEARLY;BYDAY=-1TH") == "31.12"
+            && Run("20260105T090000", "FREQ=YEARLY;BYDAY=2MO", new DateTime(2027, 1, 31)) == "11.01");
+        Verify("ICS: yıllık BYMONTH + BYDAY ay içinde sayılır", Run("20250112T090000", "FREQ=YEARLY;BYMONTH=1;BYDAY=2SU") == "10.01");
+        Verify("ICS: BYWEEKNO ilk ve son hafta", Run("20251229T090000", "FREQ=YEARLY;BYWEEKNO=1;BYDAY=MO") == "04.01"
+            && Run("20261221T090000", "FREQ=YEARLY;BYWEEKNO=-1;BYDAY=MO") == "28.12");
+        Verify("ICS: BYYEARDAY ve 13. cuma", Run("20260101T090000", "FREQ=YEARLY;BYYEARDAY=-1,1", new DateTime(2027, 1, 31)) == "31.12 01.01"
+            && Run("20261101T090000", "FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13", new DateTime(2027, 8, 31)) == "13.08");
+        Verify("ICS: WKST iki haftada bir sınırını değiştirir", Run("20261201T090000", "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,SU;COUNT=4;WKST=MO") == "01.12 06.12 15.12 20.12"
+            && Run("20261201T090000", "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,SU;COUNT=4;WKST=SU") == "01.12 13.12 15.12 27.12");
+        var hourly = IcsCalendar.Parse(Cal(Ev("UID:s", "DTSTART:20200101T090000", "RRULE:FREQ=HOURLY;INTERVAL=6", "SUMMARY:s")), new DateTime(2026, 12, 18), new DateTime(2026, 12, 18, 23, 59, 0));
+        var minutely = IcsCalendar.Parse(Cal(Ev("UID:t", "DTSTART:20261218T090000", "RRULE:FREQ=MINUTELY;INTERVAL=30;COUNT=3", "SUMMARY:t")), from, to);
+        Verify("ICS: saatlik ve dakikalık", hourly.Select(x => x.Start.Hour).SequenceEqual(new[] { 3, 9, 15, 21 }) && minutely.Count == 3 && minutely[2].Start == new DateTime(2026, 12, 18, 10, 0, 0));
+        var calOne = Cal(Ev("UID:u", "DTSTART:20261218T080000", "SUMMARY:Ortak"));
+        var calTwo = Cal(Ev("UID:u", "DTSTART:20261218T080000", "SUMMARY:Ortak"), Ev("UID:v", "DTSTART:20261218T070000", "SUMMARY:Erken"));
+        var merged = CalendarFeed.Merge(new[] { calOne, calTwo }, from, to);
+        Verify("ICS: iki takvim birleşir, ortak olay bir kez", merged.Select(x => x.Title).SequenceEqual(new[] { "Erken", "Ortak" }));
+        Verify("ICS: takvim adı", IcsCalendar.CalendarName("BEGIN:VCALENDAR\r\nX-WR-CALNAME:İş\r\n takvimi\r\nEND:VCALENDAR") == "İştakvimi" && IcsCalendar.CalendarName(calOne) is null);
+    }
     var older = IcsCalendar.Parse(Cal(Ev("UID:n", "DTSTART:20200105T100000", "RRULE:FREQ=WEEKLY", "SUMMARY:Eskiden beri")), from, new DateTime(2026, 12, 14));
     Verify("ICS: adres: webcal https olur, http ve boş reddedilir", CalendarFeed.Normalize("webcal://x.com/a.ics") == "https://x.com/a.ics" && CalendarFeed.Normalize("http://x.com/a.ics") is null && CalendarFeed.Normalize("merhaba") is null);
+    Verify("ICS: tatil takvimi adresi olduğu gibi kalır", CalendarFeed.Normalize(CalendarFeed.HolidayUrl) == CalendarFeed.HolidayUrl);
     Verify("ICS: yıllar önce başlayan yineleme aralıkta çıkar", older.Count == 2 && older[0].Start.DayOfWeek == DayOfWeek.Sunday);
 }
 
@@ -302,6 +528,13 @@ Verify("Tema: çubuk zemini kartla aynı, özel ya da vurgu tonu",
     ThemeService.BarHex(new AppSettings { CardColor = "#D9112233" }) == "#D9112233"
     && ThemeService.BarHex(new AppSettings { BarColor = "#F2050507" }) == "#F2050507"
     && ThemeService.BarHex(new AppSettings { BarColor = "accent", Accent = "#FF6464" }) == "#E6722D2D");
+
+Verify("Açık tema: açık kart ve çubuk rengi", ThemeService.IsLight("#F2F1F2F5") && !ThemeService.IsLight("#D91C1C22") && !ThemeService.IsLight("#20FFFFFF")
+    && ThemeService.BarHex(new AppSettings { CardColor = "#F2F1F2F5", BarColor = "accent", Accent = "#FF6464" }) == "#F2FFD8D8"
+    && ThemeService.BarHex(new AppSettings { CardColor = "#F2F1F2F5", BarColor = "#F2050507" }) == "#F2F1F2F5"
+    && ThemeService.BarHex(new AppSettings { BarColor = "#40000000" }) == "#40000000");
+Verify("Açık tema: beyaz katman siyaha, koyu zemin açığa döner", ThemeService.Lighten("#1FFFFFFF") == "#1F000000" && ThemeService.Lighten("#FFFFFFFF") == "#FF17171C"
+    && ThemeService.Lighten("#FF17171C") == "#FFF4F4F6" && ThemeService.Lighten("#24000000") == "#24000000" && ThemeService.Lighten("#1DB954") == "#FF1DB954");
 
 Parse("Yarın ve saat", "yarın 09:00 toplantı", new DateTime(2026, 12, 18, 9, 0, 0), "toplantı");
 Parse("Bugün, geçmemiş saat", "bugün 18:30 spor", new DateTime(2026, 12, 17, 18, 30, 0), "spor");
@@ -394,6 +627,18 @@ Parse("Seçili gün varken göreli süre", "5 çay", new DateTime(2026, 12, 17, 
     StartPanel.Remove(pins, "a");
     Verify("Grup: boşalan grup silinir", pins.Count == 1 && pins[0].Id == "c");
 
+    var drag = new List<DockItem> { new("a", "a"), new("b", "b"), new("c", "c"), new("d", "d") };
+    StartPanel.DropOn(drag, "c", "a", true, "group:s");
+    Verify("Sürükle grupla: hedefin yerinde, önce hedef", string.Join(",", drag.Select(p => p.Id)) == "group:s,b,d" && string.Concat(drag[0].Children!.Select(p => p.Id)) == "ac");
+    StartPanel.DropOn(drag, "d", "group:s", true, "group:x");
+    Verify("Sürükle grupla: var olan gruba eklenir", drag.Count == 2 && drag[0].Children!.Count == 3);
+    StartPanel.DropOn(drag, "group:s", "b", true, "group:x");
+    Verify("Sürükle grupla: grup gruba girmez, sırası değişir", string.Join(",", drag.Select(p => p.Id)) == "b,group:s" && drag[1].Children!.Count == 3);
+    StartPanel.DropOn(drag, "a", "b", true, "group:x");
+    StartPanel.DropOn(drag, "b", "b", true, "group:x");
+    Verify("Sürükle grupla: grup içindeki ve kendisi değişmez", drag.Count == 2 && drag[1].Children!.Count == 3);
+    Verify("Sürükle grupla: orta grup, kenar sıra", StartPanel.IntoGroup(40, 80) && !StartPanel.IntoGroup(10, 80) && !StartPanel.IntoGroup(70, 80));
+
     var apps = new List<InstalledApp> { new("Yeni", "1"), new("Eski", "2") };
     var today = new DateTime(2026, 12, 19);
     var added = RecentApps.Pick(new[] { ("Yeni", today.AddDays(-1)), ("Eski", today.AddDays(-40)), ("Bilinmeyen", today) }, apps, today, 3);
@@ -435,6 +680,20 @@ Parse("Seçili gün varken göreli süre", "5 çay", new DateTime(2026, 12, 17, 
     Verify("İndirici: 4K 60 fps ve altyazı", uhd.Contains("res:2160,fps,vcodec:h264,acodec:m4a") && uhd.Contains("--embed-subs") && uhd[^1] == "https://ornek.com/v");
     Verify("İndirici: seste altyazı istenmez", !Downloader.Arguments("https://ornek.com/v", DownloadFormat.Mp3, "a", "b", subtitles: true).Contains("--embed-subs"));
     Verify("Köprü: 4K ve altyazı çözülür", BrowserBridge.Parse("{\"url\":\"https://ornek.com/v\",\"format\":\"2160\",\"subtitles\":true}") is { Format: DownloadFormat.P2160, Subtitles: true });
+
+    Verify("Duvar kâğıdı: dosya türleri tanınır", Wallpaper.KindOf("a.JPG") == WallpaperKind.Image && Wallpaper.KindOf("b.webm") == WallpaperKind.Media && Wallpaper.KindOf("c.avi") == WallpaperKind.Legacy && Wallpaper.KindOf("d.html") == WallpaperKind.Web && Wallpaper.KindOf("e.exe") is null);
+    var projects = Directory.CreateTempSubdirectory("deskwidgets-test-wp-").FullName;
+    string Project(string name, string json)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(projects, name)).FullName;
+        File.WriteAllText(Path.Combine(folder, "v.mp4"), "x");
+        File.WriteAllText(Path.Combine(folder, "project.json"), json);
+        return folder;
+    }
+    Verify("Duvar kâğıdı: Wallpaper Engine video projesi", Wallpaper.Resolve(Project("v", "{\"type\":\"Video\",\"file\":\"v.mp4\",\"title\":\"Deniz\"}")) is { Kind: WallpaperKind.Media, Title: "Deniz" });
+    Verify("Duvar kâğıdı: scene projesi açılmaz", Wallpaper.Resolve(Project("s", "{\"type\":\"scene\",\"file\":\"v.mp4\"}")) is null);
+    Verify("Duvar kâğıdı: klasör dışı dosya reddedilir", Wallpaper.Resolve(Project("k", "{\"type\":\"video\",\"file\":\"..\\\\v\\\\v.mp4\"}")) is null);
+    Directory.Delete(projects, recursive: true);
 }
 
 Console.WriteLine(failed == 0 ? "Tüm testler geçti." : $"{failed} test başarısız.");

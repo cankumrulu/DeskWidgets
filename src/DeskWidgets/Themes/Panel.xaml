@@ -7,10 +7,10 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
-                    <Border x:Name="Bar" Background="#40FFFFFF" CornerRadius="3" Margin="2" />
+                    <Border x:Name="Bar" Background="{DynamicResource Ink40}" CornerRadius="3" Margin="2" />
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bar" Property="Background" Value="#80FFFFFF" />
+                            <Setter TargetName="Bar" Property="Background" Value="{DynamicResource Ink80}" />
                         </Trigger>
                         <Trigger Property="IsDragging" Value="True">
                             <Setter TargetName="Bar" Property="Background" Value="{DynamicResource Accent}" />
@@ -65,8 +65,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
                     <Grid Width="40" Height="22" Background="Transparent">
-                        <Border x:Name="Track" CornerRadius="11" Background="#40FFFFFF" />
-                        <Ellipse x:Name="Knob" Width="16" Height="16" Fill="White" Margin="3,0" HorizontalAlignment="Left" />
+                        <Border x:Name="Track" CornerRadius="11" Background="{DynamicResource Ink40}" />
+                        <Ellipse x:Name="Knob" Width="16" Height="16" Fill="#FFFFFFFF" Margin="3,0" HorizontalAlignment="Left" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
@@ -74,7 +74,7 @@
                             <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Track" Property="BorderBrush" Value="White" />
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource TextPrimary}" />
                             <Setter TargetName="Track" Property="BorderThickness" Value="1" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -89,14 +89,14 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
                     <Grid Background="Transparent">
-                        <Border Height="8" CornerRadius="4" Background="#45454E" />
+                        <Border Height="8" CornerRadius="4" Background="{DynamicResource Ink40}" />
                         <Border Height="8" CornerRadius="4" Background="{TemplateBinding Background}" />
                         <Track x:Name="PART_Track">
                             <Track.Thumb>
                                 <Thumb Width="16" Height="16" Cursor="Hand">
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Ellipse Fill="#25252D" Stroke="White" StrokeThickness="2" />
+                                            <Ellipse Fill="{DynamicResource PopupBackground}" Stroke="{DynamicResource TextPrimary}" StrokeThickness="2" />
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>
@@ -110,8 +110,8 @@
 
     <!-- Panel düğmesi; Tag="selected" seçili görünüm verir -->
     <Style x:Key="PanelButton" TargetType="Button">
-        <Setter Property="Foreground" Value="White" />
-        <Setter Property="Background" Value="#14FFFFFF" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="Background" Value="{DynamicResource Ink14}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Padding" Value="14,7" />
         <Setter Property="Margin" Value="0,0,8,8" />
@@ -130,7 +130,7 @@
                         </Trigger>
                         <Trigger Property="Tag" Value="selected">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                            <Setter TargetName="Bd" Property="Background" Value="#26FFFFFF" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Ink33}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -140,7 +140,7 @@
 
     <!-- Üst çubuk düğmesi -->
     <Style x:Key="BarButton" TargetType="Button">
-        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Padding" Value="8,4" />
         <Setter Property="Margin" Value="1,2" />
@@ -154,7 +154,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#26FFFFFF" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Ink33}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.6" />
@@ -167,8 +167,8 @@
 
     <!-- Denetim merkezi karoları: açıkken vurgu rengi, üstüne gelince de rengini korur (üstüne ince bir ışık biner) -->
     <Style x:Key="TileButton" TargetType="Button">
-        <Setter Property="Foreground" Value="White" />
-        <Setter Property="Background" Value="#1FFFFFFF" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="Background" Value="{DynamicResource Ink1F}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">
@@ -176,7 +176,7 @@
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="Root">
                         <Border Background="{TemplateBinding Background}" CornerRadius="10" />
-                        <Border x:Name="Hover" Background="White" CornerRadius="10" Opacity="0" />
+                        <Border x:Name="Hover" Background="{DynamicResource TextPrimary}" CornerRadius="10" Opacity="0" />
                         <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -200,7 +200,7 @@
     </ControlTemplate>
     <ControlTemplate x:Key="SliderRestTemplate" TargetType="RepeatButton">
         <Grid Background="Transparent">
-            <Border Height="4" CornerRadius="2" Background="#33FFFFFF" />
+            <Border Height="4" CornerRadius="2" Background="{DynamicResource Ink33}" />
         </Grid>
     </ControlTemplate>
     <Style x:Key="FlatSlider" TargetType="Slider">
@@ -223,7 +223,7 @@
                             <Thumb Width="16" Height="16" Cursor="Hand">
                                 <Thumb.Template>
                                     <ControlTemplate TargetType="Thumb">
-                                        <Ellipse Fill="White" Stroke="#40000000" StrokeThickness="1" />
+                                        <Ellipse Fill="#FFFFFFFF" Stroke="#40000000" StrokeThickness="1" />
                                     </ControlTemplate>
                                 </Thumb.Template>
                             </Thumb>

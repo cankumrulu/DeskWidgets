@@ -22,7 +22,7 @@
             </Grid>
 
             <TextBlock x:Name="StatusText" Text="Yükleniyor…" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"
-                       Foreground="{StaticResource TextSecondary}" />
+                       Foreground="{DynamicResource TextSecondary}" />
         </StackPanel>
     </Border>
 </core:WidgetBase>

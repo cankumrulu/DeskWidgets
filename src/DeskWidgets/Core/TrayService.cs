@@ -21,6 +21,7 @@ public sealed class TrayService : IDisposable
         tools.DropDownItems.Add("Ekran parçasını iğnele", null, (_, _) => _ = ScreenTools.PinAsync());
         menu.Items.Add(tools);
         menu.Items.Add("İndirici…", null, (_, _) => DownloadWindow.Open(manager));
+        menu.Items.Add("Duvar kâğıdı…", null, (_, _) => WallpaperWindow.Open(manager));
         menu.Items.Add("Widget paneli…", null, (_, _) => PanelWindow.Open(manager));
 
         menu.Items.Add("Gizle / göster  (Ctrl+Alt+W)", null, (_, _) => manager.SetHidden(!manager.Hidden));

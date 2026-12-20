@@ -248,8 +248,16 @@ public static class ControlCenter
 
     private static void Paint(Button tile, bool on)
     {
-        if (on) tile.SetResourceReference(Control.BackgroundProperty, "Accent");
-        else tile.Background = ThemeService.Brush(OffFill);
+        if (on)
+        {
+            tile.SetResourceReference(Control.BackgroundProperty, "Accent");
+            tile.SetResourceReference(Control.ForegroundProperty, "OnAccent");
+        }
+        else
+        {
+            tile.Background = ThemeService.Tone(OffFill);
+            tile.ClearValue(Control.ForegroundProperty);
+        }
     }
 
     private static void SetStatus(Button tile, string? text)

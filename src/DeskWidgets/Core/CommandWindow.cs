@@ -3,6 +3,8 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
+using DeskWidgets.Tools;
+
 namespace DeskWidgets.Core;
 
 /// <summary>Ctrl+Alt+K ile açılan komut kutusu.</summary>
@@ -26,11 +28,35 @@ public sealed class CommandWindow : Window
             _open.Dismiss();
             return;
         }
+        // Seçim, komut kutusu öne gelmeden önceki pencereden okunur.
+        var before = GetForegroundWindow();
+        engine.Selection = null;
         _open = new CommandWindow(engine);
+        _open.ReadSelection(before);
         _open.Show();
         _open.Activate();
         _open._input.Focus();
     }
+
+    /// <summary>Kabuk nesneleri STA ister ve yavaş olabilir: ayrı iş parçacığında okunur.</summary>
+    private void ReadSelection(IntPtr window)
+    {
+        var thread = new Thread(() =>
+        {
+            var paths = FileSelection.Read(window);
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (_open != this) return;
+                _engine.Selection = paths;
+                Update();
+            });
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
 
     public CommandWindow(CommandEngine engine)
     {

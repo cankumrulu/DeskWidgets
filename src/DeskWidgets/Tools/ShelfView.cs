@@ -128,6 +128,10 @@ public sealed class ShelfView : UserControl
             };
             _actions.Children.Add(convert);
         }
+        var pdfs = items.Where(PdfTools.IsPdf).ToList();
+        if (pdfs.Count > 1)
+            _actions.Children.Add(ActionButton("\uE8A5", "PDF'leri birleştir", $"Raftaki {pdfs.Count} PDF raftaki sırayla tek dosya olur",
+                async () => AddResults(await PdfTools.MergeWithToastAsync(pdfs))));
         _actions.Children.Add(ActionButton("", "Temizle", "Rafı boşalt (dosyalar silinmez)", Clear));
 
         foreach (var path in items.ToList()) _tiles.Children.Add(Tile(path));
@@ -158,6 +162,8 @@ public sealed class ShelfView : UserControl
         };
 
         if (FileConverter.IsImage(path)) stack.ContextMenu = ConvertMenu(new[] { path });
+        else if (GifConverter.IsVideo(path)) stack.ContextMenu = GifMenu(path);
+        else if (PdfTools.IsPdf(path)) stack.ContextMenu = PdfMenu(path);
         var tile = new Grid { Margin = new Thickness(2) };
         tile.Children.Add(stack);
         tile.Children.Add(remove);
@@ -196,11 +202,41 @@ public sealed class ShelfView : UserControl
         return border;
     }
 
+    private ContextMenu GifMenu(string video)
+    {
+        var menu = new ContextMenu();
+        var item = new MenuItem { Header = $"GIF yap (ilk {GifConverter.Seconds} saniye)" };
+        item.Click += async (_, _) => AddResults(await GifConverter.ConvertWithToastAsync(new[] { video }));
+        menu.Items.Add(item);
+        return menu;
+    }
+
+    private ContextMenu PdfMenu(string pdf)
+    {
+        var menu = new ContextMenu();
+        var split = new MenuItem { Header = "Sayfalara böl" };
+        split.Click += async (_, _) => AddResults(await PdfTools.SplitWithToastAsync(pdf));
+        menu.Items.Add(split);
+        var merge = new MenuItem { Header = "Raftaki PDF'leri birleştir" };
+        merge.Click += async (_, _) => AddResults(await PdfTools.MergeWithToastAsync(_settings.Shelf.Where(PdfTools.IsPdf).ToList()));
+        menu.Items.Add(merge);
+        menu.Opened += (_, _) => merge.IsEnabled = _settings.Shelf.Count(PdfTools.IsPdf) > 1;
+        return menu;
+    }
+
+    private void AddResults(List<string> made)
+    {
+        if (made.Count == 0) return;
+        AddTo(_settings, made);
+        _save();
+        Refresh();
+    }
+
     /// <summary>Resim dönüştürme menüsü. Çıktılar kaynağın yanında yeni dosya olur ve rafa eklenir; hiçbir şeyin üzerine yazılmaz.</summary>
     private ContextMenu ConvertMenu(IReadOnlyList<string> images)
     {
         var menu = new ContextMenu();
-        void Add(string header, Func<List<string>> work)
+        void Add(string header, Func<List<string>> work, ItemsControl? into = null)
         {
             var item = new MenuItem { Header = header };
             item.Click += async (_, _) =>
@@ -216,14 +252,38 @@ public sealed class ShelfView : UserControl
                 Refresh();
                 ToastWindow.Show("Dönüştürüldü", made.Count == 1 ? $"{Path.GetFileName(made[0])} oluşturuldu (kaynak değişmedi)." : $"{made.Count} yeni dosya oluşturuldu, rafa eklendi.");
             };
-            menu.Items.Add(item);
+            (into ?? menu).Items.Add(item);
         }
-        List<string> Each(ImageKind kind, int maxSide) => images.Select(p => FileConverter.ConvertImage(p, kind, maxSide)).OfType<string>().ToList();
+        // Kalite menü açıkken değiştirilebildiği için tıklandığı an okunur.
+        List<string> Each(ImageKind kind, int maxSide) => images.Select(p => FileConverter.ConvertImage(p, kind, maxSide, _settings.ConvertQuality)).OfType<string>().ToList();
         Add("PNG'ye çevir", () => Each(ImageKind.Png, 0));
         Add("JPG'ye çevir", () => Each(ImageKind.Jpg, 0));
-        Add("Küçült (uzun kenar en çok 1920 px, JPG)", () => Each(ImageKind.Jpg, 1920));
+        var shrink = new MenuItem { Header = "Küçült (JPG)" };
+        foreach (var side in new[] { 3840, 1920, 1280, 640 })
+            Add($"Uzun kenar en çok {side} px", () => Each(ImageKind.Jpg, side), shrink);
+        menu.Items.Add(shrink);
         menu.Items.Add(new Separator());
-        Add(images.Count > 1 ? "Hepsini tek PDF yap" : "PDF yap", () => FileConverter.ToPdf(images) is { } pdf ? new List<string> { pdf } : new List<string>());
+        Add(images.Count > 1 ? "Hepsini tek PDF yap" : "PDF yap", () => FileConverter.ToPdf(images, quality: _settings.ConvertQuality) is { } pdf ? new List<string> { pdf } : new List<string>());
+
+        var quality = new MenuItem { Header = "JPG kalitesi" };
+        foreach (var (label, value) in new[] { ("En yüksek (büyük dosya)", 97), ("Normal", 90), ("Küçük dosya", 75) })
+        {
+            var choice = new MenuItem { Header = label, IsCheckable = true, IsChecked = _settings.ConvertQuality == value, StaysOpenOnClick = true };
+            choice.Click += (_, _) =>
+            {
+                _settings.ConvertQuality = value;
+                _save();
+                foreach (MenuItem other in quality.Items) other.IsChecked = other == choice;
+            };
+            quality.Items.Add(choice);
+        }
+        menu.Items.Add(quality);
+        // Raf karolarının menüsü önceden kurulur: açılırken güncel seçim gösterilir.
+        menu.Opened += (_, _) =>
+        {
+            int i = 0;
+            foreach (MenuItem choice in quality.Items) choice.IsChecked = _settings.ConvertQuality == new[] { 97, 90, 75 }[i++];
+        };
         return menu;
     }
 

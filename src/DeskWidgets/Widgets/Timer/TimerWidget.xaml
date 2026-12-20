@@ -9,7 +9,7 @@
             <TextBlock x:Name="TimeText" FontSize="48" FontWeight="Light" HorizontalAlignment="Center"
                        Typography.NumeralAlignment="Tabular" Margin="0,4,0,0" />
             <TextBlock x:Name="PhaseText" FontSize="12" HorizontalAlignment="Center"
-                       Foreground="{StaticResource TextSecondary}" />
+                       Foreground="{DynamicResource TextSecondary}" />
             <ProgressBar x:Name="Progress" Style="{StaticResource SlimProgress}" Margin="0,8,0,0" />
 
             <!-- Geri sayım süresi -->

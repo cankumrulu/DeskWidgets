@@ -46,6 +46,16 @@ public sealed class WelcomeWindow : Window
                 "Tarayıcıda video açıkken köşede \"İndir\" düğmesi çıkar. Gömülü oynatıcılar için isteğe bağlı tarayıcı eklentisi vardır.",
                 "Yalnızca indirme hakkın olan içerikleri indir. DRM korumalı yayınlar indirilemez; hiçbir dosyanın üzerine yazılmaz.",
             }),
+        new("\uE91B", "Duvar kâğıdı",
+            "Durağan ya da hareketli duvar kâğıdı: resim, video, GIF ve web sayfası.",
+            new[]
+            {
+                "Üst çubuktaki menüden, widget panelinin Görünüm sekmesinden ya da komut kutusuna \"duvar\" yazarak açılır.",
+                "Dosya ekle ya da pencereye sürükle, küçük resme tıkla. Videolar sessiz ve döngüde oynar; sesi istersen açabilirsin.",
+                "Wallpaper Engine'in video ve web duvar kâğıtları tek düğmeyle eklenir; \"scene\" türü açılamaz.",
+                "Bir pencere ekranı kapladığında oynatma durur, böylece işlemci ve pil boşa gitmez.",
+                "\"Eski duvar kâğıdıma dön\" ile önceki görünümüne dönersin.",
+            }),
         new("\uE80F", "Başlat paneli",
             "Windows menüsü yerine kendi panelin: uygulamalar, arama, ajanda ve güç düğmeleri bir arada.",
             new[]
@@ -289,7 +299,7 @@ public sealed class WelcomeWindow : Window
         root.Children.Add(scroll);
 
         // Arkadaki pencere yazıların arasından görünmesin: tur kartı her zaman opak koyu.
-        Content = new Border { Style = (Style)Application.Current.FindResource("WidgetCard"), Background = ThemeService.Brush("#FA17171C"), Margin = new Thickness(12), Child = root };
+        Content = new Border { Style = (Style)Application.Current.FindResource("WidgetCard"), Background = ThemeService.Tone("#FA17171C"), Margin = new Thickness(12), Child = root };
 
         MouseLeftButtonDown += (_, e) =>
         {
@@ -357,7 +367,7 @@ public sealed class WelcomeWindow : Window
             head.Children.Add(new Border
             {
                 CornerRadius = new CornerRadius(6), Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-                Background = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)),
+                Background = ThemeService.Tone("#30FFFFFF"),
                 Child = new TextBlock { Text = page.Keys, FontSize = 12, FontWeight = FontWeights.SemiBold },
             });
         }
@@ -381,7 +391,7 @@ public sealed class WelcomeWindow : Window
         _dots.Children.Clear();
         for (int i = 0; i < Pages.Length; i++)
         {
-            var d = new Border { Width = i == index ? 16 : 6, Height = 6, CornerRadius = new CornerRadius(3), Margin = new Thickness(2, 0, 2, 0), Opacity = i == index ? 1 : 0.3, Background = Brushes.White };
+            var d = new Border { Width = i == index ? 16 : 6, Height = 6, CornerRadius = new CornerRadius(3), Margin = new Thickness(2, 0, 2, 0), Opacity = i == index ? 1 : 0.3, Background = ThemeService.Ink };
             if (i == index) d.SetResourceReference(Border.BackgroundProperty, "Accent");
             _dots.Children.Add(d);
         }

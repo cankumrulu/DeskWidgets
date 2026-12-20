@@ -1,0 +1,210 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using DeskWidgets.Core;
+using DeskWidgets.Docking;
+
+namespace DeskWidgets.Tools;
+
+/// <summary>Duvar kâğıdı galerisi: dosya ekle, tıklayıp uygula, oynatma ayarlarını seç.</summary>
+public sealed class WallpaperWindow : Window
+{
+    private static WallpaperWindow? _open;
+
+    private readonly WidgetManager _manager;
+    private readonly WrapPanel _gallery = new();
+    private readonly WrapPanel _options = new() { Margin = new Thickness(0, 10, 0, 0) };
+    private readonly TextBlock _note = new() { FontSize = 11.5, Opacity = 0.65, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+
+    public static void Open(WidgetManager manager)
+    {
+        if (_open is null)
+        {
+            _open = new WallpaperWindow(manager);
+            _open.Show();
+        }
+        _open.WindowState = WindowState.Normal;
+        _open.Activate();
+    }
+
+    private WallpaperWindow(WidgetManager manager)
+    {
+        _manager = manager;
+        Title = "DeskWidgets duvar kâğıdı";
+        WindowStyle = WindowStyle.None;
+        AllowsTransparency = true;
+        Background = Brushes.Transparent;
+        Width = 600;
+        SizeToContent = SizeToContent.Height;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        AllowDrop = true;
+        // Liste uzayınca pencere aşağı doğru büyür; ekrandan taşmasın.
+        SizeChanged += (_, _) =>
+        {
+            var area = SystemParameters.WorkArea;
+            if (Top + ActualHeight > area.Bottom) Top = Math.Max(area.Top, area.Bottom - ActualHeight);
+        };
+
+        var head = new DockPanel();
+        var close = DownloadWindow.Flat("\uE8BB", Close);
+        close.FontFamily = (FontFamily)Application.Current.FindResource("IconFont");
+        close.ToolTip = "Kapat";
+        DockPanel.SetDock(close, Dock.Right);
+        head.Children.Add(close);
+        head.Children.Add(new TextBlock { Text = "Duvar kâğıdı", FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+
+        var add = DownloadWindow.Flat("+ Resim ya da video ekle", Browse);
+        add.SetResourceReference(BackgroundProperty, "Accent");
+        var restore = DownloadWindow.Flat("Eski duvar kâğıdıma dön", () =>
+        {
+            Wallpaper.Restore(_manager);
+            Show(null);
+        });
+        var engine = DownloadWindow.Flat("Wallpaper Engine'den ekle", AddEngine);
+        engine.Margin = new Thickness(6, 0, 0, 0);
+        var actions = new DockPanel { Margin = new Thickness(0, 12, 0, 8) };
+        DockPanel.SetDock(restore, Dock.Right);
+        actions.Children.Add(restore);
+        var adding = new StackPanel { Orientation = Orientation.Horizontal };
+        adding.Children.Add(add);
+        adding.Children.Add(engine);
+        actions.Children.Add(adding);
+
+        var panel = new StackPanel { Width = 536 };
+        panel.Children.Add(head);
+        panel.Children.Add(actions);
+        panel.Children.Add(new ScrollViewer { Content = _gallery, MaxHeight = 300, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        panel.Children.Add(_options);
+        panel.Children.Add(_note);
+        Content = new Border { Style = (Style)Application.Current.FindResource("WidgetCard"), Child = panel };
+
+        Show(null);
+        ShowOptions();
+        Action<string> failed = Show;
+        Wallpaper.Failed += failed;
+        Closed += (_, _) =>
+        {
+            Wallpaper.Failed -= failed;
+            _open = null;
+        };
+        Drop += (_, e) =>
+        {
+            if (e.Data.GetData(DataFormats.FileDrop) is string[] files) Add(files);
+        };
+        MouseLeftButtonDown += (_, _) => DragMove();
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape) Close();
+        };
+    }
+
+    private void Browse()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Duvar kâğıdı olacak dosyalar",
+            Multiselect = true,
+            Filter = "Resim, video ve web|*.jpg;*.jpeg;*.png;*.bmp;*.tif;*.tiff;*.gif;*.webp;*.apng;*.avif;*.mp4;*.m4v;*.mov;*.mkv;*.webm;*.ogv;*.wmv;*.avi;*.html;*.htm;project.json",
+        };
+        if (dialog.ShowDialog(this) == true) Add(dialog.FileNames);
+    }
+
+    /// <summary>Dosyalar kopyalanmaz; listede yalnızca yolları tutulur. Tek dosya eklenince hemen uygulanır.</summary>
+    private void Add(string[] files)
+    {
+        // Klasör bırakılırsa içindeki Wallpaper Engine projesi alınır.
+        var usable = files.Select(f => Wallpaper.Resolve(f)?.Path).OfType<string>().ToList();
+        var list = _manager.Settings.Wallpapers;
+        foreach (var file in usable.Where(f => !list.Contains(f, StringComparer.OrdinalIgnoreCase))) list.Add(file);
+        _manager.Save();
+        if (usable.Count == 1) Wallpaper.Apply(_manager, usable[0]);
+        Show(usable.Count == 0 ? "Bu dosya türü desteklenmiyor." : null);
+    }
+
+    private void AddEngine()
+    {
+        if (Wallpaper.EngineLibrary() is not var (usable, skipped))
+        {
+            Show("Steam bulunamadı.");
+            return;
+        }
+        var list = _manager.Settings.Wallpapers;
+        var added = usable.Where(f => !list.Contains(f, StringComparer.OrdinalIgnoreCase)).ToList();
+        list.AddRange(added);
+        _manager.Save();
+        Show($"{added.Count} duvar kâğıdı eklendi." + (skipped > 0 ? $" {skipped} tanesi \"scene\" gibi yalnızca Wallpaper Engine'in açabildiği türde olduğu için atlandı." : ""));
+    }
+
+    private void Show(string? note)
+    {
+        _gallery.Children.Clear();
+        foreach (var source in _manager.Settings.Wallpapers.Select(Wallpaper.Resolve).OfType<WallpaperSource>()) _gallery.Children.Add(Tile(source));
+        _note.Text = note ?? (_gallery.Children.Count == 0
+            ? "Resim, video ya da web sayfası ekle; buraya sürükleyip de bırakabilirsin."
+            : "Tıkla: uygula. Sağ tık: listeden kaldır (dosya silinmez).");
+        if (Wallpaper.OtherAppRunning)
+            _note.Text += "\nWallpaper Engine ya da Lively açık: ikisi birden çalışıp işlemci harcar. Buradan yöneteceksen onu kapat.";
+    }
+
+    private Button Tile(WallpaperSource source)
+    {
+        var path = source.Path;
+        var picture = new Image { Width = 162, Height = 91, Stretch = Stretch.UniformToFill, ClipToBounds = true };
+        // Küçük resimler pencere çizildikten sonra, tek tek okunur.
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () => picture.Source = ShellIcon.Thumbnail(source.Preview, 320));
+        var name = new TextBlock
+        {
+            Text = (source.Kind == WallpaperKind.Image ? "" : "▶  ") + source.Title,
+            FontSize = 11, MaxWidth = 162, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0),
+        };
+        var content = new StackPanel();
+        content.Children.Add(new Border { Width = 162, Height = 91, ClipToBounds = true, Background = ThemeService.Tone("#30000000"), Child = picture });
+        content.Children.Add(name);
+        var tile = DownloadWindow.Flat("", () =>
+        {
+            Wallpaper.Apply(_manager, path);
+            Show(null);
+        });
+        tile.Content = content;
+        tile.Padding = new Thickness(4);
+        tile.Margin = new Thickness(0, 0, 3, 6);
+        tile.ToolTip = path;
+        if (string.Equals(path, _manager.Settings.Wallpaper, StringComparison.OrdinalIgnoreCase))
+            tile.SetResourceReference(BackgroundProperty, "Accent");
+
+        var remove = new MenuItem { Header = "Listeden kaldır" };
+        remove.Click += (_, _) =>
+        {
+            _manager.Settings.Wallpapers.Remove(path);
+            _manager.Save();
+            Show(null);
+        };
+        tile.ContextMenu = new ContextMenu { Items = { remove } };
+        return tile;
+    }
+
+    private void ShowOptions()
+    {
+        _options.Children.Clear();
+        var settings = _manager.Settings;
+        void Chip(string text, bool on, Action toggle)
+        {
+            var chip = DownloadWindow.Flat(text, () =>
+            {
+                toggle();
+                _manager.Save();
+                Wallpaper.Refresh();
+                ShowOptions();
+            });
+            chip.Margin = new Thickness(0, 0, 6, 4);
+            if (on) chip.SetResourceReference(BackgroundProperty, "Accent");
+            _options.Children.Add(chip);
+        }
+        Chip("Video sesi", !settings.WallpaperMuted, () => settings.WallpaperMuted = !settings.WallpaperMuted);
+        Chip("Sığdır (kırpma)", settings.WallpaperFit, () => settings.WallpaperFit = !settings.WallpaperFit);
+        Chip("Pencere kaplayınca duraklat", settings.WallpaperPauseCovered, () => settings.WallpaperPauseCovered = !settings.WallpaperPauseCovered);
+        Chip("Pilde duraklat", settings.WallpaperPauseBattery, () => settings.WallpaperPauseBattery = !settings.WallpaperPauseBattery);
+    }
+}

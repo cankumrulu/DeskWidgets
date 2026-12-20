@@ -62,16 +62,37 @@ public sealed class CalendarPanel
         }
         else
         {
-            string when = CalendarFeed.Updated is { } u ? $"Takvim bağlı · {u:HH:mm} güncellendi" : "Takvim bağlı · indiriliyor…";
+            string when = CalendarFeed.Updated is { } u ? $"Takvim bağlı · {u:HH:mm} güncellendi" : CalendarFeed.Problem is null ? "Takvim bağlı · indiriliyor…" : "Takvim bağlı";
             row.Children.Add(new TextBlock { Text = when, FontSize = 11, Opacity = 0.65, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 10, 4) });
             row.Children.Add(LinkButton("Yenile", "Şimdi indir", () => _ = CalendarFeed.RefreshAsync()));
-            row.Children.Add(LinkButton("Değiştir", "Başka bir adres gir", ConnectFeed));
-            row.Children.Add(LinkButton("Kaldır", "Bağlantıyı ve indirilen olayları sil", () =>
+            row.Children.Add(LinkButton("Takvim ekle", "Bir takvim daha bağla", ConnectFeed));
+            var calendars = CalendarFeed.Calendars;
+            Button? remove = null;
+            remove = LinkButton("Kaldır", "Bağlantıyı ve indirilen olayları sil", () =>
             {
-                CalendarFeed.Connect(null);
+                if (calendars.Count == 1)
+                {
+                    CalendarFeed.Remove(calendars[0].Url);
+                    Rebuild();
+                    return;
+                }
+                var menu = new ContextMenu { PlacementTarget = remove };
+                foreach (var (url, name) in calendars)
+                {
+                    var item = new MenuItem { Header = name.Replace("_", "__") };
+                    item.Click += (_, _) => { CalendarFeed.Remove(url); Rebuild(); };
+                    menu.Items.Add(item);
+                }
+                menu.IsOpen = true;
+            });
+            row.Children.Add(remove);
+        }
+        if (!CalendarFeed.HolidaysShown)
+            row.Children.Add(LinkButton("Resmi tatilleri göster", "Google'ın herkese açık Türkiye tatil takvimini ekler; \"Kaldır\" ile çıkar", () =>
+            {
+                _status.Text = CalendarFeed.Connect(CalendarFeed.HolidayUrl) ?? "Resmi tatiller ekleniyor…";
                 Rebuild();
             }));
-        }
         box.Children.Add(row);
         if (CalendarFeed.Connected && CalendarFeed.Problem is { } problem)
             box.Children.Add(new TextBlock { Text = problem, FontSize = 11, Opacity = 0.75, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 4, 6, 0), Foreground = Brushes.IndianRed });
@@ -82,9 +103,9 @@ public sealed class CalendarPanel
     {
         string? text = InputDialog.Show(null, "Takvim bağla",
             "Google Takvim: Ayarlar > takvimin ayarları > \"iCal biçimindeki gizli adres\".\nOutlook: Takvimi yayınla > ICS bağlantısı.\nAdres gizlidir; yalnızca bu bilgisayarda saklanır.", "");
-        if (text is null) return;
+        if (string.IsNullOrWhiteSpace(text)) return; // Boş bırakmak bağlı takvimlere dokunmaz.
         if (CalendarFeed.Connect(text) is { } error) _status.Text = error;
-        else _status.Text = text.Trim().Length == 0 ? "Takvim bağlantısı kaldırıldı." : "Bağlandı, takvim indiriliyor…";
+        else _status.Text = "Bağlandı, takvim indiriliyor…";
         Rebuild();
     }
 

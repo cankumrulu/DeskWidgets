@@ -5,7 +5,7 @@
     <Grid Height="190">
         <TextBlock x:Name="StatusText" Text="Şu an bir şey çalmıyor" FontSize="14" TextWrapping="Wrap"
                    TextAlignment="Center" VerticalAlignment="Center"
-                   Foreground="{StaticResource TextSecondary}" />
+                   Foreground="{DynamicResource TextSecondary}" />
         <!-- Tüm satırlar tek sütunda; aktif satır ortaya gelecek şekilde yumuşakça kaydırılır. -->
         <Grid x:Name="SyncedView" ClipToBounds="True" Visibility="Collapsed">
             <Grid.OpacityMask>

@@ -60,6 +60,7 @@ public partial class App : Application
         _manager = new WidgetManager();
         _manager.RestoreAll();
         _manager.Exit = ExitApp;
+        _manager.Restart = () => { _restart = true; ExitApp(); };
         _taskbar = new TaskbarHider(_manager.Settings, _manager.Save);
         // Ne şekilde kapanırsa kapansın görev çubuğu geri gelsin.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => _taskbar.Restore();
@@ -123,10 +124,21 @@ public partial class App : Application
         _spacePreview = new SpacePreviewService(() => _manager.Settings.SpacePreview, PreviewWindow.Open);
         WelcomeWindow.ShowOnce(_manager);
         UsageService.Configure(_manager);
+        ScreenTime.Shared.Counted += exe =>
+        {
+            var settings = _manager.Settings;
+            var now = DateTime.Now;
+            if (ScreenGoals.Crossed(settings.ScreenGoals, settings.ScreenGoalsWarned, ScreenTime.Shared.Day(now), now, exe) is not { } seconds) return;
+            _manager.Save();
+            ToastWindow.Show("Günlük hedef aşıldı", $"Bugün {ProcessView.AppName(exe)} ile {ScreenTime.Format(seconds)} geçirdin (hedef {ScreenTime.Format(ScreenGoals.Minutes(settings.ScreenGoals, exe) * 60)}).", sticky: true);
+        };
         ScreenTime.Shared.Start(() => _manager.Settings.ScreenTimeEnabled);
         CalendarFeed.Configure(_manager);
         BrowserBridge.Listen(OnBrowserRequest);
         _downloadButton = new DownloadButton(_manager);
+        Wallpaper.Resume(_manager);
+        DesktopKeeper.Start();
+        DeskWidgets.Tools.MemoryAlerts.Start(_manager);
         _ = FileIndex.GetAsync();
         _ = WarmUpAsync(); // Komut kutusu ve Başlat paneli ilk açılışta beklemesin.
     }
@@ -158,6 +170,8 @@ public partial class App : Application
         ShellIcon.LoadInBackground(apps.Select(a => $"shell:AppsFolder\\{a.Id}").ToList(), (_, _) => { });
     }
 
+    private bool _restart;
+
     private void ExitApp()
     {
         _topBar?.Close(); // Ayrılan ekran alanı geri verilsin.
@@ -181,10 +195,17 @@ public partial class App : Application
         _spacePreview?.Dispose();
         _winKey?.Dispose();
         _downloadButton?.Dispose();
+        Wallpaper.Stop();
         Downloader.CancelAll();
         ScreenTime.Shared.Stop();
         if (_ownsMutex) _mutex?.ReleaseMutex();
         _mutex?.Dispose();
+        // Yeni kopya, tek örnek kilidi bırakıldıktan sonra açılır.
+        if (_restart && Environment.ProcessPath is { } exe)
+        {
+            try { System.Diagnostics.Process.Start(exe); }
+            catch (System.ComponentModel.Win32Exception ex) { Logger.Error("Yeniden başlatılamadı", ex); }
+        }
         base.OnExit(e);
     }
 }
