@@ -56,7 +56,7 @@ watch CPU for 1 minute. State which parts were on (e.g. "top bar + Dock + 3 widg
 ### 🧩 Desktop widgets
 Clock & date · Weather · Now playing (seek, volume, lyrics) · CPU / RAM · To-do · Sticky note · Timer (Pomodoro) · Quick launch · Clipboard history · Currency (to Turkish lira) · Cleaning robot
 
-- Drag and snap to edges, lock positions, save layouts and switch between them.
+- Drag and snap to edges, lock positions, save layouts (widget positions and colours) and switch between them. Widgets stay visible on `Win+D`.
 - The **cleaning robot** sorts desktop files by type into a `_Toplananlar` folder. It asks first, never deletes or overwrites, and the last run can be undone.
 
 ### 🖥️ Top bar and Dock
@@ -65,10 +65,10 @@ Clock & date · Weather · Now playing (seek, volume, lyrics) · CPU / RAM · To
 - **Claude Code and Codex usage limits** (if you are signed in to those CLIs).
 
 ### ⚡ Quick tools
-- **Start panel:** search (apps, files, Windows settings, run commands), pinned apps, folders and files with groups (drag to reorder), recently added apps, per-app recent files (jump lists), account and power options, frequently used apps, recent files, all apps, quick tools, clock, mini calendar, media controls, CPU/RAM status, frosted glass (size, icons, position, background, corners and every section are customisable), today's agenda and power buttons. It can take over the `Windows` key (off by default).
-- **Command box:** find apps and files, calculate (`250*18%`), set reminders (`hatırlat 18:30 spor`), add notes (`not …`) and tasks (`yap …`), find files (`bul …`), search the web (`ara …`). Command words are Turkish.
+- **Start panel:** search (apps, files, Windows settings, run commands), pinned apps, folders and files with groups (drag one tile onto another to group, onto its edge to reorder), recently added apps, per-app recent files (jump lists), account and power options, frequently used apps, recent files, all apps, quick tools, clock, mini calendar, media controls, CPU/RAM status, frosted glass (size, icons, position, background, corners and every section are customisable), today's agenda and power buttons. It can take over the `Windows` key (off by default).
+- **Command box:** find apps and files, calculate (`250*18%`), set reminders (`hatırlat 18:30 spor`), add notes (`not …`) and tasks (`yap …`), find files (`bul …`), search the web (`ara …`), convert the selected files (`çevir png` / `jpg` / `pdf` / `küçült 1280` / `gif` / `böl` / `birleştir`). Command words are Turkish.
 - **Clipboard history:** text, links and images; pin and filter by type.
-- **Shelf:** park files, move or copy them together, convert images to PNG/JPG, shrink them or merge into a PDF.
+- **Shelf:** park files, move or copy them together, convert images to PNG/JPG (with a quality setting), shrink them or make a PDF, turn a video into a GIF, merge or split PDFs.
 - **Wallpapers:** static images plus animated ones (MP4, WebM, MOV, MKV, AVI, WMV, GIF, WebP, HTML) behind the desktop icons, including Wallpaper Engine video and web projects (not "scene" ones); playback pauses while a window covers the screen
 - **Downloader:** paste a link, pick video quality or MP3/M4A (yt-dlp, FFmpeg and Deno are fetched on first use; DRM-protected streams are not supported)
 - **Download button:** a floating button while a video is open in your browser, no extension needed (YouTube, Instagram, TikTok, X, Vimeo…)
@@ -78,15 +78,19 @@ Clock & date · Weather · Now playing (seek, volume, lyrics) · CPU / RAM · To
 - **Top panel:** music, calendar, clipboard, shelf, screenshots, programs and control center in one place.
 
 ### 📊 Daily routine and system
-- **Calendar:** reminders plus a read-only ICS feed (Google/Outlook), a join button and a 10-minute heads-up.
-- **Screen time:** today and the last 7 days; data stays on your computer.
-- **Programs:** background processes, startup apps, closing with confirmation.
+- **Calendar:** reminders plus one or more read-only ICS feeds (Google/Outlook), Turkish public holidays with one click, a join button and a 10-minute heads-up.
+- **Screen time:** today and the last 7 days, with optional daily limits per app; data stays on your computer.
+- **Programs:** background processes (tree, memory, CPU, disk, network connections), startup apps you can switch off, one-click optimise with undo and your own rules, closing with confirmation.
+- **Memory alerts:** a heads-up when a background app passes the limit you set; it closes nothing on its own.
+- **System monitor:** CPU, RAM, GPU and network, with CPU and GPU temperatures (GPU needs NVIDIA; not every PC reports a CPU temperature).
 - Break, water and low-battery reminders.
 
 ### 🎨 Personalisation
-Accent and card colour (custom colours too), top bar/Dock background, corner radius, font, size and opacity.
+Dark or light theme, accent and card colour (custom colours too), top bar/Dock background, corner radius, font, size and opacity.
 
 ## Keyboard shortcuts
+
+These are the defaults; you can change or turn off any `Ctrl+Alt` shortcut in **Widget panel → Kısayollar** (Shortcuts).
 
 | Shortcut | Action |
 |---|---|
@@ -113,7 +117,7 @@ Settings and logs live in `%AppData%\DeskWidgets\`. The app goes online only for
 | Weather | [Open-Meteo](https://open-meteo.com) (city name / coordinates) |
 | Lyrics (if you open them) | [LRCLIB](https://lrclib.net) (track and artist name) |
 | Currency rates | [Frankfurter](https://frankfurter.dev) |
-| Calendar (if you connect one) | The ICS address you provide |
+| Calendar (if you connect one) | The ICS address you provide; `calendar.google.com` if you show public holidays |
 | Claude limits | `api.anthropic.com`; Claude Code's sign-in token is only read, never stored |
 | Codex limits | Through the Codex CLI on your computer |
 | `ara …` in the command box | A Google search in your browser |

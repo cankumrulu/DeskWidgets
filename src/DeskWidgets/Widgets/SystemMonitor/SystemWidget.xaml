@@ -8,8 +8,12 @@
             <UniformGrid Columns="2">
                 <StackPanel Margin="0,0,8,0">
                     <TextBlock Text="CPU" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
-                    <TextBlock x:Name="CpuText" FontSize="26" FontWeight="Light" Text="…"
-                               Typography.NumeralAlignment="Tabular" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="CpuText" FontSize="26" FontWeight="Light" Text="…"
+                                   Typography.NumeralAlignment="Tabular" />
+                        <TextBlock x:Name="CpuTempText" FontSize="15" Margin="8,0,0,0" VerticalAlignment="Center"
+                                   Typography.NumeralAlignment="Tabular" ToolTip="İşlemci sıcaklığı" />
+                    </StackPanel>
                     <Polyline x:Name="CpuGraph" Height="34" StrokeThickness="1.5" StrokeLineJoin="Round"
                               Stroke="{DynamicResource Accent}" />
                 </StackPanel>

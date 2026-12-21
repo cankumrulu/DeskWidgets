@@ -19,6 +19,8 @@ public sealed class CommandWindow : Window
     private IReadOnlyList<InstalledApp> _apps = Array.Empty<InstalledApp>();
     private int _selected;
     private bool _closing;
+    private readonly bool _practice;
+    internal event Action? PracticeSucceeded;
 
     /// <summary>Kapalıysa açar, açıksa kapatır.</summary>
     public static void Toggle(CommandEngine engine)
@@ -58,9 +60,12 @@ public sealed class CommandWindow : Window
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
-    public CommandWindow(CommandEngine engine)
+    public CommandWindow(CommandEngine engine) : this(engine, false) { }
+
+    internal CommandWindow(CommandEngine engine, bool practice)
     {
         _engine = engine;
+        _practice = practice;
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
@@ -81,7 +86,7 @@ public sealed class CommandWindow : Window
 
         _input.TextChanged += (_, _) => Update();
         PreviewKeyDown += OnKey;
-        Deactivated += (_, _) => Dismiss();
+        if (!practice) Deactivated += (_, _) => Dismiss();
         Closed += (_, _) =>
         {
             if (_open == this) _open = null;
@@ -99,12 +104,15 @@ public sealed class CommandWindow : Window
 
     /// <summary>Metni yazılmış gibi ayarlar (deneme ve dış çağrılar için).</summary>
     public void SetQuery(string text) => _input.Text = text;
+    internal void FocusQuery() => _input.Focus();
 
     private void OnKey(object sender, KeyEventArgs e)
     {
         switch (e.Key)
         {
-            case Key.Escape: Dismiss(); break;
+            case Key.Escape:
+                if (!_practice || !OnboardingService.TryClose()) Dismiss();
+                break;
             case Key.Down: Select(_selected + 1); break;
             case Key.Up: Select(_selected - 1); break;
             case Key.Enter: Run(_selected); break;
@@ -163,6 +171,11 @@ public sealed class CommandWindow : Window
 
         // Boş kutudaki örnekler: metni kutuya yazıp bekle.
         if (_input.Text.Trim().Length == 0) return;
+        if (_practice)
+        {
+            PracticeSucceeded?.Invoke();
+            return;
+        }
 
         Dismiss();
         try

@@ -65,8 +65,12 @@ public sealed class AppSettings
 {
     public bool FirstRunDone { get; set; }
 
-    /// <summary>Karşılama turu gösterildi mi.</summary>
+    /// <summary>İlk çalıştırma turu tamamlandı veya kapatıldı.</summary>
     public bool TourDone { get; set; }
+    public bool TourPending { get; set; }
+
+    /// <summary>Varsayılandan farklı kısayollar; boş değer kapalı demek (bkz. <see cref="Core.Shortcuts"/>).</summary>
+    public Dictionary<string, string> Hotkeys { get; set; } = new();
     public bool Locked { get; set; }
     public string Accent { get; set; } = "#1DB954";
     public string CardColor { get; set; } = "#D91C1C22";

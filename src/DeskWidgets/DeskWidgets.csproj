@@ -21,6 +21,8 @@
 
   <!-- Uygulama ve sistem ses düzeyi (Windows Core Audio) -->
   <ItemGroup>
+    <ProjectReference Include="..\ThirdParty\GuideLine\GuideLine.csproj" />
+    <InternalsVisibleTo Include="DeskWidgets.Tests" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <!-- 6.2.4: MIT. 6.5 ve sonrası AGPL, yükseltme. -->

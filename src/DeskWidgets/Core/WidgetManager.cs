@@ -27,9 +27,11 @@ public sealed class WidgetManager
             Remove(window);
     }
 
-    public WidgetManager()
+    public WidgetManager() : this(SettingsStore.Load()) { }
+
+    internal WidgetManager(AppSettings settings)
     {
-        Settings = SettingsStore.Load();
+        Settings = settings;
         _fullscreenTimer.Tick += (_, _) => CheckFullscreen();
     }
 

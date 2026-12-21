@@ -55,7 +55,7 @@ Hangi parçaların açık olduğunu satırın yanına yaz (ör. "üst çubuk + D
 ### 🧩 Masaüstü widget'ları
 Saat ve Tarih · Hava Durumu · Şu An Çalan (sarma, ses, şarkı sözleri) · CPU / RAM · Yapılacaklar · Not · Zamanlayıcı (Pomodoro) · Hızlı Başlat · Pano Geçmişi · Döviz · Temizlik Robotu
 
-- Sürükle, kenarlara yapışsın; konumları kilitle; yerleşimleri "düzen" olarak kaydet.
+- Sürükle, kenarlara yapışsın; konumları kilitle; yerleşimi ve renkleri "düzen" olarak kaydet. `Win+D` basınca widget'lar ekranda kalır.
 - **Temizlik robotu** masaüstündeki dosyaları `_Toplananlar` klasörü altında türlerine ayırır. Onay ister, silmez, üstüne yazmaz; son toplama geri alınabilir.
 
 ### 🖥️ Üst çubuk ve Dock
@@ -64,10 +64,10 @@ Saat ve Tarih · Hava Durumu · Şu An Çalan (sarma, ses, şarkı sözleri) · 
 - **Claude Code ve Codex limitleri** (ilgili CLI ile oturum açtıysan).
 
 ### ⚡ Hızlı araçlar
-- **Başlat paneli:** arama (uygulama, dosya, Windows ayarları, çalıştır), gruplanabilen sabitlenenler (sürükleyip sıralanır), son eklenenler, uygulama başına son açılan dosyalar, hesap ve güç seçenekleri, sık kullanılanlar, son dosyalar, tüm uygulamalar, hızlı araçlar, saat, mini takvim, müzik denetimi, işlemci/bellek durumu, buzlu cam (boyut, ikonlar, konum, zemin, köşeler ve her bölüm özelleştirilir), günün ajandası ve güç düğmeleri. İstersen `Windows` tuşu da bunu açar (varsayılan kapalı).
-- **Komut kutusu:** uygulama ve dosya ara, hesap yap (`250*18%`), `hatırlat 18:30 spor`, `not …`, `yap …`, `bul …`, `ara …`
+- **Başlat paneli:** arama (uygulama, dosya, Windows ayarları, çalıştır), gruplanabilen sabitlenenler (karoyu ortasına sürükle: grup; kenarına: sıralama), son eklenenler, uygulama başına son açılan dosyalar, hesap ve güç seçenekleri, sık kullanılanlar, son dosyalar, tüm uygulamalar, hızlı araçlar, saat, mini takvim, müzik denetimi, işlemci/bellek durumu, buzlu cam (boyut, ikonlar, konum, zemin, köşeler ve her bölüm özelleştirilir), günün ajandası ve güç düğmeleri. İstersen `Windows` tuşu da bunu açar (varsayılan kapalı).
+- **Komut kutusu:** uygulama ve dosya ara, hesap yap (`250*18%`), `hatırlat 18:30 spor`, `not …`, `yap …`, `bul …`, `ara …`, seçili dosyayı dönüştürme (`çevir png` / `jpg` / `pdf` / `küçült 1280` / `gif` / `böl` / `birleştir`)
 - **Pano geçmişi:** metin, bağlantı ve resim; sabitleme ve türe göre süzme.
-- **Raf:** dosyaları geçici olarak bırak, topluca taşı/kopyala, resimleri PNG/JPG'ye çevir, küçült ya da PDF yap.
+- **Raf:** dosyaları geçici olarak bırak, topluca taşı/kopyala, resimleri PNG/JPG'ye çevir (kalite ayarlı), küçült ya da PDF yap, videodan GIF çıkar, PDF birleştir ya da sayfalara böl.
 - **Duvar kâğıdı:** masaüstü simgelerinin arkasında durağan resim ya da hareketli (MP4, WebM, MOV, MKV, AVI, WMV, GIF, WebP, HTML) duvar kâğıdı; Wallpaper Engine'in video ve web projeleri de açılır ("scene" türü açılmaz); bir pencere ekranı kaplayınca durur
 - **İndirici:** bağlantıyı yapıştır, video kalitesi ya da MP3/M4A seç (yt-dlp, FFmpeg ve Deno ilk kullanımda iner; DRM korumalı yayınlar desteklenmez)
 - **İndirme düğmesi:** tarayıcıda video açıkken eklentisiz, yüzen "İndir" düğmesi (YouTube, Instagram, TikTok, X, Vimeo…)
@@ -77,15 +77,19 @@ Saat ve Tarih · Hava Durumu · Şu An Çalan (sarma, ses, şarkı sözleri) · 
 - **Üst panel:** Müzik, Takvim, Pano, Raf, Ekran görüntüleri, Programlar ve Denetim merkezi tek yerde.
 
 ### 📊 Gün düzeni ve sistem
-- **Takvim:** hatırlatıcılar ve salt okunur ICS bağlantısı (Google/Outlook), *Katıl* düğmesi, 10 dakika önce bildirim.
-- **Ekran süresi:** bugün ve son 7 gün; veri yalnızca bilgisayarında.
-- **Programlar:** arka planda çalışanlar, açılışta başlayanlar, onaylı kapatma.
+- **Takvim:** hatırlatıcılar ve bir ya da birden çok salt okunur ICS bağlantısı (Google/Outlook), tek tıkla resmi tatiller, *Katıl* düğmesi, 10 dakika önce bildirim.
+- **Ekran süresi:** bugün ve son 7 gün, istersen program başına günlük hedef; veri yalnızca bilgisayarında.
+- **Programlar:** arka planda çalışanlar (süreç ağacı, bellek, işlemci, disk, ağ bağlantısı), kapatılabilen açılış programları, geri alınabilen tek tıkla optimizasyon ve kendi kuralların, onaylı kapatma.
+- **Bellek uyarısı:** arka plandaki bir program belirlediğin sınırı aşınca haber verir; kendiliğinden hiçbir şeyi kapatmaz.
+- **Sistem monitörü:** CPU, RAM, GPU ve ağ; işlemci ve ekran kartı sıcaklığı (ekran kartı için NVIDIA; işlemci sıcaklığını her bilgisayar vermez).
 - Mola, su ve düşük pil uyarıları.
 
 ### 🎨 Kişiselleştirme
-Vurgu ve kart rengi (özel renk dahil), üst çubuk/Dock zemini, köşe yuvarlaklığı, yazı tipi, boyut, saydamlık.
+Koyu ya da açık tema, vurgu ve kart rengi (özel renk dahil), üst çubuk/Dock zemini, köşe yuvarlaklığı, yazı tipi, boyut, saydamlık.
 
 ## Klavye kısayolları
+
+Aşağıdakiler varsayılanlar; `Ctrl+Alt` kısayollarını **Widget paneli → Kısayollar** sekmesinden kendine göre değiştirebilir ya da kapatabilirsin.
 
 | Kısayol | İşlev |
 |---|---|
@@ -112,7 +116,7 @@ Ayarlar ve günlük `%AppData%\DeskWidgets\` altında tutulur. İnternete yalnı
 | Hava durumu | [Open-Meteo](https://open-meteo.com) (şehir adı / koordinat) |
 | Şarkı sözleri (açarsan) | [LRCLIB](https://lrclib.net) (şarkı ve sanatçı adı) |
 | Döviz | [Frankfurter](https://frankfurter.dev) |
-| Takvim (bağlarsan) | Verdiğin ICS adresi |
+| Takvim (bağlarsan) | Verdiğin ICS adresi; resmi tatilleri gösterirsen `calendar.google.com` |
 | Claude limitleri | `api.anthropic.com`; Claude Code'un giriş belirteci yalnızca okunur, kaydedilmez |
 | Codex limitleri | Bilgisayarındaki Codex CLI üzerinden |
 | Komut kutusunda `ara …` | Tarayıcında Google araması |

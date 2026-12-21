@@ -18,6 +18,8 @@ public partial class SystemWidget : WidgetBase
     private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
 
     private readonly SystemStats _stats = new();
+    private CpuTemperature? _cpuTemperature;
+    private int _temperatureTicks;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly Queue<double> _cpuHistory = new();
     private readonly Queue<double> _ramHistory = new();
@@ -42,12 +44,19 @@ public partial class SystemWidget : WidgetBase
     public override void OnStart()
     {
         ReadGpu();
+        _cpuTemperature = new CpuTemperature();
+        _temperatureTicks = 0;
         ApplyDetails();
         Update();
         _timer.Start();
     }
 
-    public override void OnStop() => _timer.Stop();
+    public override void OnStop()
+    {
+        _timer.Stop();
+        _cpuTemperature?.Dispose();
+        _cpuTemperature = null;
+    }
 
     private void ApplyDetails()
     {
@@ -73,6 +82,15 @@ public partial class SystemWidget : WidgetBase
             RamText.Text = $"%{Math.Round(percent)}";
             Plot(RamGraph, _ramHistory, percent);
             RamDetailText.Text = string.Format(Tr, "{0:0.0} / {1:0.0} GB bellek", used / GiB, total / GiB);
+        }
+
+        if (_temperatureTicks++ % 2 == 0)
+        {
+            var celsius = _cpuTemperature?.Read();
+            CpuTempText.Text = celsius is { } c ? $"{Math.Round(c)} °C" : "";
+            // Dizüstü işlemcileri yük altında 90 °C'yi olağan görür; uyarı daha yukarıda.
+            if (celsius is >= 95) CpuTempText.Foreground = Brushes.OrangeRed;
+            else CpuTempText.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
         }
 
         // Sorgu ayrık ekran kartını uyanık tutabiliyor: seyrek oku, pildeyken yalnızca ayrıntılar açıkken.
@@ -115,6 +133,7 @@ public partial class SystemWidget : WidgetBase
             GpuPanel.Visibility = Visibility.Visible;
             GpuText.Text = $"GPU  %{gpu.Usage}";
             GpuTempText.Text = $"{gpu.Temperature} °C";
+            GpuTempText.ToolTip = "Ekran kartı sıcaklığı";
             GpuTempText.Foreground = gpu.Temperature >= 80 ? Brushes.OrangeRed : (Brush)FindResource("TextPrimary");
             GpuBar.Value = gpu.Usage;
             var power = gpu.Watts is { } watts ? string.Format(Tr, "  ·  {0:0} W", watts) : "";

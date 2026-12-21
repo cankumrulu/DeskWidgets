@@ -30,12 +30,12 @@ public sealed class ProcessList
     /// </summary>
     private static readonly (string[] Names, string Reason)[] Suggestions =
     {
-        (new[] { "flow.launcher", "wox", "keypirinha", "listary", "albert", "powertoys.powerlauncher" }, "Komut kutusu (Ctrl+Alt+K) aynı işi yapar"),
+        (new[] { "flow.launcher", "wox", "keypirinha", "listary", "albert", "powertoys.powerlauncher" }, "Komut kutusu aynı işi yapar"),
         (new[] { "everything" }, "Komut kutusunda dosya arama var (bul …); gelişmiş arama için kalsın"),
         (new[] { "lively" }, "Duvar kâğıdı artık DeskWidgets'te"),
         (new[] { "translucenttb" }, "Görev çubuğu zaten Dock ve üst çubukla değişti"),
-        (new[] { "ditto", "clipclip", "clipboardfusion", "1clipboard" }, "Pano geçmişi (Ctrl+Alt+V) var"),
-        (new[] { "greenshot", "lightshot", "sharex", "snagit32", "snippingtool" }, "Ekran görüntüsü araçları (Ctrl+Alt+X) var"),
+        (new[] { "ditto", "clipclip", "clipboardfusion", "1clipboard" }, "Pano geçmişi var"),
+        (new[] { "greenshot", "lightshot", "sharex", "snagit32", "snippingtool" }, "Ekran görüntüsü araçları var"),
         (new[] { "rainmeter", "yasb", "xwidget" }, "Widget ve çubuk işini DeskWidgets görür"),
         (new[] { "f.lux", "flux" }, "Koyu mod ve gece ışığı denetim merkezinde"),
         (new[] { "phoneexperiencehost", "crossdeviceservice", "yourphone" }, "Telefon Bağlantısı kullanılmıyorsa gereksiz"),

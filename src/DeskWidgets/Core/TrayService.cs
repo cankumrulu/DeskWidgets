@@ -13,10 +13,10 @@ public sealed class TrayService : IDisposable
     {
         var menu = new Forms.ContextMenuStrip();
 
-        menu.Items.Add("Komut kutusu  (Ctrl+Alt+K)", null, (_, _) => showCommands());
+        var command = menu.Items.Add("Komut kutusu", null, (_, _) => showCommands());
         var tools = new Forms.ToolStripMenuItem("Ekran araçları");
-        tools.DropDownItems.Add("Ekran görüntüsü  (Ctrl+Alt+X)", null, (_, _) => _ = ScreenTools.CaptureAsync());
-        tools.DropDownItems.Add("Yazı oku  (Ctrl+Alt+O)", null, (_, _) => _ = ScreenTools.ReadTextAsync());
+        var capture = tools.DropDownItems.Add("Ekran görüntüsü", null, (_, _) => _ = ScreenTools.CaptureAsync());
+        var ocr = tools.DropDownItems.Add("Yazı oku", null, (_, _) => _ = ScreenTools.ReadTextAsync());
         tools.DropDownItems.Add("Renk seç", null, (_, _) => _ = ScreenTools.PickColorAsync());
         tools.DropDownItems.Add("Ekran parçasını iğnele", null, (_, _) => _ = ScreenTools.PinAsync());
         menu.Items.Add(tools);
@@ -24,7 +24,7 @@ public sealed class TrayService : IDisposable
         menu.Items.Add("Duvar kâğıdı…", null, (_, _) => WallpaperWindow.Open(manager));
         menu.Items.Add("Widget paneli…", null, (_, _) => PanelWindow.Open(manager));
 
-        menu.Items.Add("Gizle / göster  (Ctrl+Alt+W)", null, (_, _) => manager.SetHidden(!manager.Hidden));
+        var hide = menu.Items.Add("Gizle / göster", null, (_, _) => manager.SetHidden(!manager.Hidden));
 
         var profiles = new Forms.ToolStripMenuItem("Düzenler");
         menu.Items.Add(profiles);
@@ -89,9 +89,9 @@ public sealed class TrayService : IDisposable
         };
         menu.Items.Add(calendarAlerts);
 
-        menu.Items.Add("Başlat paneli  (Ctrl+Alt+B)", null, (_, _) => StartPanel.Toggle());
+        var start = menu.Items.Add("Başlat paneli", null, (_, _) => StartPanel.Toggle());
         menu.Items.Add("Üst panel", null, (_, _) => IslandWindow.Toggle());
-        menu.Items.Add("Hoş geldin turu", null, (_, _) => WelcomeWindow.Open());
+        menu.Items.Add("Hoş geldin turu", null, (_, _) => OnboardingService.Start());
         menu.Items.Add("Raf", null, (_, _) => ShelfWindow.Toggle(manager));
         menu.Items.Add("Ekran süresi", null, (_, _) => { ProcessView.OpenOnScreenTime = true; IslandWindow.Toggle("processes"); });
         menu.Items.Add("Ekran görüntüleri", null, (_, _) => ScreenPanel.Toggle(manager));
@@ -113,6 +113,11 @@ public sealed class TrayService : IDisposable
         // Panelden yapılan değişiklikler menüye de yansısın.
         menu.Opening += (_, _) =>
         {
+            command.Text = "Komut kutusu" + Shortcuts.Suffix(Shortcuts.Command);
+            capture.Text = "Ekran görüntüsü" + Shortcuts.Suffix(Shortcuts.Capture);
+            ocr.Text = "Yazı oku" + Shortcuts.Suffix(Shortcuts.Ocr);
+            hide.Text = "Gizle / göster" + Shortcuts.Suffix(Shortcuts.Hide);
+            start.Text = "Başlat paneli" + Shortcuts.Suffix(Shortcuts.Start);
             lockItem.Checked = manager.Settings.Locked;
             topBar.Checked = manager.Settings.TopBar;
             dock.Checked = manager.Settings.Dock;

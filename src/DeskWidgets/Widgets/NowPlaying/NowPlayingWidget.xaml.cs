@@ -154,7 +154,9 @@ public partial class NowPlayingWidget : WidgetBase
 
         TitleText.Text = snapshot.Title;
         TitleText.ToolTip = snapshot.Title;
-        ArtistText.Text = string.IsNullOrWhiteSpace(snapshot.Artist) ? snapshot.SourceApp : snapshot.Artist;
+        // Sanatçı yoksa satır gizlenir; uygulama adı zaten alt satırda yazıyor.
+        ArtistText.Text = snapshot.Artist;
+        ArtistText.Visibility = string.IsNullOrWhiteSpace(snapshot.Artist) ? Visibility.Collapsed : Visibility.Visible;
         SourceText.Text = snapshot.SourceApp;
         PlayPauseButton.Content = snapshot.IsPlaying ? PauseGlyph : PlayGlyph;
         BackButton.IsEnabled = ForwardButton.IsEnabled = snapshot.CanSeek;

@@ -59,6 +59,7 @@ public sealed class DockWindow : Window
 
     /// <summary>Görünür haldeki rafın ekranın altından yüksekliği.</summary>
     public double ShelfHeight => IconSize + 34;
+    internal FrameworkElement OnboardingShelf => (FrameworkElement)_root.Children[0];
     private IntPtr _lastActive;
     private DockPreview? _preview;
     private DockSlot? _hovered;

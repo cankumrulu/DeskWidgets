@@ -11,9 +11,6 @@ public partial class App : Application
     private bool _ownsMutex;
     private WidgetManager? _manager;
     private TrayService? _tray;
-    private HotkeyService? _hotkey;
-    private HotkeyService? _commandHotkey;
-    private readonly List<HotkeyService> _toolHotkeys = new();
     private AssistantService? _assistant;
     private TopBarWindow? _topBar;
     private DockWindow? _dock;
@@ -58,6 +55,9 @@ public partial class App : Application
         };
 
         _manager = new WidgetManager();
+        Shortcuts.Use(_manager.Settings, _manager.Save);
+        bool startTour = OnboardingState.ShouldAutoStart(_manager.Settings);
+        if (startTour) _manager.Settings.TourPending = true;
         _manager.RestoreAll();
         _manager.Exit = ExitApp;
         _manager.Restart = () => { _restart = true; ExitApp(); };
@@ -68,15 +68,18 @@ public partial class App : Application
         SessionEnding += (_, _) => _taskbar.Restore();
         _assistant = new AssistantService(_manager);
         var commands = new CommandEngine(_manager, _assistant);
-        void ShowCommands() => CommandWindow.Toggle(commands);
+        OnboardingService.Configure(_manager, commands);
+        void ShowCommands()
+        {
+            if (!OnboardingService.TryShortcut(OnboardingStage.Command)) CommandWindow.Toggle(commands);
+        }
 
         _tray = new TrayService(_manager, ExitApp, ShowCommands);
-        _hotkey = new HotkeyService(HotkeyService.KeyW, () => _manager.SetHidden(!_manager.Hidden));
-        _commandHotkey = new HotkeyService(HotkeyService.KeyK, ShowCommands);
-        // Ctrl+Alt Türkçe klavyede AltGr demek: AltGr'li karakteri olmayan harfler seçildi.
-        _toolHotkeys.Add(new HotkeyService(HotkeyService.KeyX, () => _ = ScreenTools.CaptureAsync()));
-        _toolHotkeys.Add(new HotkeyService(HotkeyService.KeyO, () => _ = ScreenTools.ReadTextAsync()));
-        _toolHotkeys.Add(new HotkeyService(HotkeyService.KeyU, WindowPinner.ToggleForeground));
+        Shortcuts.Bind(Shortcuts.Hide, () => _manager.SetHidden(!_manager.Hidden));
+        Shortcuts.Bind(Shortcuts.Command, ShowCommands);
+        Shortcuts.Bind(Shortcuts.Capture, () => _ = ScreenTools.CaptureAsync());
+        Shortcuts.Bind(Shortcuts.Ocr, () => _ = ScreenTools.ReadTextAsync());
+        Shortcuts.Bind(Shortcuts.Pin, WindowPinner.ToggleForeground);
         void SyncTopBar()
         {
             if (_manager.Settings.TopBar && _topBar is null)
@@ -113,16 +116,26 @@ public partial class App : Application
         SyncTaskbar();
 
         _clipboard = new ClipboardHistoryService(() => _manager.Settings.ClipboardHistory);
-        _toolHotkeys.Add(new HotkeyService(HotkeyService.KeyV, () => ClipboardPicker.Toggle(_clipboard)));
-        _toolHotkeys.Add(new HotkeyService(HotkeyService.KeyR, () => ShelfWindow.Toggle(_manager)));
+        Shortcuts.Bind(Shortcuts.Clipboard, () =>
+        {
+            if (!OnboardingService.TryShortcut(OnboardingStage.Clipboard)) ClipboardPicker.Toggle(_clipboard);
+        });
+        Shortcuts.Bind(Shortcuts.Shelf, () =>
+        {
+            if (!OnboardingService.TryShortcut(OnboardingStage.Shelf)) ShelfWindow.Toggle(_manager);
+        });
         IslandWindow.Configure(_manager, _assistant, _clipboard);
-        _toolHotkeys.Add(new HotkeyService(HotkeyService.KeyP, () => IslandWindow.Toggle()));
+        Shortcuts.Bind(Shortcuts.Panel, () =>
+        {
+            if (!OnboardingService.TryShortcut(OnboardingStage.Island)) IslandWindow.Toggle();
+        });
         StartPanel.Configure(_manager, commands);
-        _toolHotkeys.Add(new HotkeyService(HotkeyService.KeyB, StartPanel.Toggle));
+        Shortcuts.Bind(Shortcuts.Start, StartPanel.Toggle);
+        Shortcuts.Apply();
         _winKey = new WinKeyService(() => _manager.Settings.StartWinKey, StartPanel.Toggle);
         _manager.Changed += _winKey.Sync;
         _spacePreview = new SpacePreviewService(() => _manager.Settings.SpacePreview, PreviewWindow.Open);
-        WelcomeWindow.ShowOnce(_manager);
+        if (startTour) Dispatcher.InvokeAsync(OnboardingService.Start, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         UsageService.Configure(_manager);
         ScreenTime.Shared.Counted += exe =>
         {
@@ -174,6 +187,7 @@ public partial class App : Application
 
     private void ExitApp()
     {
+        OnboardingService.Shutdown();
         _topBar?.Close(); // Ayrılan ekran alanı geri verilsin.
         _topBar = null;
         _manager?.Save();
@@ -185,11 +199,10 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        OnboardingService.Shutdown();
         _taskbar?.Restore();
         _tray?.Dispose();
-        _hotkey?.Dispose();
-        _commandHotkey?.Dispose();
-        _toolHotkeys.ForEach(h => h.Dispose());
+        Shortcuts.Shutdown();
         _assistant?.Dispose();
         _clipboard?.Dispose();
         _spacePreview?.Dispose();

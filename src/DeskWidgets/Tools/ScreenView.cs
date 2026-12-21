@@ -85,7 +85,7 @@ public sealed class ScreenView : UserControl
         {
             _tiles.Children.Add(new TextBlock
             {
-                Text = "Henüz ekran görüntüsü yok. Alan seç ya da Ctrl+Alt+X'e bas.",
+                Text = "Henüz ekran görüntüsü yok. Alan seç." + (Core.Shortcuts.Text(Core.Shortcuts.Capture) is { Length: > 0 } keys ? $" Kısayol: {keys}" : ""),
                 Opacity = 0.6, Margin = new Thickness(4, 14, 4, 14),
             });
             return;
@@ -115,7 +115,7 @@ public sealed class ScreenView : UserControl
         bar.Children.Add(Mini("", "Rafa ekle", () =>
         {
             ShelfWindow.Add(_manager, new[] { path });
-            _status.Text = "Rafa eklendi (Ctrl+Alt+R).";
+            _status.Text = "Rafa eklendi" + Core.Shortcuts.Suffix(Core.Shortcuts.Shelf) + ".";
         }));
 
         var stack = new Grid { Width = 136, Height = 86 };

@@ -203,6 +203,8 @@ public sealed class MediaService : IDisposable
         if (appId.Contains("msedge", StringComparison.OrdinalIgnoreCase)) return "Edge";
         if (appId.Contains("firefox", StringComparison.OrdinalIgnoreCase)) return "Firefox";
         if (appId.Contains("AppleMusic", StringComparison.OrdinalIgnoreCase)) return "Apple Music";
+        if (appId.Contains("OperaGX", StringComparison.OrdinalIgnoreCase)) return "Opera GX";
+        if (appId.Contains("Opera", StringComparison.OrdinalIgnoreCase)) return "Opera";
 
         var name = appId.Split('!').Last();
         return name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name;

@@ -34,6 +34,17 @@ public sealed class IslandWindow : Window
     private Button? _pin;
     private bool _pinned, _suspended, _closing;
     private string _current = "";
+    private readonly bool _onboarding;
+    internal Grid OnboardingHost { get; } = new();
+    internal event Action<string>? OnboardingTabSelected;
+
+    internal static IslandWindow? CreateOnboarding(string tab) => _manager is null ? null :
+        new IslandWindow(_manager, _assistant!, _clipboard!, IntPtr.Zero, tab, onboarding: true);
+
+    internal FrameworkElement? FindOnboardingTab(string id) =>
+        _strip.Children.OfType<Button>().FirstOrDefault(button => Equals(button.Tag, id));
+
+    internal void SelectOnboardingTab(string id) => Select(id);
 
     public static void Configure(WidgetManager manager, AssistantService assistant, ClipboardHistoryService clipboard)
     {
@@ -57,15 +68,19 @@ public sealed class IslandWindow : Window
         _open.Activate();
     }
 
-    private IslandWindow(WidgetManager manager, AssistantService assistant, ClipboardHistoryService clipboard, IntPtr target, string tab)
+    private IslandWindow(WidgetManager manager, AssistantService assistant, ClipboardHistoryService clipboard, IntPtr target, string tab,
+        bool onboarding = false)
     {
         _target = target;
+        _onboarding = onboarding;
         _tabs = new List<Tab>
         {
             new("music", "", "Müzik", () => MusicTab(manager)),
             new("calendar", "", "Takvim", () => (CalendarPanel.Build(manager, assistant), null)),
-            new("clipboard", "", "Pano", () => ClipboardTab(clipboard)),
-            new("shelf", "", "Raf", () => (new ShelfView(manager.Settings, manager.Save, showClose: false), null)),
+            new("clipboard", "", "Pano", () => onboarding
+                ? (OnboardingDemos.Clipboard(Dismiss), null) : ClipboardTab(clipboard)),
+            new("shelf", "", "Raf", () => onboarding ? (OnboardingDemos.Shelf(), null) :
+                (new ShelfView(manager.Settings, manager.Save, showClose: false), null)),
             new("screens", "", "Ekran görüntüleri", () => ScreensTab(manager)),
             new("processes", "\uE71D", "Programlar", () => (new ProcessView(manager), null)),
             new("control", "", "Denetim merkezi", () => (ControlCenter.Build(manager, assistant, Dismiss, () => WindowPinner.Toggle(_target)), null)),
@@ -102,7 +117,8 @@ public sealed class IslandWindow : Window
             Style = (Style)FindResource("WidgetCard"), Child = column, Opacity = 0,
             RenderTransform = _slide,
         };
-        Content = _root;
+        OnboardingHost.Children.Add(_root);
+        Content = OnboardingHost;
 
         foreach (var item in _tabs) _strip.Children.Add(TabButton(item));
         Select(_tabs.Any(t => t.Id == tab) ? tab : _tabs[0].Id);
@@ -112,16 +128,25 @@ public sealed class IslandWindow : Window
             if (e.Key == Key.Escape)
             {
                 e.Handled = true;
-                Dismiss();
+                if (!onboarding || !OnboardingService.TryClose()) Dismiss();
             }
         };
-        Deactivated += (_, _) => Dispatcher.BeginInvoke(new Action(CloseIfLeft), System.Windows.Threading.DispatcherPriority.Background);
+        if (!onboarding)
+            Deactivated += (_, _) => Dispatcher.BeginInvoke(new Action(CloseIfLeft), System.Windows.Threading.DispatcherPriority.Background);
         SizeChanged += (_, _) => Center();
         Loaded += (_, _) =>
         {
             Center();
-            _root.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(140)));
-            _slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(190)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            if (onboarding && !OnboardingAnimations.Enabled)
+            {
+                _root.Opacity = 1;
+                _slide.Y = 0;
+            }
+            else
+            {
+                _root.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(onboarding ? 230 : 140)));
+                _slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(onboarding ? 250 : 190)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            }
         };
         Closed += (_, _) =>
         {
@@ -142,16 +167,22 @@ public sealed class IslandWindow : Window
         var tab = _tabs.First(t => t.Id == id);
         _leave?.Invoke();
         _current = id;
-        _manager!.Settings.IslandTab = id;
+        if (!_onboarding) _manager!.Settings.IslandTab = id;
         var (view, leave) = tab.Build();
         _leave = leave;
         _content.Child = view;
+        if (_onboarding)
+        {
+            _content.IsEnabled = id is "clipboard" or "shelf";
+            OnboardingAnimations.Enter(view);
+        }
 
         foreach (Button button in _strip.Children)
             Paint(button, (string)button.Tag == id);
         // Sekme değişince pencere boyu da değişir; ortada kalsın.
         UpdateLayout();
         Center();
+        if (_onboarding) OnboardingTabSelected?.Invoke(id);
     }
 
     private Button TabButton(Tab tab)

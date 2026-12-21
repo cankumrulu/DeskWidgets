@@ -1,0 +1,64 @@
+namespace DeskWidgets.Core;
+
+internal enum OnboardingStage
+{
+    Welcome, Bar, Dock, Start, Widgets, Island, Calendar, Programs, Command, Clipboard, Shelf, Files,
+    Download, Wallpaper, Screen, Appearance, Tray, Complete
+}
+
+internal sealed record OnboardingTarget(string Key, string Label);
+
+internal sealed record OnboardingStep(OnboardingStage Stage, string Icon, string Title, string Description,
+    string? Shortcut = null, OnboardingTarget[]? Targets = null)
+{
+    internal static readonly IReadOnlyList<OnboardingStep> All = Array.AsReadOnly(new OnboardingStep[]
+    {
+        new(OnboardingStage.Welcome, "\uE80F", "DeskWidgets’a hoş geldin",
+            "Üst çubuğu, Dock’u ve masaüstü araçlarını birkaç kısa denemeyle keşfet."),
+        new(OnboardingStage.Bar, "\uE700", "Masaüstüne bir bakış",
+            "Saat, hava, sistem kaynakları, müzik, bugünkü ekran süren ve Claude/Codex limitlerin üst çubukta.",
+            Targets: new[] { new OnboardingTarget("bar:clock", "Saat ve takvim"), new("bar:weather", "Hava durumu"),
+                new("bar:load", "CPU ve RAM"), new("bar:screen", "Ekran süresi"), new("bar:media", "Müzik kontrolleri"),
+                new("bar:claude", "Claude Code kotası"), new("bar:codex", "Codex kotası") }),
+        new(OnboardingStage.Dock, "\uE737", "Uygulamalar elinin altında",
+            "Tıkla ve aç. Sağ tıkla ve sabitle. Sürükleyerek sırala. Açık bir uygulamanın üzerinde bekleyince canlı önizlemesi açılır.",
+            Targets: new[] { new OnboardingTarget("dock", "Dock · önizleme için bir simgenin üzerinde bekle") }),
+        new(OnboardingStage.Start, "\uE8A9", "Başlat paneli",
+            "Uygulama, dosya ve Windows ayarı ara; sık kullandıklarını sabitle, karoyu karonun ortasına sürükleyip grup yap. Ajanda, müzik ve güç düğmeleri de burada. İstersen Windows tuşu da açar.",
+            Shortcuts.Start, new[] { new OnboardingTarget("bar:menu", "Başlat paneli bu menüde de var") }),
+        new(OnboardingStage.Widgets, "\uE9D9", "Masaüstü widget’ları",
+            "Saat, hava, not, yapılacaklar, zamanlayıcı, döviz, müzik ve temizlik robotu. Robot masaüstünü türlerine göre toplar, hiçbir şeyi silmez. Sağ tıkla kişiselleştir; yerleşimi ve renkleri “düzen” olarak kaydet. Win+D basınca da ekranda kalırlar."),
+        new(OnboardingStage.Island, "\uE71D", "Birleşik üst panel",
+            "Sekmelere tıklayarak müzikten denetim merkezine geç. Aşağıdaki listeyle de sekmeleri deneyebilirsin.", Shortcuts.Panel),
+        new(OnboardingStage.Calendar, "\uE787", "Takvim ve hatırlatıcılar",
+            "Saate tıkla: hatırlatıcı ekle, “Takvim bağla” ile Google/Outlook takvimlerini gör, resmi tatilleri aç. Toplantıdan 10 dakika önce haber verir. Mola, su ve düşük pil uyarıları da var.",
+            Targets: new[] { new OnboardingTarget("bar:clock", "Saate tıkla: takvim açılır"), new("bar:reminder", "Sıradaki hatırlatıcı") }),
+        new(OnboardingStage.Programs, "\uE950", "Programlar ve ekran süresi",
+            "Arka planda ne çalıştığını gör, tek tıkla optimize et ve gerekirse geri al, açılış programlarını kapat. Ekran süresi sekmesinde program başına günlük hedef koyabilirsin.",
+            Targets: new[] { new OnboardingTarget("bar:load", "CPU / RAM: programlar"), new("bar:screen", "Ekran süresi") }),
+        new(OnboardingStage.Command, "\uE721", "Komut kutusu",
+            "Uygulama ara, hesap yap, not ekle, hatırlatıcı kur. Seçili dosyayı “çevir” ile dönüştürebilirsin. Denemede yalnızca sonuçları önizlersin.", Shortcuts.Command),
+        new(OnboardingStage.Clipboard, "\uE77F", "Pano geçmişi",
+            "Örnek kayıtları ara, türe göre filtrele veya Ctrl+P ile sabitle. Bu alıştırma örnek pano verisi kullanır.", Shortcuts.Clipboard),
+        new(OnboardingStage.Shelf, "\uE8B7", "Dosya rafı",
+            "Örnek kartı rafa sürükle. Gerçek raf, bıraktığın dosyaların konumunu hatırlar.", Shortcuts.Shelf),
+        new(OnboardingStage.Files, "\uE8A5", "Dosya araçları",
+            "Explorer’da dosyayı seçip Space’e bas: açmadan içine bak. Raf’ta ya da komut kutusunda resimleri PNG/JPG/PDF yap ve küçült, videodan GIF çıkar, PDF birleştir veya böl. Hiçbir dosyanın üzerine yazılmaz."),
+        new(OnboardingStage.Download, "\uE896", "İndirici",
+            "Bağlantıyı yapıştır, 4K’ya kadar video ya da MP3/M4A seç. Tarayıcıda video açıkken “İndir” düğmesi belirir. Yalnızca indirme hakkın olan içerikler için.",
+            Targets: new[] { new OnboardingTarget("bar:download", "İndirici bu düğmeyle açılır") }),
+        new(OnboardingStage.Wallpaper, "\uE91B", "Duvar kâğıdı",
+            "Resim, video, GIF veya web sayfasını duvar kâğıdı yap; Wallpaper Engine’in video ve web projeleri de açılır. Bir pencere ekranı kaplayınca durur.",
+            Targets: new[] { new OnboardingTarget("bar:menu", "Menüde “Duvar kâğıdı…”") }),
+        new(OnboardingStage.Screen, "\uE722", "Ekran araçları",
+            "Alan yakala, görüntüden yazı oku veya son pencereyi üstte tut. Renk seçici, Denetim Merkezi ve komut kutusunda.",
+            Targets: new[] { new OnboardingTarget("bar:tools", "Ekran araçları"), new("bar:control", "Denetim Merkezi · Renk seç") }),
+        new(OnboardingStage.Appearance, "\uE790", "Görünümü kişiselleştir",
+            "Koyu ya da açık tema, vurgu, kart zemini, yazı tipi, boyut, saydamlık ve köşeler Görünüm sekmesinde. Kartta bir vurgu rengi dene."),
+        new(OnboardingStage.Tray, "\uE713", "Her şey sistem tepsisinde",
+            "DeskWidgets simgesine sağ tıkla. Bileşenleri yönetebilir, ayarları açabilir veya bu turu yeniden başlatabilirsin. Görev çubuğun gizliyse üst çubuktaki menü ve Widget paneli aynı işi görür.",
+            Targets: new[] { new OnboardingTarget("tray", "Windows bildirim alanı · DeskWidgets gizli simgelerde olabilir") }),
+        new(OnboardingStage.Complete, "\uE73E", "Hazırsın",
+            "Kısayolları Widget paneli → Kısayollar sekmesinden kendine göre değiştirebilirsin. Tur, Genel ayarlarda ve sistem tepsisinde her zaman açılır."),
+    });
+}

@@ -206,8 +206,9 @@ public sealed class CommandEngine
     {
         var builtIns = new List<Command>
         {
-            new("", "Widget'ları gizle / göster", "Ctrl+Alt+W", () => _manager.SetHidden(!_manager.Hidden)),
+            new("", "Widget'ları gizle / göster", Shortcuts.Text(Shortcuts.Hide), () => _manager.SetHidden(!_manager.Hidden)),
             new("", "Paneli aç", "Widget, görünüm ve ayarlar", () => PanelWindow.Open(_manager)),
+            new("\uE765", "Kısayollar", "Klavye kısayollarını kendine göre değiştir", () => PanelWindow.OpenShortcuts(_manager)),
             new("", "Widget'ları hizala", "Sütunlar halinde diz", _manager.Arrange),
             new("", _assistant.KeepAwake ? "Uyanık tutmayı kapat" : "Uyanık tut",
                 "Ekran kapanmasın, bilgisayar uyumasın", () =>
@@ -215,13 +216,13 @@ public sealed class CommandEngine
                     _assistant.SetKeepAwake(!_assistant.KeepAwake);
                     ToastWindow.Show("Uyanık tut", _assistant.KeepAwake ? "Açık: ekran kapanmayacak." : "Kapalı.");
                 }),
-            new("\uE80F", "Başlat paneli", "Ctrl+Alt+B  ·  sabitlenenler, tüm uygulamalar, güç düğmeleri", StartPanel.Toggle),
+            new("\uE80F", "Başlat paneli", Shortcuts.Lead(Shortcuts.Start) + "sabitlenenler, tüm uygulamalar, güç düğmeleri", StartPanel.Toggle),
             new("\uE91B", "Duvar kâğıdı", "Resim, GIF ya da video duvar kâğıdı", () => WallpaperWindow.Open(_manager)),
-            new("\uE71D", "Üst panel", "Ctrl+Alt+P  ·  müzik, takvim, pano, raf, ekran görüntüleri, denetim", () => IslandWindow.Toggle()),
-            new("\uE8F1", "Raf", "Ctrl+Alt+R  ·  dosyaları geçici olarak bırak, sürükle, kopyala, taşı", () => ShelfWindow.Toggle(_manager)),
+            new("\uE71D", "Üst panel", Shortcuts.Lead(Shortcuts.Panel) + "müzik, takvim, pano, raf, ekran görüntüleri, denetim", () => IslandWindow.Toggle()),
+            new("\uE8F1", "Raf", Shortcuts.Lead(Shortcuts.Shelf) + "dosyaları geçici olarak bırak, sürükle, kopyala, taşı", () => ShelfWindow.Toggle(_manager)),
             new("\uE7C8", "Ekran görüntüleri paneli", "Son görüntüler; kopyala, aç, JPG'ye çevir, rafa ekle", () => ScreenPanel.Toggle(_manager)),
-            new("\uE722", "Ekran görüntüsü al", "Ctrl+Alt+X  ·  panoya ve Resimler klasörüne", () => _ = ScreenTools.CaptureAsync()),
-            new("\uE8D2", "Ekrandaki yazıyı oku (OCR)", "Ctrl+Alt+O  ·  seçilen bölgenin metnini kopyala", () => _ = ScreenTools.ReadTextAsync()),
+            new("\uE722", "Ekran görüntüsü al", Shortcuts.Lead(Shortcuts.Capture) + "panoya ve Resimler klasörüne", () => _ = ScreenTools.CaptureAsync()),
+            new("\uE8D2", "Ekrandaki yazıyı oku (OCR)", Shortcuts.Lead(Shortcuts.Ocr) + "seçilen bölgenin metnini kopyala", () => _ = ScreenTools.ReadTextAsync()),
             new("\uEF3C", "Renk seç", "Ekrandaki bir noktanın renk kodunu kopyala", () => _ = ScreenTools.PickColorAsync()),
             new("\uE718", "Ekran parçasını iğnele", "Seçtiğin bölge üstte asılı kalsın", () => _ = ScreenTools.PinAsync()),
             new("\uE838", "Ekran görüntüleri klasörü", "Resimler\\DeskWidgets", ScreenTools.OpenFolder),

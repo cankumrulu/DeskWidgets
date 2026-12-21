@@ -9,10 +9,13 @@ namespace DeskWidgets.Core;
 /// <summary>Ana panel: widget'lar, görünüm, düzenler ve genel ayarlar.</summary>
 public sealed partial class PanelWindow : Window
 {
-    private static readonly string[] Tabs = { "Widget'lar", "Görünüm", "Düzenler", "Genel" };
+    private static readonly string[] Tabs = { "Widget'lar", "Görünüm", "Düzenler", "Genel", "Kısayollar" };
     private static PanelWindow? _open;
 
     private readonly WidgetManager _manager;
+    private readonly AppSettings? _appearancePreview;
+    internal Grid OnboardingHost { get; } = new();
+    private readonly Dictionary<string, FrameworkElement> _appearanceTargets = new();
     private readonly StackPanel _tabBar = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(20, 16, 20, 4) };
     private readonly StackPanel _body = new() { Margin = new Thickness(20, 8, 12, 16) };
     private string _tab = Tabs[0];
@@ -29,9 +32,20 @@ public sealed partial class PanelWindow : Window
         _open.Activate();
     }
 
-    public PanelWindow(WidgetManager manager)
+    public PanelWindow(WidgetManager manager) : this(manager, false) { }
+
+    internal PanelWindow(WidgetManager manager, bool onboarding)
     {
         _manager = manager;
+        if (onboarding)
+        {
+            var current = manager.Settings;
+            _appearancePreview = new AppSettings { Accent = current.Accent, CardColor = current.CardColor,
+                BarColor = current.BarColor, CardRadius = current.CardRadius, FontName = current.FontName, Scale = current.Scale };
+            _tab = "Görünüm";
+            ShowInTaskbar = false;
+            Topmost = true;
+        }
 
         Title = "DeskWidgets";
         Width = 660;
@@ -46,11 +60,13 @@ public sealed partial class PanelWindow : Window
         DockPanel.SetDock(_tabBar, Dock.Top);
         root.Children.Add(_tabBar);
         root.Children.Add(new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        Content = root;
+        OnboardingHost.Children.Add(root);
+        Content = OnboardingHost;
 
         SourceInitialized += (_, _) => DarkChrome.Apply(this);
+        if (!onboarding) HookShortcutCapture();
         Build();
-        _manager.Changed += Build;
+        if (_appearancePreview is null) _manager.Changed += Build;
         Closed += (_, _) =>
         {
             _manager.Changed -= Build;
@@ -60,6 +76,8 @@ public sealed partial class PanelWindow : Window
 
     public void SelectTab(string tab)
     {
+        EndCapture();
+        _shortcutNote = "";
         _tab = tab;
         Build();
     }
@@ -68,15 +86,17 @@ public sealed partial class PanelWindow : Window
     {
         _closeColorEditor = null;
         _tabBar.Children.Clear();
-        foreach (var tab in Tabs)
+        foreach (var tab in _appearancePreview is null ? Tabs : new[] { "Görünüm" })
             _tabBar.Children.Add(Button(tab, () => SelectTab(tab), tab == _tab));
 
         _body.Children.Clear();
+        _appearanceTargets.Clear();
         switch (_tab)
         {
             case "Görünüm": BuildAppearance(); break;
             case "Düzenler": BuildProfiles(); break;
             case "Genel": BuildGeneral(); break;
+            case "Kısayollar": BuildShortcuts(); break;
             default: BuildWidgets(); break;
         }
     }
@@ -121,49 +141,101 @@ public sealed partial class PanelWindow : Window
 
     private void BuildAppearance()
     {
-        var settings = _manager.Settings;
-        _body.Children.Add(Heading("Duvar kâğıdı"));
-        _body.Children.Add(Wrap(Button("Duvar kâğıdı seç  (resim, GIF, video)", () => WallpaperWindow.Open(_manager))));
-        _body.Children.Add(Heading("Vurgu rengi"));
-        AddColorRow(ThemeService.Accents, settings.Accent, hex => _manager.SetTheme(accent: hex), ColorTarget.Accent);
+        var settings = _appearancePreview ?? _manager.Settings;
+        if (_appearancePreview is null)
+        {
+            _body.Children.Add(Heading("Duvar kâğıdı"));
+            _body.Children.Add(Wrap(Button("Duvar kâğıdı seç  (resim, GIF, video)", () => WallpaperWindow.Open(_manager))));
+        }
+        else
+        {
+            _body.Children.Add(Text("Deneme görünümü · Ayarların kaydedilmez.", 12, faded: true));
+            var sample = Text("DeskWidgets  ·  Widget önizlemesi", 14);
+            sample.Foreground = ThemeService.IsLight(settings.CardColor) ? ThemeService.Brush("#17171C") : Brushes.White;
+            sample.FontFamily = ThemeService.Font(settings.FontName);
+            _body.Children.Add(new Border { Child = sample, Background = ThemeService.Brush(settings.CardColor),
+                BorderBrush = ThemeService.Brush(settings.Accent), BorderThickness = new Thickness(1.5),
+                CornerRadius = new CornerRadius(settings.CardRadius), Padding = new Thickness(14),
+                Margin = new Thickness(0, 10, 8, 3), Opacity = _previewOpacity,
+                LayoutTransform = new ScaleTransform(settings.Scale, settings.Scale) });
+        }
+        AppearanceHeading("Vurgu rengi");
+        AddColorRow(ThemeService.Accents, settings.Accent, hex => ApplyAppearance(accent: hex), ColorTarget.Accent);
 
-        _body.Children.Add(Heading("Kart zemini"));
-        AddColorRow(ThemeService.Cards, settings.CardColor, hex => _manager.SetTheme(card: hex), ColorTarget.Card);
+        AppearanceHeading("Kart zemini");
+        AddColorRow(ThemeService.Cards, settings.CardColor, hex => ApplyAppearance(card: hex), ColorTarget.Card);
 
-        _body.Children.Add(Heading("Üst çubuk ve Dock zemini"));
+        AppearanceHeading("Üst çubuk ve Dock zemini");
         var bars = new[] { ("Kartla aynı", ""), ("Vurgu tonu", "accent"), ("Siyah", "#F2050507"), ("Saydam", "#40000000") };
-        var barRow = Wrap(bars.Select(b => (UIElement)Button(b.Item1, () => _manager.SetTheme(bar: b.Item2), settings.BarColor == b.Item2)).ToArray());
+        var barRow = Wrap(bars.Select(b => (UIElement)Button(b.Item1, () => ApplyAppearance(bar: b.Item2), settings.BarColor == b.Item2)).ToArray());
         bool customBar = bars.All(b => b.Item2 != settings.BarColor);
         AddCustomColor(barRow, customBar ? settings.BarColor : null, ThemeService.BarHex(settings),
-            ThemeService.Cards, ColorTarget.Bar, hex => _manager.SetTheme(bar: hex));
+            ThemeService.Cards, ColorTarget.Bar, hex => ApplyAppearance(bar: hex));
 
-        _body.Children.Add(Heading("Widget köşeleri"));
+        AppearanceHeading("Widget köşeleri");
         _body.Children.Add(Wrap(new[] { ("Köşeli", 4), ("Hafif", 10), ("Yuvarlak", 16), ("Çok yuvarlak", 26) }
-            .Select(r => (UIElement)Button(r.Item1, () => _manager.SetTheme(radius: r.Item2), settings.CardRadius == r.Item2)).ToArray()));
+            .Select(r => (UIElement)Button(r.Item1, () => ApplyAppearance(radius: r.Item2), settings.CardRadius == r.Item2)).ToArray()));
 
-        _body.Children.Add(Heading("Yazı tipi (widget'lar ve üst çubuk)"));
+        AppearanceHeading("Yazı tipi (widget'lar ve üst çubuk)");
         _body.Children.Add(Wrap(ThemeService.Fonts.Select(f =>
         {
             var label = Text(f.Name, 12.5);
             label.FontFamily = ThemeService.Font(f.Hex);
-            return (UIElement)Button(label, () => _manager.SetTheme(font: f.Hex), settings.FontName == f.Hex);
+            return (UIElement)Button(label, () => ApplyAppearance(font: f.Hex), settings.FontName == f.Hex);
         }).ToArray()));
 
-        _body.Children.Add(Heading("Boyut"));
+        AppearanceHeading("Boyut");
         _body.Children.Add(Wrap(new[] { ("Küçük", 0.85), ("Normal", 1.0), ("Büyük", 1.2), ("Çok büyük", 1.4) }
-            .Select(s => Button(s.Item1, () => _manager.SetScale(s.Item2), Math.Abs(_manager.Settings.Scale - s.Item2) < 0.01))
+            .Select(s => Button(s.Item1, () =>
+            {
+                if (_appearancePreview is null) _manager.SetScale(s.Item2);
+                else { settings.Scale = s.Item2; Build(); }
+            }, Math.Abs(settings.Scale - s.Item2) < 0.01))
             .ToArray()));
 
-        _body.Children.Add(Heading("Saydamlık (tüm widget'lar)"));
+        AppearanceHeading("Saydamlık (tüm widget'lar)");
         _body.Children.Add(Wrap(new[] { 100, 85, 70, 55 }
-            .Select(p => Button($"%{p}", () => _manager.SetOpacityAll(p / 100.0))).ToArray()));
+            .Select(p => Button($"%{p}", () =>
+            {
+                if (_appearancePreview is null) _manager.SetOpacityAll(p / 100.0);
+                else { _previewOpacity = p / 100.0; Build(); }
+            }, _appearancePreview is not null && Math.Abs(_previewOpacity - p / 100.0) < 0.01)).ToArray()));
 
+        if (_appearancePreview is not null) return;
         _body.Children.Add(Heading("Sıfırla"));
         _body.Children.Add(Wrap(Button("Görünümü varsayılana döndür", () =>
         {
             var defaults = new AppSettings();
             _manager.SetTheme(defaults.Accent, defaults.CardColor, defaults.BarColor, defaults.CardRadius, defaults.FontName);
         })));
+    }
+
+    private double _previewOpacity = 1;
+
+    private void AppearanceHeading(string name)
+    {
+        var heading = Heading(name);
+        _appearanceTargets[name] = heading;
+        _body.Children.Add(heading);
+    }
+
+    internal FrameworkElement? FindAppearanceTarget(string name) => _appearanceTargets.GetValueOrDefault(name);
+
+    private void ApplyAppearance(string? accent = null, string? card = null, string? bar = null,
+        int? radius = null, string? font = null)
+    {
+        if (_appearancePreview is not { } preview)
+        {
+            _manager.SetTheme(accent, card, bar, radius, font);
+            return;
+        }
+        preview.Accent = accent ?? preview.Accent;
+        preview.CardColor = card ?? preview.CardColor;
+        preview.BarColor = bar ?? preview.BarColor;
+        preview.CardRadius = radius ?? preview.CardRadius;
+        preview.FontName = font ?? preview.FontName;
+        Resources["Accent"] = ThemeService.Brush(preview.Accent);
+        Build();
     }
 
     private void AddColorRow(ThemeColor[] colors, string current, Action<string> pick, ColorTarget target)
@@ -240,9 +312,9 @@ public sealed partial class PanelWindow : Window
             _manager.Settings.DockAutoHide, on => { _manager.Settings.DockAutoHide = on; _manager.Save(); }));
         _body.Children.Add(Option("Windows görev çubuğunu gizle", "Yerini Dock alır. Başlat için Windows tuşu. Uygulamadan çıkınca geri gelir.",
             _manager.Settings.HideTaskbar, _manager.SetHideTaskbar));
-        _body.Children.Add(Option("Windows tuşu Başlat panelini açsın", "Windows menüsü yerine DeskWidgets paneli (Ctrl+Alt+B). Windows menüsü için Ctrl+Esc.",
+        _body.Children.Add(Option("Windows tuşu Başlat panelini açsın", $"Windows menüsü yerine DeskWidgets paneli{Shortcuts.Suffix(Shortcuts.Start)}. Windows menüsü için Ctrl+Esc.",
             _manager.Settings.StartWinKey, _manager.SetStartWinKey));
-        _body.Children.Add(Option("Pano geçmişi", "Kopyalanan metinler (Ctrl+Alt+V). Yalnızca bellekte, uygulama kapanınca silinir.",
+        _body.Children.Add(Option("Pano geçmişi", $"Kopyalanan metinler{Shortcuts.Suffix(Shortcuts.Clipboard)}. Yalnızca bellekte, uygulama kapanınca silinir.",
             _manager.Settings.ClipboardHistory, on => { _manager.Settings.ClipboardHistory = on; _manager.Save(); }));
         _body.Children.Add(Option("Tam ekranda gizle", "Oyun, film ya da sunum tam ekrandayken widget'lar kaybolur.",
             _manager.Settings.HideOnFullscreen, _manager.SetHideOnFullscreen));
@@ -275,16 +347,11 @@ public sealed partial class PanelWindow : Window
             settings.BatteryWarning, on => { settings.BatteryWarning = on; _manager.Save(); }));
 
         _body.Children.Add(Heading("Kısayollar ve ipuçları"));
-        _body.Children.Add(Text("Ctrl+Alt+K  ·  komut kutusu: uygulama aç, hesapla, hatırlatıcı kur, not ekle\n" +
-                                "Ctrl+Alt+B  ·  Başlat paneli\n" +
-                                "Ctrl+Alt+V  ·  pano geçmişi\n" +
-                                "Ctrl+Alt+X  ·  ekran görüntüsü    Ctrl+Alt+O  ·  ekrandaki yazıyı kopyala\n" +
-                                "Ctrl+Alt+U  ·  öndeki pencereyi üstte sabitle\n" +
-                                "Ctrl+Alt+W  ·  tüm widget'ları gizle / göster\n" +
-                                "Sağ tık  ·  widget'a özel ayarlar\n" +
+        _body.Children.Add(Text("Sağ tık  ·  widget'a özel ayarlar\n" +
                                 "Sürükle bırak  ·  kenarlara ve diğer widget'lara yapışır\n" +
                                 "Müzik widget'ında fare tekerleği  ·  ses ayarı", 12, faded: true));
-        _body.Children.Add(Wrap(Button("Hoş geldin turunu aç", WelcomeWindow.Open)));
+        _body.Children.Add(Wrap(Button("Kısayolları değiştir", () => SelectTab("Kısayollar"))));
+        _body.Children.Add(Wrap(Button("Hoş geldin turunu aç", OnboardingService.Start)));
     }
 
     private Border Option(string title, string description, bool value, Action<bool> changed)

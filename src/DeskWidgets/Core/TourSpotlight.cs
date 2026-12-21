@@ -47,7 +47,7 @@ internal sealed class TourSpotlight : Window
     private readonly Border _bubble;
     private bool _placed;
 
-    public TourSpotlight()
+    public TourSpotlight(bool onboarding = false)
     {
         Title = "DeskWidgets tur vurgusu";
         WindowStyle = WindowStyle.None;
@@ -77,10 +77,52 @@ internal sealed class TourSpotlight : Window
             // Tıklamayı geçir, Alt+Tab'da görünme, odak alma.
             SetWindowLong(handle, -20, GetWindowLong(handle, -20) | 0x20 | 0x80 | 0x08000000);
         };
-        _layer.BeginAnimation(Layer.PulseProperty, new DoubleAnimation(0, 1, TimeSpan.FromSeconds(1.3)) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        if (!onboarding)
+            _layer.BeginAnimation(Layer.PulseProperty, new DoubleAnimation(0, 1, TimeSpan.FromSeconds(1.3)) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
     }
 
     private static DependencyProperty TextElementFontFamily => System.Windows.Documents.TextElement.FontFamilyProperty;
+
+    /// <summary>Balonun ekrandaki yeri (piksel); tur kartı onu örtmemek için kullanır.</summary>
+    internal Rect? LabelBounds { get; private set; }
+
+    internal void PointOnMonitor(Rect screenTarget, System.Drawing.Rectangle bounds, string label, bool newTarget)
+    {
+        OnboardingTargetResolver.Place(this, bounds, resize: true);
+        UpdateLayout();
+        var target = new Rect(_layer.PointFromScreen(screenTarget.TopLeft), _layer.PointFromScreen(screenTarget.BottomRight));
+        target.Inflate(5, 4);
+        target.Intersect(new Rect(_layer.RenderSize));
+        if (target.IsEmpty) return;
+
+        var previous = _layer.Hole;
+        _layer.BeginAnimation(Layer.HoleProperty, null);
+        _layer.Hole = target;
+        if (_placed && newTarget && OnboardingAnimations.Enabled)
+            _layer.BeginAnimation(Layer.HoleProperty, new RectAnimation(previous, target, OnboardingAnimations.Duration(340))
+                { EasingFunction = OnboardingAnimations.Ease(), FillBehavior = FillBehavior.Stop });
+        if (newTarget && OnboardingAnimations.Enabled)
+            _layer.BeginAnimation(Layer.PulseProperty, new DoubleAnimation(0, 1, OnboardingAnimations.Duration(430))
+                { EasingFunction = OnboardingAnimations.Ease() });
+
+        _text.Text = label;
+        _bubble.Background = ThemeService.Tone("#F217171C");
+        _text.Foreground = ThemeService.Ink;
+        _bubble.Measure(new Size(300, 160));
+        var size = _bubble.DesiredSize;
+        bool below = target.Bottom + size.Height + 20 < _layer.ActualHeight;
+        _text.Text = (below ? "↑  " : "↓  ") + label;
+        _bubble.Measure(new Size(300, 160));
+        size = _bubble.DesiredSize;
+        double left = Math.Clamp(target.X + (target.Width - size.Width) / 2, 8, Math.Max(8, _layer.ActualWidth - size.Width - 8));
+        double top = Math.Clamp(below ? target.Bottom + 12 : target.Top - size.Height - 12,
+            8, Math.Max(8, _layer.ActualHeight - size.Height - 8));
+        Canvas.SetLeft(_bubble, left);
+        Canvas.SetTop(_bubble, top);
+        LabelBounds = new Rect(_layer.PointToScreen(new Point(left, top)), _layer.PointToScreen(new Point(left + size.Width, top + size.Height)));
+        if (newTarget) OnboardingAnimations.Enter(_bubble, below ? -6 : 6);
+        _placed = true;
+    }
 
     /// <summary>Halkayı <paramref name="target"/> dikdörtgenine (ekran koordinatı, DIP) kaydırır.</summary>
     public void Point(Rect target, string label)

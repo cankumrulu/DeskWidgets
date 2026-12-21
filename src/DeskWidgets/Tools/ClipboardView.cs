@@ -18,7 +18,8 @@ public sealed class ClipboardView : UserControl
         ("Tümü", null), ("Metin", ClipKind.Text), ("Bağlantılar", ClipKind.Link), ("Resimler", ClipKind.Image),
     };
 
-    private readonly ClipboardHistoryService _history;
+    private readonly Func<IReadOnlyList<ClipItem>> _items;
+    private readonly Action<ClipItem> _remove;
     private readonly Action<ClipItem> _activate;
     private readonly Action _escape;
     private readonly TextBox _search;
@@ -29,8 +30,17 @@ public sealed class ClipboardView : UserControl
     private int _filter, _selected;
 
     public ClipboardView(ClipboardHistoryService history, Action<ClipItem> activate, Action escape)
+        : this(() => history.Items, history.Remove, activate, escape, false) { }
+
+    internal ClipboardView(List<ClipItem> samples, Action<ClipItem> activate, Action escape)
+        : this(() => samples.OrderByDescending(item => item.Pinned).ToList(), item => samples.Remove(item),
+            activate, escape, true) { }
+
+    private ClipboardView(Func<IReadOnlyList<ClipItem>> items, Action<ClipItem> remove,
+        Action<ClipItem> activate, Action escape, bool isPractice)
     {
-        _history = history;
+        _items = items;
+        _remove = remove;
         _activate = activate;
         _escape = escape;
         Width = 580;
@@ -40,7 +50,8 @@ public sealed class ClipboardView : UserControl
         var panel = new StackPanel();
         panel.Children.Add(new TextBlock
         {
-            Text = "Pano geçmişi  ·  Enter: yapıştır  ·  Tab: tür  ·  Ctrl+P: sabitle  ·  Ctrl+D: sil  ·  Esc: kapat",
+            Text = isPractice ? "Örnek pano  ·  Tab: tür  ·  Ctrl+P: sabitle" :
+                "Pano geçmişi  ·  Enter: yapıştır  ·  Tab: tür  ·  Ctrl+P: sabitle  ·  Ctrl+D: sil  ·  Esc: kapat",
             FontSize = 11, Opacity = 0.6, Margin = new Thickness(2, 0, 0, 6),
         });
         panel.Children.Add(_search);
@@ -61,7 +72,7 @@ public sealed class ClipboardView : UserControl
     {
         var query = _search.Text.Trim();
         var kind = Filters[_filter].Kind;
-        _shown = _history.Items
+        _shown = _items()
             .Where(i => kind is null || i.Kind == kind)
             .Where(i => query.Length == 0 || (i.Kind != ClipKind.Image && i.Text.Contains(query, StringComparison.CurrentCultureIgnoreCase)))
             .ToList();
@@ -142,7 +153,7 @@ public sealed class ClipboardView : UserControl
         var delete = SmallButton("", "Sil");
         delete.Click += (_, _) =>
         {
-            _history.Remove(item);
+            _remove(item);
             Update(index);
         };
         Grid.SetColumn(delete, 4);
@@ -203,7 +214,7 @@ public sealed class ClipboardView : UserControl
                 Update(_selected);
                 break;
             case Key.D when ctrl && _selected < _shown.Count:
-                _history.Remove(_shown[_selected]);
+                _remove(_shown[_selected]);
                 Update(_selected);
                 break;
             default: return;

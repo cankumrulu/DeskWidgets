@@ -130,8 +130,8 @@ public sealed class TopBarWindow : Window
         right.Children.Add(Item("weather", _weather));
         var tools = new StackPanel { Orientation = Orientation.Horizontal };
         right.Children.Add(Item("tools", tools));
-        var island = BarButton(Glyph("\uE71D"), "Üst panel: müzik, takvim, pano, raf…  (Ctrl+Alt+P)", () => IslandWindow.Toggle());
-        var command = BarButton(Glyph("\uE721"), "Komut kutusu  (Ctrl+Alt+K)", showCommands);
+        var island = BarButton(Glyph("\uE71D"), null, () => IslandWindow.Toggle());
+        var command = BarButton(Glyph("\uE721"), null, showCommands);
         right.Children.Add(island);
         right.Children.Add(command);
         var download = BarButton(Glyph("\uE896"), "İndirici: video ya da ses indir", () => DownloadWindow.Open(_manager));
@@ -143,9 +143,24 @@ public sealed class TopBarWindow : Window
         center.Click += (_, _) => ShowControlCenter(center);
         right.Children.Add(center);
         _spots["control"] = center;
-        tools.Children.Add(BarButton(Glyph("\uE722"), "Ekran görüntüsü  (Ctrl+Alt+X)", () => _ = ScreenTools.CaptureAsync()));
-        tools.Children.Add(BarButton(Glyph("\uE8D2"), "Ekrandaki yazıyı kopyala  (Ctrl+Alt+O)", () => _ = ScreenTools.ReadTextAsync()));
-        tools.Children.Add(BarButton(Glyph("\uE718"), "Son pencereyi üstte sabitle / bırak  (Ctrl+Alt+U)", PinLast));
+        var capture = BarButton(Glyph("\uE722"), null, () => _ = ScreenTools.CaptureAsync());
+        tools.Children.Add(capture);
+        var ocr = BarButton(Glyph("\uE8D2"), null, () => _ = ScreenTools.ReadTextAsync());
+        tools.Children.Add(ocr);
+        var pin = BarButton(Glyph("\uE718"), null, PinLast);
+        tools.Children.Add(pin);
+
+        // Kullanıcı kısayolu değiştirince ipuçları da değişir.
+        _shortcutTips = () =>
+        {
+            island.ToolTip = "Üst panel: müzik, takvim, pano, raf…" + Shortcuts.Suffix(Shortcuts.Panel);
+            command.ToolTip = "Komut kutusu" + Shortcuts.Suffix(Shortcuts.Command);
+            capture.ToolTip = "Ekran görüntüsü" + Shortcuts.Suffix(Shortcuts.Capture);
+            ocr.ToolTip = "Ekrandaki yazıyı kopyala" + Shortcuts.Suffix(Shortcuts.Ocr);
+            pin.ToolTip = "Son pencereyi üstte sabitle / bırak" + Shortcuts.Suffix(Shortcuts.Pin);
+        };
+        _shortcutTips();
+        Shortcuts.Changed += _shortcutTips;
         _awake = BarButton(Glyph(""), "Uyanık tut", () =>
         {
             _assistant.SetKeepAwake(!_assistant.KeepAwake);
@@ -219,6 +234,7 @@ public sealed class TopBarWindow : Window
         Closing += (_, _) => _appBar?.Dispose();
         Closed += (_, _) =>
         {
+            Shortcuts.Changed -= _shortcutTips;
             _timer.Stop();
             _manager.Changed -= ApplyItems;
             UsageService.Changed -= UpdateUsage;
@@ -255,6 +271,7 @@ public sealed class TopBarWindow : Window
     }
 
     private readonly Dictionary<string, FrameworkElement> _spots = new();
+    private Action? _shortcutTips;
 
     /// <summary>Turda gösterilecek öğenin ekrandaki yeri (DIP); gizli ya da boşsa null.</summary>
     public Rect? Locate(string key)
@@ -264,6 +281,9 @@ public sealed class TopBarWindow : Window
         var topLeft = target.TransformFromDevice.Transform(element.PointToScreen(new Point(0, 0)));
         return new Rect(topLeft, new Size(element.ActualWidth, element.ActualHeight));
     }
+
+    internal FrameworkElement? OnboardingElement(string key) =>
+        _spots.GetValueOrDefault(key) ?? _items.GetValueOrDefault(key);
 
     /// <summary>Öğeyi, panelden gizlenebilsin diye bir kabın içine koyar.</summary>
     private Border Item(string key, UIElement element)

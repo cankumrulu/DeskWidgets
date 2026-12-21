@@ -6,6 +6,18 @@ using DeskWidgets.Tools;
 
 int failed = 0;
 
+if (args.Contains("--onboarding-ui"))
+{
+    OnboardingTests.RunWindows(args.SkipWhile(arg => arg != "--onboarding-ui").Skip(1).FirstOrDefault());
+    return 0;
+}
+
+OnboardingTests.RunState(Verify);
+ShortcutTests.Run(Verify);
+Verify("İşlemci sıcaklığı: boş ve sabit bölgeler elenir",
+    DeskWidgets.Widgets.SystemMonitor.CpuTemperature.Pick(new double[] { 0, 2932, 3442 }) is > 71 and < 71.2 &&
+    DeskWidgets.Widgets.SystemMonitor.CpuTemperature.Pick(new double[] { 0, 2932 }) is null, "");
+
 Test("Dosyalar türüne göre klasörlenir", (root, tidier) =>
 {
     Write(root, "a.jpg", "b.pdf", "c.mp3", "d.zip", "e.xyz");
