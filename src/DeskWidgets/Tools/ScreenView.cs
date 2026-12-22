@@ -115,7 +115,7 @@ public sealed class ScreenView : UserControl
         bar.Children.Add(Mini("", "Rafa ekle", () =>
         {
             ShelfWindow.Add(_manager, new[] { path });
-            _status.Text = "Rafa eklendi" + Core.Shortcuts.Suffix(Core.Shortcuts.Shelf) + ".";
+            _status.Text = "Rafa eklendi" + Core.Shortcuts.Inline(Core.Shortcuts.Shelf) + ".";
         }));
 
         var stack = new Grid { Width = 136, Height = 86 };

@@ -312,9 +312,9 @@ public sealed partial class PanelWindow : Window
             _manager.Settings.DockAutoHide, on => { _manager.Settings.DockAutoHide = on; _manager.Save(); }));
         _body.Children.Add(Option("Windows görev çubuğunu gizle", "Yerini Dock alır. Başlat için Windows tuşu. Uygulamadan çıkınca geri gelir.",
             _manager.Settings.HideTaskbar, _manager.SetHideTaskbar));
-        _body.Children.Add(Option("Windows tuşu Başlat panelini açsın", $"Windows menüsü yerine DeskWidgets paneli{Shortcuts.Suffix(Shortcuts.Start)}. Windows menüsü için Ctrl+Esc.",
+        _body.Children.Add(Option("Windows tuşu Başlat panelini açsın", $"Windows menüsü yerine DeskWidgets paneli{Shortcuts.Inline(Shortcuts.Start)}. Windows menüsü için Ctrl+Esc.",
             _manager.Settings.StartWinKey, _manager.SetStartWinKey));
-        _body.Children.Add(Option("Pano geçmişi", $"Kopyalanan metinler{Shortcuts.Suffix(Shortcuts.Clipboard)}. Yalnızca bellekte, uygulama kapanınca silinir.",
+        _body.Children.Add(Option("Pano geçmişi", $"Kopyalanan metinler{Shortcuts.Inline(Shortcuts.Clipboard)}. Yalnızca bellekte, uygulama kapanınca silinir.",
             _manager.Settings.ClipboardHistory, on => { _manager.Settings.ClipboardHistory = on; _manager.Save(); }));
         _body.Children.Add(Option("Tam ekranda gizle", "Oyun, film ya da sunum tam ekrandayken widget'lar kaybolur.",
             _manager.Settings.HideOnFullscreen, _manager.SetHideOnFullscreen));

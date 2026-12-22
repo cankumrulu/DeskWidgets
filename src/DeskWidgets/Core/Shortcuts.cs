@@ -55,6 +55,9 @@ public static class Shortcuts
     /// <summary>Menü yazısının sonuna eklenir: "  (Ctrl+Alt+K)".</summary>
     public static string Suffix(string id) => Text(id) is { Length: > 0 } text ? $"  ({text})" : "";
 
+    /// <summary>Cümle içine eklenir: " (Ctrl+Alt+K)".</summary>
+    public static string Inline(string id) => Text(id) is { Length: > 0 } text ? $" ({text})" : "";
+
     /// <summary>Açıklamanın başına eklenir: "Ctrl+Alt+K  ·  ".</summary>
     public static string Lead(string id) => Text(id) is { Length: > 0 } text ? $"{text}  ·  " : "";
 

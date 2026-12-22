@@ -21,7 +21,7 @@ public static class RunningApps
             if (processId == Environment.ProcessId) return true;
 
             var exe = ExePath(processId);
-            var key = WindowAppId(window) ?? PackagedAppId(processId) ?? exe;
+            var key = Key(WindowAppId(window) ?? PackagedAppId(processId), exe);
             if (key.Length > 0) found.Add((key, exe, window));
             return true;
         }, IntPtr.Zero);
@@ -30,6 +30,16 @@ public static class RunningApps
             .Select(g => new RunningApp(g.Key, g.First().Exe, Name(g.First().Exe, g.First().Window), g.Select(f => f.Window).ToList()))
             .ToList();
     }
+
+    /// <summary>
+    /// Pencerenin gruplanacağı kimlik. Windows 10'da klasör pencereleri kimlik bildirmez; sabitlenen
+    /// "Dosya Gezgini" ile eşleşmezse Dock'ta ikinci bir Gezgin simgesi çıkar.
+    /// </summary>
+    internal static string Key(string? appId, string exe) =>
+        appId ?? (exe.Equals(Explorer, StringComparison.OrdinalIgnoreCase) ? "Microsoft.Windows.Explorer" : exe);
+
+    private static readonly string Explorer =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
 
     private static bool IsTaskbarWindow(IntPtr window)
     {

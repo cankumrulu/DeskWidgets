@@ -14,6 +14,11 @@ if (args.Contains("--onboarding-ui"))
 
 OnboardingTests.RunState(Verify);
 ShortcutTests.Run(Verify);
+var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+Verify("Dock: kimlik bildirmeyen Gezgin penceresi sabitlenen Gezgin'le eşleşir",
+    DeskWidgets.Docking.RunningApps.Key(null, explorer) == "Microsoft.Windows.Explorer" &&
+    DeskWidgets.Docking.RunningApps.Key("Microsoft.Windows.ControlPanel", explorer) == "Microsoft.Windows.ControlPanel" &&
+    DeskWidgets.Docking.RunningApps.Key(null, @"C:\a\b.exe") == @"C:\a\b.exe", "");
 Verify("İşlemci sıcaklığı: boş ve sabit bölgeler elenir",
     DeskWidgets.Widgets.SystemMonitor.CpuTemperature.Pick(new double[] { 0, 2932, 3442 }) is > 71 and < 71.2 &&
     DeskWidgets.Widgets.SystemMonitor.CpuTemperature.Pick(new double[] { 0, 2932 }) is null, "");
