@@ -17,6 +17,7 @@ public sealed class WallpaperWindow : Window
     private readonly WrapPanel _gallery = new();
     private readonly WrapPanel _options = new() { Margin = new Thickness(0, 10, 0, 0) };
     private readonly TextBlock _note = new() { FontSize = 11.5, Opacity = 0.65, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+    private readonly Button _convert;
 
     public static void Open(WidgetManager manager)
     {
@@ -78,15 +79,22 @@ public sealed class WallpaperWindow : Window
         panel.Children.Add(new ScrollViewer { Content = _gallery, MaxHeight = 300, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         panel.Children.Add(_options);
         panel.Children.Add(_note);
+        _convert = DownloadWindow.Flat("", () => _ = ConvertAsync());
+        _convert.HorizontalAlignment = HorizontalAlignment.Left;
+        _convert.Margin = new Thickness(0, 8, 0, 0);
+        _convert.SetResourceReference(BackgroundProperty, "Accent");
+        panel.Children.Add(_convert);
         Content = new Border { Style = (Style)Application.Current.FindResource("WidgetCard"), Child = panel };
 
         Show(null);
         ShowOptions();
         Action<string> failed = Show;
         Wallpaper.Failed += failed;
+        VideoConverter.Changed += ShowConvert;
         Closed += (_, _) =>
         {
             Wallpaper.Failed -= failed;
+            VideoConverter.Changed -= ShowConvert;
             _open = null;
         };
         Drop += (_, e) =>
@@ -137,11 +145,40 @@ public sealed class WallpaperWindow : Window
         Show($"{added.Count} duvar kâğıdı eklendi." + (skipped > 0 ? $" {skipped} tanesi \"scene\" gibi yalnızca Wallpaper Engine'in açabildiği türde olduğu için atlandı." : ""));
     }
 
+    private void ShowConvert()
+    {
+        var running = VideoConverter.Source is not null;
+        _convert.Visibility = running || Wallpaper.Unplayable is not null ? Visibility.Visible : Visibility.Collapsed;
+        _convert.IsEnabled = !running;
+        _convert.Content = running ? VideoConverter.Status
+            : File.Exists(GifConverter.FfmpegPath) ? "Videoyu dönüştür ve uygula"
+            : "Videoyu dönüştür ve uygula  (önce FFmpeg iner)";
+    }
+
+    private async Task ConvertAsync()
+    {
+        if (Wallpaper.Unplayable is not { } broken || Wallpaper.Resolve(broken) is not { } source) return;
+        var made = await VideoConverter.RunAsync(source.File);
+        if (made is null)
+        {
+            _open?.Show("Video dönüştürülemedi. Dosya bozuk, klasör yazmaya kapalı ya da internet yok olabilir.");
+            return;
+        }
+        // Oynamayan kayıt listeden çıkar; dosyanın kendisine dokunulmaz.
+        var list = _manager.Settings.Wallpapers;
+        list.Remove(broken);
+        list.Add(made);
+        Wallpaper.Apply(_manager, made);
+        _open?.Show($"{Path.GetFileName(made)} oluşturuldu ve uygulandı. Asıl dosya olduğu gibi duruyor.");
+    }
+
     private void Show(string? note)
     {
+        ShowConvert();
         _gallery.Children.Clear();
         foreach (var source in _manager.Settings.Wallpapers.Select(Wallpaper.Resolve).OfType<WallpaperSource>()) _gallery.Children.Add(Tile(source));
-        _note.Text = note ?? (_gallery.Children.Count == 0
+        _note.Text = note ?? (Wallpaper.Unplayable is { } broken ? $"{Path.GetFileName(broken)} oynatılamadı: biçimi desteklenmiyor."
+            : _gallery.Children.Count == 0
             ? "Resim, video ya da web sayfası ekle; buraya sürükleyip de bırakabilirsin."
             : "Tıkla: uygula. Sağ tık: listeden kaldır (dosya silinmez).");
         if (Wallpaper.OtherAppRunning)

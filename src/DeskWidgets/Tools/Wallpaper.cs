@@ -35,6 +35,9 @@ public static class Wallpaper
     /// <summary>Hareketli duvar kâğıdı açılamadığında (arayüz iş parçacığında) açıklama.</summary>
     public static event Action<string>? Failed;
 
+    /// <summary>Biçimi oynatılamayan son video; pencere bunu dönüştürmeyi önerir.</summary>
+    public static string? Unplayable { get; private set; }
+
     public static WallpaperKind? KindOf(string path) => System.IO.Path.GetExtension(path).ToLowerInvariant() switch
     {
         ".jpg" or ".jpeg" or ".png" or ".bmp" or ".tif" or ".tiff" => WallpaperKind.Image,
@@ -113,6 +116,7 @@ public static class Wallpaper
     {
         var settings = manager.Settings;
         if (Resolve(path) is not { } source) return;
+        Unplayable = null;
         // İlk değişiklikten önceki duvar kâğıdı, geri dönebilmek için saklanır.
         settings.OriginalWallpaper ??= Current();
         settings.Wallpaper = path;
@@ -159,6 +163,12 @@ public static class Wallpaper
         _host = new Host(manager.Settings, source, message => ui.BeginInvoke(() =>
         {
             Stop();
+            // Bozuk resim ya da web sayfası dönüştürülemez; kendi ürettiğimiz kopya da yeniden önerilmez.
+            if (GifConverter.IsVideo(source.File) && !source.File.Contains(" (H264)", StringComparison.Ordinal))
+            {
+                Unplayable = source.Path;
+                message += " Duvar kâğıdı penceresinden dönüştürebilirsin.";
+            }
             manager.Settings.Wallpaper = null;
             manager.Save();
             Failed?.Invoke(message);
@@ -445,7 +455,7 @@ public static class Wallpaper
                     core.NavigationCompleted += async (_, _) => await ApplyFitAsync();
                     var video = Path.GetExtension(wallpaper.File).ToLowerInvariant() is ".mp4" or ".m4v" or ".mov" or ".mkv" or ".webm" or ".ogv";
                     var error = "onerror=\"chrome.webview.postMessage('error')\"";
-                    var element = video ? $"<video src=\"{address}\" autoplay loop muted playsinline {error} onloadeddata=\"this.muted=false\"></video><script>{VideoPauseScript}</script>"
+                    var element = video ? $"<video src=\"{address}\" autoplay loop muted playsinline {error} onloadeddata=\"if(!this.videoWidth)chrome.webview.postMessage('error');this.muted=false\"></video><script>{VideoPauseScript}</script>"
                         : $"<img src=\"{address}\" {error}><script>{ImageScript}</script>";
                     // Kare çözücü yalnızca güvenli (https) sayfada çalışır; sayfa diske yazılmadan buradan sunulur.
                     var page = Encoding.UTF8.GetBytes("<!doctype html><meta charset=utf-8><style>html,body{margin:0;height:100%;overflow:hidden;background:#000}" +

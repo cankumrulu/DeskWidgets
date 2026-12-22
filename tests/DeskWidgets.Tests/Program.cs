@@ -298,6 +298,17 @@ if (File.Exists(GifConverter.FfmpegPath))
         && second is not null && second.EndsWith("(2).gif") && Directory.GetFiles(root).Length == 3);
     File.WriteAllText(Path.Combine(root, "bozuk.mp4"), "video değil");
     Verify("GIF: bozuk videoda dosya bırakmaz", GifConverter.ToGifAsync(Path.Combine(root, "bozuk.mp4")).GetAwaiter().GetResult() is null && Directory.GetFiles(root).Length == 4);
+    // Tarayıcı motorunun çözemediği eski MPEG-4, tek sayılı ölçüyle.
+    var old = Path.Combine(root, "eski kodek.mp4");
+    var encode = new System.Diagnostics.ProcessStartInfo(GifConverter.FfmpegPath) { CreateNoWindow = true, UseShellExecute = false };
+    foreach (var a in new[] { "-v", "error", "-f", "lavfi", "-i", "testsrc=size=321x241:rate=10:duration=1", "-c:v", "mpeg4", old }) encode.ArgumentList.Add(a);
+    using (var p = System.Diagnostics.Process.Start(encode)!) p.WaitForExit();
+    var count = Directory.GetFiles(root).Length;
+    var h264 = VideoConverter.ToH264Async(old, GifConverter.FfmpegPath).GetAwaiter().GetResult();
+    Verify("Duvar kâğıdı: oynamayan video H.264 kopyaya dönüşür, asıl dosya kalır", h264 is not null && h264.EndsWith("eski kodek (H264).mp4")
+        && File.ReadAllText(h264, System.Text.Encoding.Latin1).Contains("avc1") && File.Exists(old) && Directory.GetFiles(root).Length == count + 1);
+    Verify("Duvar kâğıdı: bozuk videoda dönüştürme dosya bırakmaz", VideoConverter.ToH264Async(Path.Combine(root, "bozuk.mp4"), GifConverter.FfmpegPath).GetAwaiter().GetResult() is null
+        && Directory.GetFiles(root).Length == count + 1);
     Directory.Delete(root, true);
 }
 Verify("Altyapı süreçleri listelenmez", ProcessList.IsInfrastructure(@"C:\x\conhost.exe") && ProcessList.IsInfrastructure(@"C:\x\opera_crashreporter.exe") && !ProcessList.IsInfrastructure(@"C:\x\TranslucentTB.exe"));

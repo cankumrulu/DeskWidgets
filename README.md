@@ -69,7 +69,7 @@ Clock & date · Weather · Now playing (seek, volume, lyrics) · CPU / RAM · To
 - **Command box:** find apps and files, calculate (`250*18%`), set reminders (`hatırlat 18:30 spor`), add notes (`not …`) and tasks (`yap …`), find files (`bul …`), search the web (`ara …`), convert the selected files (`çevir png` / `jpg` / `pdf` / `küçült 1280` / `gif` / `böl` / `birleştir`). Command words are Turkish.
 - **Clipboard history:** text, links and images; pin and filter by type.
 - **Shelf:** park files, move or copy them together, convert images to PNG/JPG (with a quality setting), shrink them or make a PDF, turn a video into a GIF, merge or split PDFs.
-- **Wallpapers:** static images plus animated ones (MP4, WebM, MOV, MKV, AVI, WMV, GIF, WebP, HTML) behind the desktop icons, including Wallpaper Engine video and web projects (not "scene" ones); playback pauses while a window covers the screen
+- **Wallpapers:** static images plus animated ones (MP4, WebM, MOV, MKV, AVI, WMV, GIF, WebP, HTML) behind the desktop icons, including Wallpaper Engine video and web projects (not "scene" ones); playback pauses while a window covers the screen A video that will not play (e.g. H.265) can be converted to an H.264 copy in one click.
 - **Downloader:** paste a link, pick video quality or MP3/M4A (yt-dlp, FFmpeg and Deno are fetched on first use; DRM-protected streams are not supported)
 - **Download button:** a floating button while a video is open in your browser, no extension needed (YouTube, Instagram, TikTok, X, Vimeo…)
 - **Browser extension:** optional; a download button on top of videos, including embedded players (installed from the Downloader window)

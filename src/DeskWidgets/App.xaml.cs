@@ -210,6 +210,7 @@ public partial class App : Application
         _downloadButton?.Dispose();
         Wallpaper.Stop();
         Downloader.CancelAll();
+        VideoConverter.Cancel();
         ScreenTime.Shared.Stop();
         if (_ownsMutex) _mutex?.ReleaseMutex();
         _mutex?.Dispose();
