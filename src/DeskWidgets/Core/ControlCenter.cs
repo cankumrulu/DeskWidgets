@@ -110,7 +110,9 @@ public static class ControlCenter
         Radio("", "Uçak modu", SystemControls.AirplaneModeAsync, SystemControls.SetAirplaneModeAsync);
         Act("", "Ses çıkışı", () => Open("ms-settings:sound"), SystemControls.OutputDeviceName());
         Act("", "Enerji tasarrufu", () => Open("ms-settings:batterysaver"), "Ayarlarda aç");
-        Act("", "Canlı altyazı", SystemControls.ToggleLiveCaptions, "Win+Ctrl+L");
+        // Canlı altyazı Windows 11 22H2 ile geldi; eskisinde düğme hiçbir şey yapmaz.
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621))
+            Act("", "Canlı altyazı", SystemControls.ToggleLiveCaptions, "Win+Ctrl+L");
         Act("", "Ekran görüntüsü", () => _ = ScreenTools.CaptureAsync(), "Alan seç");
         Act("", "Yazı kopyala", () => _ = ScreenTools.ReadTextAsync(), "Ekrandan oku");
         Act("", "Renk seç", () => _ = ScreenTools.PickColorAsync(), "Kodu kopyala");

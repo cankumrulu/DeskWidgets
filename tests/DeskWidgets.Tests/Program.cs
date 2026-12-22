@@ -14,6 +14,27 @@ if (args.Contains("--onboarding-ui"))
 
 OnboardingTests.RunState(Verify);
 ShortcutTests.Run(Verify);
+var logos = new[] { @"a\L.targetsize-16_altform-unplated.png", @"a\L.targetsize-256_altform-unplated.png", @"a\L.targetsize-48_altform-unplated.png",
+    @"a\L.targetsize-256_altform-unplated_contrast-black.png", @"a\L.targetsize-256_altform-lightunplated.png", @"a\L.scale-200.png" };
+Verify("Simge: zeminsiz olanlardan büyüğü, açık temada açık tema çizimi seçilir",
+    DeskWidgets.Docking.ShellIcon.PickUnplated(logos, false) == logos[1] && DeskWidgets.Docking.ShellIcon.PickUnplated(logos, true) == logos[4] &&
+    DeskWidgets.Docking.ShellIcon.PickUnplated(logos.Take(1).ToList(), false) is null, "");
+{
+    // Gerçek bir mağaza uygulamasında (Ayarlar) paket içindeki resim okunabiliyor mu.
+    System.Windows.Media.Imaging.BitmapSource? flat = null;
+    var thread = new Thread(() => flat = DeskWidgets.Docking.ShellIcon.Unplated(@"shell:AppsFolder\windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel"));
+    thread.SetApartmentState(ApartmentState.STA);
+    thread.Start();
+    thread.Join();
+    Verify("Simge: Ayarlar'ın zeminsiz resmi okunur", flat is { PixelWidth: >= 100 }, "");
+    if (flat is not null && Environment.GetEnvironmentVariable("DW_ICON_OUT") is { Length: > 0 } output)
+    {
+        var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(flat));
+        using var stream = File.Create(output);
+        png.Save(stream);
+    }
+}
 var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
 Verify("Dock: kimlik bildirmeyen Gezgin penceresi sabitlenen Gezgin'le eşleşir",
     DeskWidgets.Docking.RunningApps.Key(null, explorer) == "Microsoft.Windows.Explorer" &&

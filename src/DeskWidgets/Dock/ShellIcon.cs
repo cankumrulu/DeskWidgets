@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -129,8 +130,72 @@ public static class ShellIcon
         }
     }
 
+    private static readonly bool Plates = Environment.OSVersion.Version.Build < 22000;
+    private const string AppsFolder = @"shell:AppsFolder\";
+
+    /// <summary>
+    /// Windows 10, mağaza uygulamalarının simgesini renkli bir karenin ortasında küçük verir. Paketin içindeki
+    /// zeminsiz (unplated) resim varsa o kullanılır; yoksa null.
+    /// </summary>
+    internal static BitmapSource? Unplated(string parsingName)
+    {
+        if (!parsingName.StartsWith(AppsFolder, StringComparison.OrdinalIgnoreCase) || !parsingName.Contains('!')) return null;
+        try
+        {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
+            var item = shell.NameSpace("shell:AppsFolder")?.ParseName(parsingName[AppsFolder.Length..]);
+            if (item is null) return null;
+            if (item.ExtendedProperty("System.AppUserModel.PackageInstallPath") is not string folder ||
+                item.ExtendedProperty("System.Tile.SmallLogoPath") is not string logo) return null;
+            var full = Path.Combine(folder, logo);
+            var assets = Path.GetDirectoryName(full)!;
+            if (!Directory.Exists(assets)) return null;
+            var files = Directory.GetFiles(assets, Path.GetFileNameWithoutExtension(full) + ".*.png");
+            if (PickUnplated(files, Core.ThemeService.Light) is not { } file) return null;
+
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.UriSource = new Uri(file);
+            image.EndInit();
+            var source = new FormatConvertedBitmap(image, PixelFormats.Pbgra32, null, 0);
+            int width = source.PixelWidth, height = source.PixelHeight;
+            var pixels = new byte[width * height * 4];
+            source.CopyPixels(pixels, width * 4, 0);
+            var bitmap = Normalize(BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, pixels, width * 4),
+                pixels, Content(pixels, width, height, out _));
+            bitmap.Freeze();
+            return bitmap;
+        }
+        catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            Core.Logger.Error("Zeminsiz simge okunamadı: " + parsingName, ex);
+            return null;
+        }
+    }
+
+    /// <summary>128 pikselden küçük olmayan en küçük boyut, yoksa en büyüğü. Açık temada koyu çizimli olan yeğlenir.</summary>
+    internal static string? PickUnplated(IReadOnlyList<string> files, bool light)
+    {
+        foreach (var form in light ? new[] { "altform-lightunplated", "altform-unplated" } : new[] { "altform-unplated" })
+        {
+            var sized = files
+                .Select(f => (File: f, Name: Path.GetFileName(f).ToLowerInvariant()))
+                .Where(f => f.Name.Contains(form) && !f.Name.Contains("contrast"))
+                .Select(f => (f.File, Size: int.TryParse(Regex.Match(f.Name, @"targetsize-(\d+)").Groups[1].Value, out var size) ? size : 0))
+                .Where(f => f.Size >= 32)
+                .OrderBy(f => f.Size < 128)
+                .ThenBy(f => f.Size < 128 ? -f.Size : f.Size)
+                .ToList();
+            if (sized.Count > 0) return sized[0].File;
+        }
+        return null;
+    }
+
     private static BitmapSource? Load(string parsingName, int size = 128) // 128 px her ölçekte yeter; 256 dört kat bellek ister.
     {
+        if (Plates && Unplated(parsingName) is { } flat) return flat;
+
         var iid = typeof(IShellItemImageFactory).GUID;
         if (SHCreateItemFromParsingName(parsingName, IntPtr.Zero, ref iid, out var factory) != 0) return null;
 
