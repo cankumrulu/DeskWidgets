@@ -7,6 +7,7 @@ Windows "bilinmeyen yayıncı" uyarısı gösterirse: "Ek bilgi" > "Yine de çal
 (Uygulama henüz dijital olarak imzalı değil.)
 
 Ayrıca bir şey indirmen gerekmez: .NET dahil her şey DeskWidgets.exe'nin içinde.
+Yalnızca İndirici, ilk kullanımda yt-dlp, FFmpeg ve Deno araçlarını kendisi indirir.
 Kurmadan denemek istersen DeskWidgets.exe'ye çift tıklaman yeter.
 
 Gereksinim: Windows 10 (1809) veya üstü, 64 bit.
