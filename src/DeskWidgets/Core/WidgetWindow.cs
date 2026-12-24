@@ -43,13 +43,27 @@ public sealed class WidgetWindow : Window
 
         SourceInitialized += (_, _) => HideFromAltTab();
         SizeChanged += (_, _) => FitToWorkArea();
+        DpiChanged += (_, _) => Dispatcher.BeginInvoke(FitToWorkArea);
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += DisplaySettingsChanged;
         Loaded += (_, _) =>
         {
             EnsureOnScreen();
             Widget.OnStart();
         };
-        Closed += (_, _) => Widget.OnStop();
+        Closed += (_, _) =>
+        {
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= DisplaySettingsChanged;
+            Widget.OnStop();
+        };
     }
+
+    private void DisplaySettingsChanged(object? sender, EventArgs args) =>
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (!IsVisible) return;
+            EnsureOnScreen();
+            FitToWorkArea();
+        }));
 
     public void ApplyScale(double scale) =>
         Widget.LayoutTransform = new ScaleTransform(Math.Clamp(scale, 0.6, 1.6), Math.Clamp(scale, 0.6, 1.6));
@@ -84,7 +98,8 @@ public sealed class WidgetWindow : Window
     /// </summary>
     private void FitToWorkArea()
     {
-        var area = SystemParameters.WorkArea;
+        if (PresentationSource.FromVisual(this) is null || ActualWidth <= 0 || ActualHeight <= 0) return;
+        var area = DisplayLayout.WorkArea(this);
         if (Config.Left + ActualWidth / 2 < area.Left || Config.Left + ActualWidth / 2 > area.Right ||
             Config.Top < area.Top - ShadowMargin || Config.Top > area.Bottom) return;
 
@@ -146,19 +161,22 @@ public sealed class WidgetWindow : Window
     /// <summary>Kayıtlı konum artık ekran dışındaysa (monitör çıkarıldı vb.) widget'ı geri getirir.</summary>
     private void EnsureOnScreen()
     {
-        double left = SystemParameters.VirtualScreenLeft;
-        double top = SystemParameters.VirtualScreenTop;
-        double right = left + SystemParameters.VirtualScreenWidth;
-        double bottom = top + SystemParameters.VirtualScreenHeight;
-        const double margin = 40;
-
-        bool visible = Left + ActualWidth > left + margin && Left < right - margin &&
-                       Top + ActualHeight > top + margin && Top < bottom - margin;
+        var bounds = DisplayLayout.Bounds(this);
+        if (bounds.Width <= 0 || bounds.Height <= 0) return;
+        var dpi = VisualTreeHelper.GetDpi(this);
+        bool visible = System.Windows.Forms.Screen.AllScreens.Any(screen =>
+        {
+            var intersection = System.Drawing.Rectangle.Intersect(bounds, screen.WorkingArea);
+            return intersection.Width >= Math.Min(bounds.Width, 40 * dpi.DpiScaleX) &&
+                   intersection.Height >= Math.Min(bounds.Height, 40 * dpi.DpiScaleY);
+        });
         if (visible) return;
 
-        var area = SystemParameters.WorkArea;
-        Left = area.Right - ActualWidth - 20;
-        Top = area.Top + 20;
+        var area = DisplayLayout.ForWindow(this).WorkingArea;
+        var position = DisplayLayout.PopupPosition(area, bounds.Size,
+            new System.Drawing.Point(area.Right - bounds.Width / 2 - (int)(20 * dpi.DpiScaleX),
+                area.Top + (int)(20 * dpi.DpiScaleY)), above: false);
+        DisplayLayout.Place(this, position);
         Config.Left = Left;
         Config.Top = Top;
         _manager.Save();

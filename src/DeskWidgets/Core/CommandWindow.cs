@@ -62,7 +62,7 @@ public sealed class CommandWindow : Window
 
     public CommandWindow(CommandEngine engine) : this(engine, false) { }
 
-    internal CommandWindow(CommandEngine engine, bool practice)
+    internal CommandWindow(CommandEngine engine, bool practice, IReadOnlyList<InstalledApp>? apps = null)
     {
         _engine = engine;
         _practice = practice;
@@ -71,17 +71,26 @@ public sealed class CommandWindow : Window
         Background = Brushes.Transparent;
         ShowInTaskbar = false;
         Topmost = true;
-        Width = 600;
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.Manual;
         var area = SystemParameters.WorkArea;
+        Width = Math.Min(600, Math.Max(240, area.Width - 24));
         Left = area.Left + (area.Width - Width) / 2;
         Top = area.Top + area.Height * 0.18;
 
         _input = new TextBox { Style = (Style)Application.Current.FindResource("CardTextBox"), FontSize = 18, MaxLength = 200 };
         var panel = new StackPanel();
         panel.Children.Add(_input);
-        panel.Children.Add(_list);
+        var header = new DockPanel { Margin = new Thickness(0, 7, 0, 0) };
+        var manage = new Button { Content = "Komutlarım", Style = (Style)Application.Current.FindResource("PanelButton"), IsEnabled = !practice };
+        manage.Click += (_, _) => { Dismiss(); _engine.OpenLibrary(); };
+        DockPanel.SetDock(manage, Dock.Right); header.Children.Add(manage);
+        var hint = new TextBlock { Text = "↑ ↓ seç  ·  Enter aç  ·  Ctrl+D favori", FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
+        hint.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary"); header.Children.Add(hint);
+        panel.Children.Add(header);
+        panel.Children.Add(new ScrollViewer { Content = _list,
+            MaxHeight = Math.Min(430, Math.Max(80, area.Height - (Top - area.Top) - 155)),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Content = new Border { Style = (Style)Application.Current.FindResource("WidgetCard"), Child = panel };
 
         _input.TextChanged += (_, _) => Update();
@@ -89,13 +98,18 @@ public sealed class CommandWindow : Window
         if (!practice) Deactivated += (_, _) => Dismiss();
         Closed += (_, _) =>
         {
+            _closing = true;
+            _engine.Library.Changed -= Update;
             if (_open == this) _open = null;
         };
+        _engine.Library.Changed += Update;
         Loaded += async (_, _) =>
         {
+            if (apps is not null) { _apps = apps; Update(); return; }
             Update();
             var files = FileIndex.GetAsync();
             _apps = await AppIndex.GetAsync();
+            if (_closing) return;
             Update();
             await files; // Dizin hazır olunca yazılmış arama yenilenir.
             if (!_closing) Update();
@@ -108,6 +122,11 @@ public sealed class CommandWindow : Window
 
     private void OnKey(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.D && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            if (!_practice && _selected >= 0 && _selected < _commands.Count) ToggleFavorite(_commands[_selected]);
+            e.Handled = true; return;
+        }
         switch (e.Key)
         {
             case Key.Escape:
@@ -123,12 +142,19 @@ public sealed class CommandWindow : Window
 
     private void Update()
     {
-        _commands = _engine.Query(_input.Text, _apps);
+        _commands = _engine.Query(_input.Text, _apps, _input.Text.Trim().Length == 0 ? 24 : 8);
         _list.Children.Clear();
         for (int i = 0; i < _commands.Count; i++)
         {
             var command = _commands[i];
             var row = new DockPanel();
+            var favorite = new Button { Content = command.Reference is { } reference && _engine.Library.IsFavorite(reference) ? "★" : "☆",
+                Visibility = command.Reference is null ? Visibility.Collapsed : Visibility.Visible,
+                IsEnabled = !_practice && command.Reference is not null, ToolTip = command.Reference is null ? "Bu sonuç geçmişe veya favorilere kaydedilmez" : "Favoriyi değiştir · Ctrl+D",
+                Style = (Style)Application.Current.FindResource("PanelButton"), Padding = new Thickness(7, 2, 7, 2), VerticalAlignment = VerticalAlignment.Center };
+            System.Windows.Automation.AutomationProperties.SetName(favorite, "Favori · " + command.Title);
+            favorite.Click += (_, e) => { e.Handled = true; ToggleFavorite(command); };
+            DockPanel.SetDock(favorite, Dock.Right); row.Children.Add(favorite);
             var icon = new TextBlock
             {
                 Text = command.Icon,
@@ -142,13 +168,19 @@ public sealed class CommandWindow : Window
 
             var texts = new StackPanel();
             texts.Children.Add(new TextBlock { Text = command.Title, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
-            texts.Children.Add(new TextBlock { Text = command.Detail, FontSize = 11, Opacity = 0.6 });
+            texts.Children.Add(new TextBlock { Text = command.Detail, FontSize = 11, Opacity = 0.6, TextTrimming = TextTrimming.CharacterEllipsis });
             row.Children.Add(texts);
 
             var index = i;
             var item = new Border { Child = row, CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 6, 8, 6), Cursor = Cursors.Hand };
             item.MouseEnter += (_, _) => Select(index);
             item.MouseLeftButtonUp += (_, _) => Run(index);
+            if (!_practice && command.Target is { } target)
+            {
+                var menu = new ContextMenu(); var alias = new MenuItem { Header = "Takma ad / birlikte açma komutu oluştur…" };
+                alias.Click += (_, _) => { Dismiss(); _engine.OpenLibrary(new CommandLink(command.Title, target)); };
+                menu.Items.Add(alias); item.ContextMenu = menu;
+            }
             _list.Children.Add(item);
         }
         Select(0);
@@ -162,15 +194,17 @@ public sealed class CommandWindow : Window
             ((Border)_list.Children[i]).Background = i == _selected
                 ? (Brush)Application.Current.FindResource("SubtleFill")
                 : Brushes.Transparent;
+        ((Border)_list.Children[_selected]).BringIntoView();
     }
 
     private void Run(int index)
     {
+        if (_closing) return;
         if (index < 0 || index >= _commands.Count) return;
         var command = _commands[index];
 
         // Boş kutudaki örnekler: metni kutuya yazıp bekle.
-        if (_input.Text.Trim().Length == 0) return;
+        if (command.IsExample) { _input.Text = command.Title; _input.Focus(); return; }
         if (_practice)
         {
             PracticeSucceeded?.Invoke();
@@ -193,5 +227,12 @@ public sealed class CommandWindow : Window
         if (_closing) return;
         _closing = true;
         Close();
+    }
+
+    private void ToggleFavorite(Command command)
+    {
+        if (command.Reference is not { } reference) return;
+        try { _engine.Library.ToggleFavorite(reference); }
+        catch (InvalidDataException ex) { ToastWindow.Show("Favoriler", ex.Message); }
     }
 }

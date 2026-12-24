@@ -39,7 +39,7 @@ public sealed class ClipboardPicker : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         WindowStartupLocation = WindowStartupLocation.Manual;
         var area = SystemParameters.WorkArea;
-        Left = area.Left + (area.Width - 620) / 2;
+        Left = area.Left + (area.Width - Math.Min(620, Math.Max(300, area.Width - 24))) / 2;
         Top = area.Top + area.Height * 0.16;
 
         _view = new ClipboardView(history, item => _ = PasteAsync(item), Dismiss);

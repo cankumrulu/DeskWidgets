@@ -77,7 +77,7 @@ public static class RunningApps
         return Names[exe] = Core.AppNames.Clean(name);
     }
 
-    private static string ExePath(int processId)
+    internal static string ExePath(int processId)
     {
         var process = OpenProcess(0x1000, false, processId);
         if (process == IntPtr.Zero) return "";
@@ -93,7 +93,7 @@ public static class RunningApps
         }
     }
 
-    private static string? PackagedAppId(int processId)
+    internal static string? PackagedAppId(int processId)
     {
         var process = OpenProcess(0x1000, false, processId);
         if (process == IntPtr.Zero) return null;

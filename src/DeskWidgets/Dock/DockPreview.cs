@@ -22,12 +22,11 @@ public sealed class DockPreview : Window
 
     private readonly StackPanel _cards = new() { Orientation = Orientation.Horizontal };
     private readonly List<(IntPtr Source, FrameworkElement Area, IntPtr Thumbnail)> _thumbnails = new();
-    private readonly double _centerX, _bottom;
+    private readonly System.Drawing.Point _anchor;
 
-    public DockPreview(IEnumerable<IntPtr> windows, double centerX, double bottom)
+    public DockPreview(IEnumerable<IntPtr> windows, System.Drawing.Point anchor)
     {
-        _centerX = centerX;
-        _bottom = bottom;
+        _anchor = anchor;
 
         Title = "DeskWidgets Önizleme";
         WindowStyle = WindowStyle.None;
@@ -37,8 +36,6 @@ public sealed class DockPreview : Window
         Topmost = true;
         SizeToContent = SizeToContent.WidthAndHeight;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        Left = centerX;
-        Top = bottom - ThumbHeight - 50;
         Background = ThemeService.Tone("#FF1E1E25");
         Foreground = ThemeService.Ink;
         Content = new Border { Child = _cards, Padding = new Thickness(6) };
@@ -54,6 +51,7 @@ public sealed class DockPreview : Window
         };
         SizeChanged += (_, _) => Arrange();
         ContentRendered += (_, _) => Arrange();
+        DpiChanged += (_, _) => Dispatcher.BeginInvoke(new Action(Arrange));
         Closed += (_, _) =>
         {
             foreach (var item in _thumbnails) DwmUnregisterThumbnail(item.Thumbnail);
@@ -64,10 +62,10 @@ public sealed class DockPreview : Window
     /// <summary>Fare önizlemenin üstünde (ya da Dock ile arasındaki boşlukta) mı?</summary>
     public bool ContainsCursor()
     {
-        double scale = PresentationSource.FromVisual(this)?.CompositionTarget.TransformToDevice.M11 ?? 1;
         var cursor = Forms.Cursor.Position;
-        double x = cursor.X / scale, y = cursor.Y / scale;
-        return x >= Left && x <= Left + ActualWidth && y >= Top && y <= Top + ActualHeight + 14;
+        var bounds = DisplayLayout.Bounds(this);
+        bounds.Height += (int)(14 * VisualTreeHelper.GetDpi(this).DpiScaleY);
+        return bounds.Contains(cursor);
     }
 
     private FrameworkElement Card(IntPtr window)
@@ -134,9 +132,20 @@ public sealed class DockPreview : Window
         if (handle == IntPtr.Zero || PresentationSource.FromVisual(this) is not { } source) return;
         double scale = source.CompositionTarget.TransformToDevice.M11;
 
-        var area = SystemParameters.WorkArea;
-        Left = Math.Clamp(_centerX - ActualWidth / 2, area.Left + 4, Math.Max(area.Left + 4, area.Right - ActualWidth - 4));
-        Top = _bottom - ActualHeight;
+        var area = Forms.Screen.FromPoint(_anchor).WorkingArea;
+        var dpi = VisualTreeHelper.GetDpi(this);
+        if (_cards.Children.Count > 0)
+        {
+            double cardWidth = Math.Min(CardWidth, Math.Max(1, (area.Width / dpi.DpiScaleX - 12) / _cards.Children.Count));
+            if (_cards.Children.OfType<Border>().Any(card => Math.Abs(card.Width - cardWidth) > .1))
+            {
+                foreach (var card in _cards.Children.OfType<Border>()) card.Width = cardWidth;
+                return; // Yeni ölçümden sonra SizeChanged yerleşimi ve küçük görüntüleri günceller.
+            }
+        }
+        DisplayLayout.Place(this, DisplayLayout.PopupPosition(area,
+            new System.Drawing.Size((int)Math.Ceiling(ActualWidth * dpi.DpiScaleX),
+                (int)Math.Ceiling(ActualHeight * dpi.DpiScaleY)), _anchor, above: true));
 
         foreach (var card in _cards.Children.OfType<Border>())
         {

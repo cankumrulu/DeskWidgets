@@ -61,13 +61,16 @@ Saat ve Tarih · Hava Durumu · Şu An Çalan (sarma, ses, şarkı sözleri) · 
 ### 🖥️ Üst çubuk ve Dock
 - Açık uygulama ve pencere menüsü, müzik kontrolleri, hava, CPU/RAM, ses, pil, saat ve takvim.
 - Dock: canlı pencere önizlemesi, sürükleyip sıralama, Geri Dönüşüm Kutusu, istenirse Windows görev çubuğunu gizleme.
-- **Claude Code ve Codex limitleri** (ilgili CLI ile oturum açtıysan).
+- Widget paneli → Genel üzerinden Dock ve üst çubuğun ekranını ayrı seçebilirsin. Birleşik üst panel, açıldığı uygulamanın ekranında belirir. Seçili ekran çıkarılırsa Dock ve üst çubuk ana ekrana geçer; ekran yeniden bağlanınca tercih geri uygulanır.
+- **Claude Code ve Codex limitleri** (ilgili CLI ile oturum açtıysan). Göstergeye tıklayarak beş saatlik ve haftalık kotanın yenilenme tarihini, saatini ve kalan süresini görebilirsin. Claude oturumu sona erdiğinde Claude Code'un model isteği göndermeyen `doctor` komutuyla arka planda yenilenir; yeniden giriş gereken durumlar kartta belirtilir.
 
 ### ⚡ Hızlı araçlar
 - **Başlat paneli:** arama (uygulama, dosya, Windows ayarları, çalıştır), gruplanabilen sabitlenenler (karoyu ortasına sürükle: grup; kenarına: sıralama), son eklenenler, uygulama başına son açılan dosyalar, hesap ve güç seçenekleri, sık kullanılanlar, son dosyalar, tüm uygulamalar, hızlı araçlar, saat, mini takvim, müzik denetimi, işlemci/bellek durumu, buzlu cam (boyut, ikonlar, konum, zemin, köşeler ve her bölüm özelleştirilir), günün ajandası ve güç düğmeleri. İstersen `Windows` tuşu da bunu açar (varsayılan kapalı).
 - **Komut kutusu:** uygulama ve dosya ara, hesap yap (`250*18%`), `hatırlat 18:30 spor`, `not …`, `yap …`, `bul …`, `ara …`, seçili dosyayı dönüştürme (`çevir png` / `jpg` / `pdf` / `küçült 1280` / `gif` / `böl` / `birleştir`)
 - **Pano geçmişi:** metin, bağlantı ve resim; sabitleme ve türe göre süzme.
 - **Raf:** dosyaları geçici olarak bırak, topluca taşı/kopyala, resimleri PNG/JPG'ye çevir (kalite ayarlı), küçült ya da PDF yap, videodan GIF çıkar, PDF birleştir ya da sayfalara böl.
+- Raf aktarımları arka planda çalışır; ilerleme, tahmini kalan süre ve iptal düğmesi gösterilir. Rafı kapatıp açınca aktarım sürer. İptalde tamamlananlar hedefte kalır, yarım dosya temizlenir. Var olan dosyalar korunur, hatalar **Ayrıntılar** düğmesinde listelenir.
+  Sembolik bağlantı veya junction içeren seçimler kopyalama sırasında hata olarak bildirilir.
 - **Duvar kâğıdı:** masaüstü simgelerinin arkasında durağan resim ya da hareketli (MP4, WebM, MOV, MKV, AVI, WMV, GIF, WebP, HTML) duvar kâğıdı; Wallpaper Engine'in video ve web projeleri de açılır ("scene" türü açılmaz); bir pencere ekranı kaplayınca durur Oynatılamayan video (ör. H.265) tek tıkla H.264 kopyaya dönüştürülür.
 - **İndirici:** bağlantıyı yapıştır, video kalitesi ya da MP3/M4A seç (yt-dlp, FFmpeg ve Deno ilk kullanımda iner; DRM korumalı yayınlar desteklenmez)
 - **İndirme düğmesi:** tarayıcıda video açıkken eklentisiz, yüzen "İndir" düğmesi (YouTube, Instagram, TikTok, X, Vimeo…)
@@ -177,3 +180,32 @@ new WidgetDescriptor("ornek", "Örnek Widget", () => new OrnekWidget()),
 ## Lisans
 
 [MIT](LICENSE)
+
+### Ayar yedekleri
+Widget paneli → **Genel → Yedekleme ve geri yükleme** üzerinden Dock/Başlat, widget yerleşimi ve düzenler, görünüm/üst çubuk ve kısayolları ayrı ayrı dışa veya içe aktarabilirsin. Geri yükleme seçilen bölümleri uygulamak için DeskWidgets'i yeniden başlatır; diğer ayarlar, tur durumu ve yeni yerleşimde bulunmayan widget içerikleri korunur.
+
+Otomatik yedekleme varsayılan açıktır: ayarlar kaydedilirken günde bir yedek oluşturur, son 10 günlük dosyayı `%AppData%\DeskWidgets\backups` altında tutar. Geri yüklemeden önce değişecek bölümlerin geri dönüş yedeği ayrıca oluşturulur; bunlar otomatik silinmez. Yedekler okunabilir JSON'dur. Gizli takvim adresleri ve kişisel içerikler (notlar, görevler, widget içerikleri, raf yolları, hatırlatıcılar) dışa ve içe aktarımda ayrı, varsayılan kapalı seçeneklerdir. Dock dosya/uygulama yollarını içerir. Pano, kullanım geçmişi, CLI giriş bilgileri ve gerçek kullanıcı dosyaları yedeğe dahil edilmez. İçe aktarımın 8 MB sınırı vardır; bozuk dosyalar, desteklenmeyen sürümler ve çakışan kısayollar mevcut ayarları değiştirmeden reddedilir.
+
+### Dock davranışı
+Dock simgesine sağ tık → **Dock ayarları…** veya Widget paneli → **Genel → Dock davranışı** üzerinden ikon büyümesini, görünme/gizlenme gecikmelerini ve alt kenar boşluğunu değiştirebilirsin. Ayarlar anında uygulanır ve yedeklere dahil edilir. Büyütmeyi kapatmak sıçrama ve kayma animasyonlarını kapatmaz. Gecikmeler otomatik gizleme açıkken geçerlidir; menü, sürükleme, önizleme ve tur sırasında Dock görünür kalır.
+
+**Sabitlenmemiş arka plan uygulamalarını göster** seçeneği kapatıldığında penceresi olmayan simgeler gizlenir; süreçler kapatılmaz. Sabitlenmiş uygulamalar ve çalışma göstergeleri korunur. Davranışı sıfırlama düğmesi yalnızca bu beş tercihi geri alır. Eski ayar dosyalarında önceki davranış korunur; eski yedekler yeni tercihleri sıfırlamaz. Windows 10 için ek sistem API'si veya bağımlılık gerekmez.
+
+### Komut kutusu: favoriler ve kişisel komutlar
+Komut kutusunu açınca favoriler ve son kullanılanlar görünür. Uygulama/dosya/klasör sonuçlarını ve uygun yerleşik komutları yıldız düğmesi veya **Ctrl+D** ile favorile; Enter ya da tıklamayla aç. Örnek satırlar önce metni arama alanına taşır.
+
+**Komutlarım** ekranında bir ad belirleyip uygulama listesinden, program dosyasından veya klasörden hedef ekle. Tek hedef takma ad, birden çok hedef birlikte açma komutudur; örneğin `çalışma` adıyla editörünü ve proje klasörünü açabilirsin. Kaydetme veya arama hedefleri başlatmaz. Uygulamalar yalnızca komutu çalıştırınca sırayla açılır; açılamayan hedefler bildirilir ve diğerleri denenir. Hedeflere kabuk komut satırı/argüman eklenmez; kayıtlar düzenlenebilir veya silinebilir.
+
+12 favori, son 12 kullanım ve her birinde en fazla 12 hedef bulunan 50 kişisel komut saklanır. Son kullanılanları **Komutlarım** ekranından durdurabilir veya temizleyebilirsin. Arama, not, hatırlatıcı, hesaplama ve pano metinleri geçmişe yazılmaz. Geçmiş yalnızca bu bilgisayarda tutulur ve yedeklere girmez; favoriler ve kişisel komutlar yalnızca **kişisel içerikler** seçilerek dışa/içe aktarılır. Windows 10 için mevcut WPF/kabuk altyapısı kullanılır; ek bağımlılık yoktur.
+
+### Üst çubuk: dar alan ve kota bağlantıları
+Alan daralınca üst çubuk önce başlık, müzik, saat ve kota metinlerini kısaltır; yine sığmayan öğeler **⋯ → Diğer öğeler** menüsüne geçer. Menüdeki düğmeler aynı işlemleri yapar; ekran genişleyince öğeler geri gelir. Ayarlardan gizlediğin öğeler bu menüye eklenmez ve görünürlük tercihlerin değişmez. Kısaltılan haftalık yüzdeler kota ayrıntı kartında görünmeye devam eder.
+
+Claude/Codex göstergeleri belirsiz yıldız yerine **giriş yap**, **yenileniyor**, **bekle**, **bağlantı yok** veya **eski veri** açıklaması gösterir. Ayrıntı kartında bağlı/güncel durum, son başarılı veri zamanı, yenilenme saatleri ve varsa yeniden deneme saati bulunur. **Şimdi yenile** yalnızca seçilen sağlayıcıyı sorgular; diğer sağlayıcı meşgul gösterilmez. Sunucu bekleme süresi korunur ve aynı sorgu üst üste başlatılmaz. Claude model isteği göndermeden, Codex CLI arka planda çalışarak güncellenir. Windows 10 için ek bağımlılık veya Windows 11'e özgü API kullanılmaz.
+
+### Pano geçmişi: kalıcı sabitler, sınırlar ve gizlilik
+Widget paneli → **Genel → Pano gizliliği ve saklama sınırları** veya pano geçmişindeki **Gizlilik ve sınırlar** düğmesini aç. Varsayılan geçmiş sabitler dahil yalnızca bellekte tutulur. **Sabitleri uygulama kapandıktan sonra da koru** seçilip **Uygula** denirse yalnızca sabitlenen metin, bağlantı ve resimler `%AppData%\DeskWidgets\clipboard-pins.bin` dosyasına Windows DPAPI ile, mevcut Windows hesabına bağlı şifreli olarak yazılır. Sabitlenmemiş içerik diske yazılmaz. Bu seçeneği kapatmak dosyayı siler, o oturumdaki sabitleri bellekte bırakır. İçerikler ve kalıcılık tercihleri ayar yedeklerine dahil edilmez. Okunamayan dosya korunur; yeni sabit onun üzerine yazılmaz.
+
+Metin/bağlantı, resim ve sabit sayısı sınırları seçilebilir. Varsayılanlar 30 sabitsiz metin/bağlantı, 5 sabitsiz resim ve 20 sabittir. En fazla 5 resim sabitlenebilir; kalıcı resim başına 2 MB ve toplam kalıcı içerik 12 MB sınırı vardır. Sabitsiz kayıtlar oturum boyunca veya 15 dakika / 1 saat / 1 gün / 7 gün saklanabilir; süre kontrolü yaklaşık dakikada birdir, sabitler süre sınırından etkilenmez. Normal geçmiş temizleme sabitleri korur; **Tüm geçmişi ve kalıcı sabitleri temizle** onayı hepsini kaldırır. Windows'un mevcut panosu değiştirilmez.
+
+Kayıt duraklatılabilir; metin, bağlantı ve resim ayrı kapatılabilir. İşlem adlarıyla uygulamalar hariç tutulabilir ve kaynağı bilinmeyenlerin alınmaması seçilebilir. Kaynak tespiti pano sahibine dayanır, her uygulamada belirlenemeyebilir. Ayarlar uygulandığında kapatılan türlerin ve dışlanan kaynakların mevcut kayıtları da kaldırılır; buna sabitler dahildir. Parola yöneticilerinin geçmişten hariç tutma işaretlerine daima uyulur; gizli içerik tahmin edilmeye çalışılmaz. Masaüstü widget'ı ile panel aynı ortak geçmişi ve gizlilik kurallarını kullanır. Ek NuGet bağımlılığı veya Windows 11'e özgü API yoktur; Windows 10'daki pano dinleyicisi ve DPAPI kullanılır.

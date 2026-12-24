@@ -55,10 +55,15 @@ public partial class App : Application
         };
 
         _manager = new WidgetManager();
+        _clipboard = new ClipboardHistoryService(_manager.Settings, _manager.Save);
+        _manager.ClipboardHistory = _clipboard;
         Shortcuts.Use(_manager.Settings, _manager.Save);
         bool startTour = OnboardingState.ShouldAutoStart(_manager.Settings);
         if (startTour) _manager.Settings.TourPending = true;
         _manager.RestoreAll();
+        if (SettingsStore.RestoreFailed)
+            Dispatcher.InvokeAsync(() => ToastWindow.Show("Ayarlar geri yüklenemedi",
+                "Mevcut ayarların korundu. Genel → Yedekleme ve geri yükleme bölümünden dosyayı kontrol edebilirsin.", sticky: true));
         _manager.Exit = ExitApp;
         _manager.Restart = () => { _restart = true; ExitApp(); };
         _taskbar = new TaskbarHider(_manager.Settings, _manager.Save);
@@ -115,7 +120,6 @@ public partial class App : Application
         _manager.Changed += SyncTaskbar;
         SyncTaskbar();
 
-        _clipboard = new ClipboardHistoryService(() => _manager.Settings.ClipboardHistory);
         Shortcuts.Bind(Shortcuts.Clipboard, () =>
         {
             if (!OnboardingService.TryShortcut(OnboardingStage.Clipboard)) ClipboardPicker.Toggle(_clipboard);
@@ -184,9 +188,13 @@ public partial class App : Application
     }
 
     private bool _restart;
+    private bool _exiting;
 
-    private void ExitApp()
+    private async void ExitApp()
     {
+        if (_exiting) return;
+        _exiting = true;
+        await ShelfTransferSession.CancelAllAsync();
         OnboardingService.Shutdown();
         _topBar?.Close(); // Ayrılan ekran alanı geri verilsin.
         _topBar = null;

@@ -4,7 +4,7 @@ namespace DeskWidgets.Tools;
 
 public enum ClipKind { Text, Link, Image }
 
-/// <summary>Pano geçmişindeki tek kayıt. Yalnızca bellekte tutulur.</summary>
+/// <summary>Pano kaydı; yalnızca açık izinle sabitlenenler yerel şifreli dosyaya yazılır.</summary>
 public sealed class ClipItem
 {
     public ClipKind Kind { get; init; }
@@ -13,6 +13,7 @@ public sealed class ClipItem
 
     /// <summary>Aynı içeriğin tekrar kopyalanmasını yakalamak için.</summary>
     public string Key { get; init; } = "";
+    public string SourceApp { get; init; } = "";
 
     public bool Pinned { get; set; }
     public DateTime Time { get; set; } = DateTime.Now;

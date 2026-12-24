@@ -16,7 +16,8 @@ namespace DeskWidgets.Docking;
 /// <summary>macOS tarzı Dock: sabitlenen uygulamalar, açık olanlar, fare yaklaşınca büyüyen ikonlar.</summary>
 public sealed class DockWindow : Window
 {
-    private const double Magnify = 0.45;
+    private double Magnify => DockBehavior.Magnification(_manager.Settings);
+    private int BottomGap => DockBehavior.BottomGap(_manager.Settings);
     private const string ReorderFormat = "DeskWidgets.DockSlot";
     private const string RecycleBin = "::{645FF040-5081-101B-9F08-00AA002F954E}";
 
@@ -40,12 +41,17 @@ public sealed class DockWindow : Window
     }
 
     private readonly WidgetManager _manager;
+    private readonly DockAppTracker _applications = new();
+    private readonly HashSet<string> _exitingApps = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<DockSlot> _slots = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(120) };
     private readonly StackPanel _icons = new() { Orientation = Orientation.Horizontal };
     private readonly Grid _root = new() { RenderTransform = new TranslateTransform() };
+    private readonly DockVisibilityDelay _visibilityDelay = new();
+    private readonly long _startedAt = Stopwatch.GetTimestamp();
     private readonly List<(FrameworkElement Element, ScaleTransform Scale)> _scalers = new();
     private string _signature = "";
+    private double _desiredWidth = 400;
     private int _ticks;
     private bool _hidden;
     private bool _peek;
@@ -54,11 +60,12 @@ public sealed class DockWindow : Window
     public void Peek(bool show)
     {
         _peek = show;
+        _visibilityDelay.Reset();
         if (show) SetHidden(false);
     }
 
     /// <summary>Görünür haldeki rafın ekranın altından yüksekliği.</summary>
-    public double ShelfHeight => IconSize + 34;
+    public double ShelfHeight => IconSize + 28 + BottomGap;
     internal FrameworkElement OnboardingShelf => (FrameworkElement)_root.Children[0];
     private IntPtr _lastActive;
     private DockPreview? _preview;
@@ -128,6 +135,7 @@ public sealed class DockWindow : Window
             _timer.Start();
         };
         _timer.Tick += (_, _) => Tick();
+        DpiChanged += (_, _) => Dispatcher.BeginInvoke(Place);
         _manager.Changed += Refresh;
         Closed += (_, _) =>
         {
@@ -161,7 +169,7 @@ public sealed class DockWindow : Window
 
     private List<Entry> Entries()
     {
-        var running = RunningApps.Read();
+        var running = _applications.Read(_manager.Settings.DockItems ?? new(), TargetPath);
         var entries = new List<Entry>();
         foreach (var item in _manager.Settings.DockItems ?? new())
         {
@@ -169,7 +177,8 @@ public sealed class DockWindow : Window
             if (match is not null) running.Remove(match);
             entries.Add(new Entry(item, match));
         }
-        entries.AddRange(running.Select(app => new Entry(null, app)));
+        entries.AddRange(running.Where(app => DockBehavior.ShowUnpinned(app, _manager.Settings.DockShowBackgroundApps))
+            .Select(app => new Entry(null, app)));
         return entries;
     }
 
@@ -207,9 +216,11 @@ public sealed class DockWindow : Window
     private void Refresh()
     {
         if (_dragging) return;
+        ((FrameworkElement)_root.Children[0]).Margin = new Thickness(0, 0, 0, BottomGap);
+        if (!_manager.Settings.DockAutoHide) { _visibilityDelay.Reset(); SetHidden(false); }
         var entries = Entries();
         var active = GetForegroundWindow();
-        var signature = IconSize + "|" + string.Join("|", entries.Select(e => e.Pinned?.Id ?? "~" + e.Running!.Key));
+        var signature = IconSize + ":" + Magnify + ":" + BottomGap + "|" + string.Join("|", entries.Select(e => e.Pinned?.Id ?? "~" + e.Running!.Key));
         if (signature == _signature)
         {
             for (int i = 0; i < entries.Count; i++) Update(_slots[i], entries[i], active);
@@ -222,7 +233,13 @@ public sealed class DockWindow : Window
         _slots.Clear();
         _icons.Children.Clear();
         _scalers.Clear();
-        Height = IconSize * (1 + Magnify) + 58;
+        Height = IconSize * (1 + Magnify) + 52 + BottomGap;
+        if (_hidden)
+        {
+            var translation = (TranslateTransform)_root.RenderTransform;
+            translation.BeginAnimation(TranslateTransform.YProperty, null);
+            translation.Y = Height + 20;
+        }
 
         _icons.Children.Add(StartButton());
         bool separated = false;
@@ -238,9 +255,7 @@ public sealed class DockWindow : Window
         _icons.Children.Add(Divider());
         _icons.Children.Add(TrashButton());
 
-        var area = SystemParameters.WorkArea;
-        Width = Math.Min(area.Width, (entries.Count + 2) * Slot * 1.2 + 160);
-        Left = area.Left + (area.Width - Width) / 2;
+        _desiredWidth = (entries.Count + 2) * Slot * 1.2 + 160;
         Place();
     }
 
@@ -387,16 +402,23 @@ public sealed class DockWindow : Window
         return holder;
     }
 
-    private static void Update(DockSlot slot, Entry entry, IntPtr activeWindow)
+    private void Update(DockSlot slot, Entry entry, IntPtr activeWindow)
     {
         slot.Entry = entry;
         bool active = entry.Running?.Windows.Contains(activeWindow) == true;
-        slot.Dot.Width = active ? 14 : 5;
+        bool background = entry.Running is { Windows.Count: 0 };
+        if ((background || entry.Running is null) && _hovered == slot) ClosePreview();
+        slot.Dot.Width = active ? 14 : background ? 6 : 5;
+        slot.Dot.Height = background ? 6 : 4;
+        slot.Dot.CornerRadius = new CornerRadius(background ? 3 : 2);
+        slot.Dot.BorderThickness = new Thickness(background ? 1.3 : 0);
+        slot.Dot.BorderBrush = ThemeService.Tone("#B0FFFFFF");
         if (entry.Running is null) slot.Dot.Background = Brushes.Transparent;
+        else if (background) slot.Dot.Background = Brushes.Transparent;
         else if (active) slot.Dot.SetResourceReference(Border.BackgroundProperty, "Accent");
         else slot.Dot.Background = ThemeService.Tone("#B0FFFFFF");
         // Açık uygulamada ad yerine pencere önizlemesi çıkıyor.
-        slot.Holder.ToolTip = entry.Running is null ? entry.Name : null;
+        slot.Holder.ToolTip = background ? $"{entry.Name} · Arka planda çalışıyor" : entry.Running is null ? entry.Name : null;
         if (entry.Running is not null && slot.Bouncing)
         {
             slot.Bouncing = false;
@@ -467,11 +489,12 @@ public sealed class DockWindow : Window
             return;
         }
 
-        if (_dragging || _hovered is not { Entry.Running: { } app } slot || !slot.Holder.IsMouseOver) return;
+        if (_dragging || _hovered is not { Entry.Running: { Windows.Count: > 0 } app } slot || !slot.Holder.IsMouseOver) return;
         if (++_hoverTicks < 4) return;
 
-        double center = Left + slot.Holder.TranslatePoint(new Point(slot.Holder.ActualWidth / 2, 0), this).X;
-        var preview = new DockPreview(app.Windows, center, Top + Height - IconSize * (1 + Magnify) - 30);
+        var center = slot.Holder.PointToScreen(new Point(slot.Holder.ActualWidth / 2, 0));
+        var bottom = PointToScreen(new Point(0, ActualHeight - IconSize * (1 + Magnify) - 24 - BottomGap));
+        var preview = new DockPreview(app.Windows, new System.Drawing.Point((int)center.X, (int)bottom.Y));
         preview.Closed += (_, _) =>
         {
             if (_preview == preview) _preview = null;
@@ -508,7 +531,7 @@ public sealed class DockWindow : Window
     private void Activate(DockSlot slot)
     {
         var entry = slot.Entry;
-        if (entry.Running is { } app)
+        if (entry.Running is { Windows.Count: > 0 } app)
         {
             // Zaten öndeyse küçült, değilse öne getir.
             if (app.Windows.Contains(_lastActive) && !IsIconic(_lastActive)) WindowArranger.Minimize(_lastActive);
@@ -524,8 +547,11 @@ public sealed class DockWindow : Window
                 RepeatBehavior = new RepeatBehavior(6),
                 EasingFunction = new QuadraticEase(),
             });
-        Launch(entry.Pinned!.Id);
+        Launch(LaunchId(entry));
     }
+
+    private static string LaunchId(Entry entry) => entry.Pinned?.Id ??
+        (entry.Running!.Key.Contains('!') ? entry.Running.Key : entry.Running.ExePath);
 
     private static void Launch(string id)
     {
@@ -576,11 +602,18 @@ public sealed class DockWindow : Window
         }
         if (entry.Running is { } running)
         {
-            Add(menu, "Yeni pencere / tekrar aç", () => Launch(entry.Pinned?.Id ?? running.ExePath));
-            Add(menu, "Kapat", () =>
+            bool background = running.Windows.Count == 0;
+            if (background) menu.Items.Add(new MenuItem { Header = "Arka planda çalışıyor", IsEnabled = false });
+            Add(menu, background ? "Aç / Öne getir" : "Yeni pencere / tekrar aç", () => Launch(LaunchId(entry)));
+            if (!background) Add(menu, "Pencereyi kapat", () =>
             {
                 foreach (var window in running.Windows) WindowArranger.Close(window);
             });
+            if (DockAppLifetime.CanExit(running))
+            {
+                var exit = Add(menu, "Uygulamadan tamamen çık", () => ExitApplication(running, entry.Name));
+                exit.IsEnabled = !_exitingApps.Contains(running.ExePath);
+            }
         }
         menu.Items.Add(new Separator());
         var size = new MenuItem { Header = "İkon boyutu" };
@@ -595,8 +628,42 @@ public sealed class DockWindow : Window
             option.IsChecked = _manager.Settings.DockIconSize == value;
         }
         menu.Items.Add(size);
-        Add(menu, "Dock ayarları…", () => PanelWindow.Open(_manager));
+        Add(menu, "Dock ayarları…", () => PanelWindow.OpenDockSettings(_manager));
         Open(menu, anchor);
+    }
+
+    private async void ExitApplication(RunningApp app, string name)
+    {
+        if (!_exitingApps.Add(app.ExePath)) return;
+        try
+        {
+            var remaining = await DockAppLifetime.RequestCloseAsync(app);
+            if (!_timer.IsEnabled || remaining.Count == 0) return;
+            if (!Dialogs.Confirm(null, "Uygulamadan tamamen çık",
+                    $"{name} hâlâ çalışıyor. Tüm süreçleri ve alt süreçleri sonlandırılsın mı?\nKaydedilmemiş işler kaybolabilir.",
+                    "Tamamen çık", "Vazgeç", dangerous: true)) return;
+
+            bool completed = await Task.Run(() =>
+            {
+                bool success = true;
+                foreach (var process in remaining.OrderBy(process => process.Started))
+                    success &= DockAppLifetime.Terminate(process);
+                return success;
+            });
+            var stillRunning = await Task.Run(() => DockAppLifetime.Find(app));
+            if (_timer.IsEnabled && (!completed || stillRunning.Count > 0))
+                ToastWindow.Show("Uygulama tamamen kapatılamadı", $"{name} için bazı süreçler kapanmadı veya yeniden başladı.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Dock uygulamadan çıkış başarısız", ex);
+            ToastWindow.Show("Uygulama kapatılamadı", name);
+        }
+        finally
+        {
+            _exitingApps.Remove(app.ExePath);
+            if (_timer.IsEnabled) Refresh();
+        }
     }
 
     private void Move(DockItem item, int step) => Change(items =>
@@ -633,11 +700,12 @@ public sealed class DockWindow : Window
 
     private void Tick()
     {
-        bool fullscreen = FullscreenDetector.IsFullscreenAppActive(primaryOnly: true);
+        bool fullscreen = FullscreenDetector.IsFullscreenAppActive(monitorDeviceName: DisplayLayout.Resolve(_manager.Settings.DockMonitor).DeviceName);
         var visibility = fullscreen ? Visibility.Hidden : Visibility.Visible;
         if (Visibility != visibility) Visibility = visibility;
         if (fullscreen)
         {
+            _visibilityDelay.Reset();
             ClosePreview();
             return;
         }
@@ -651,36 +719,41 @@ public sealed class DockWindow : Window
         if (_ticks++ % 8 == 0) Refresh();
 
         bool menuOpen = _icons.Children.OfType<FrameworkElement>().Any(c => c.ContextMenu?.IsOpen == true);
-        SetHidden(_manager.Settings.DockAutoHide && !_peek && !menuOpen && !_dragging && _preview is null &&
-                  !IsMouseNear() && IsCovered(_lastActive));
+        if (!_manager.Settings.DockAutoHide || _peek || menuOpen || _dragging || _preview is not null)
+        {
+            _visibilityDelay.Reset();
+            SetHidden(false);
+        }
+        else
+            SetHidden(_visibilityDelay.Update(_hidden, !IsMouseNear() && IsCovered(_lastActive),
+                Stopwatch.GetElapsedTime(_startedAt), DockBehavior.ShowDelay(_manager.Settings), DockBehavior.HideDelay(_manager.Settings)));
     }
 
     /// <summary>
-    /// Ekranın altına, görev çubuğunun durduğu (ya da otomatik gizliyse çıkacağı) alanın hemen üstüne.
-    /// Görev çubuğu belirip kaybolurken Dock yer değiştirmez.
+    /// Dock'u ekranın alt kenarına, Windows görev çubuğuyla aynı bölgeye yerleştirir.
+    /// Üstteki boş alan büyüme ve sıçrama animasyonları için korunur.
     /// </summary>
     private void Place()
     {
-        double screen = SystemParameters.PrimaryScreenHeight, bottom = SystemParameters.WorkArea.Bottom;
-        var taskbar = FindWindow("Shell_TrayWnd", null);
-        if (taskbar != IntPtr.Zero && GetWindowRect(taskbar, out var rect))
-        {
-            double height = (rect.Bottom - rect.Top) / Scale, width = (rect.Right - rect.Left) / Scale;
-            if (width > height) bottom = Math.Min(bottom, screen - height); // Yalnızca yatay görev çubuğu.
-        }
-        Top = bottom - Height;
+        if (PresentationSource.FromVisual(this) is null || !double.IsFinite(Height) || Height <= 0) return;
+        var screen = DisplayLayout.Resolve(_manager.Settings.DockMonitor);
+        var dpi = VisualTreeHelper.GetDpi(this);
+        Width = Math.Min(screen.WorkingArea.Width / dpi.DpiScaleX, _desiredWidth);
+        int width = (int)Math.Ceiling(Width * dpi.DpiScaleX);
+        int height = (int)Math.Ceiling(Height * dpi.DpiScaleY);
+        DisplayLayout.Place(this, new System.Drawing.Rectangle(
+            screen.WorkingArea.Left + (screen.WorkingArea.Width - width) / 2,
+            screen.Bounds.Bottom - height, width, height), resize: true);
     }
-
-    private double Scale => PresentationSource.FromVisual(this)?.CompositionTarget.TransformToDevice.M11 ?? 1;
 
     private bool IsMouseNear()
     {
         var cursor = Forms.Cursor.Position;
-        double x = cursor.X / Scale, y = cursor.Y / Scale, bottom = Top + Height;
-        double half = (_icons.ActualWidth + 40) / 2, center = Left + Width / 2;
+        var point = PointFromScreen(new Point(cursor.X, cursor.Y));
+        double half = (_icons.ActualWidth + 40) / 2, center = ActualWidth / 2;
         // Gizliyken yalnızca en alt kenar çağırır; görünürken Dock'un üstünde kalmak yeter.
-        double top = _hidden ? bottom - 4 : bottom - (IconSize + 34);
-        return Math.Abs(x - center) <= half && y >= top;
+        double top = _hidden ? ActualHeight - 4 : ActualHeight - ShelfHeight;
+        return Math.Abs(point.X - center) <= half && point.Y >= top && point.Y <= ActualHeight;
     }
 
     /// <summary>Kullanılan pencere Dock'un yerini kaplıyor mu?</summary>
@@ -692,8 +765,11 @@ public sealed class DockWindow : Window
         if (name.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd") return false;
         if (!GetWindowRect(window, out var rect)) return false;
 
-        double half = (_icons.ActualWidth + 20) / 2, center = Left + Width / 2, top = Top + Height - (IconSize + 28);
-        return rect.Bottom / Scale > top && rect.Left / Scale < center + half && rect.Right / Scale > center - half;
+        var bounds = DisplayLayout.Bounds(this);
+        var dpi = VisualTreeHelper.GetDpi(this);
+        double half = (_icons.ActualWidth + 20) * dpi.DpiScaleX / 2;
+        double center = bounds.Left + bounds.Width / 2.0, top = bounds.Bottom - (IconSize + 22 + BottomGap) * dpi.DpiScaleY;
+        return rect.Bottom > top && rect.Top < bounds.Bottom && rect.Left < center + half && rect.Right > center - half;
     }
 
     private void SetHidden(bool hidden)
@@ -724,7 +800,6 @@ public sealed class DockWindow : Window
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern int SHEmptyRecycleBin(IntPtr window, string? root, int flags);
     [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string className, string? title);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);

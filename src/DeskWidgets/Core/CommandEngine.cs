@@ -14,21 +14,28 @@ namespace DeskWidgets.Core;
 /// <summary>Komut kutusundaki bir satır.</summary>
 public sealed record Command(string Icon, string Title, string Detail, Action Run)
 {
+    public CommandReference? Reference { get; init; }
+    public bool IsExample { get; init; }
     /// <summary>Satır bir uygulama, dosya ya da klasör açıyorsa kimliği (AppsFolder adı ya da yol); sabitlenebilir.</summary>
     public string? Target { get; init; }
 }
 
 /// <summary>Yazılan metni komut önerilerine çevirir. Öneri yalnızca Enter ya da tıklamayla çalışır.</summary>
-public sealed class CommandEngine
+public sealed partial class CommandEngine
 {
     private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
     private readonly WidgetManager _manager;
     private readonly AssistantService _assistant;
 
-    public CommandEngine(WidgetManager manager, AssistantService assistant)
+    public CommandEngine(WidgetManager manager, AssistantService assistant) : this(manager, assistant, manager.Save) { }
+
+    internal CommandEngine(WidgetManager manager, AssistantService assistant, Action save,
+        Action<CommandLink>? launch = null, Action<string>? notify = null)
     {
         _manager = manager;
         _assistant = assistant;
+        Library = new CommandLibrary(manager.Settings, save, launch);
+        _notify = notify ?? (message => ToastWindow.Show("Komut kutusu", message));
     }
 
     /// <summary>Komut kutusu açılırken Explorer'da ya da masaüstünde seçili olan dosyalar.</summary>
@@ -101,7 +108,7 @@ public sealed class CommandEngine
             () => _ = GifConverter.ConvertWithToastAsync(videos));
     }
 
-    public IReadOnlyList<Command> Query(string input, IReadOnlyList<InstalledApp> apps, int limit = 8)
+    private IReadOnlyList<Command> QueryCore(string input, IReadOnlyList<InstalledApp> apps, int limit)
     {
         var text = input.Trim();
         if (text.Length == 0) return Examples();
@@ -234,6 +241,13 @@ public sealed class CommandEngine
             new("\uE80F", _manager.Settings.TopBar ? "Üst çubuğu gizle" : "Üst çubuğu göster", "Ekranın üstündeki çubuk",
                 () => _manager.SetTopBar(!_manager.Settings.TopBar)),
         };
+        var ids = new[] { "toggle-widgets", "settings", "shortcuts", "arrange", "awake", "start", "wallpaper", "island", "shelf", "screens", "capture", "ocr", "color", "pin", "screens-folder", "lock", "taskbar", "tidy", "exit", "topbar" };
+        for (int i = 0; i < ids.Length; i++)
+        {
+            var reference = new CommandReference("builtin", ids[i], builtIns[i].Title);
+            if (CommandLibrary.ValidReference(reference)) builtIns[i] = builtIns[i] with { Reference = reference };
+        }
+        builtIns.Add(new Command("\uE713", "Komutlarım", "Takma adlar, birlikte açma komutları, favoriler ve geçmiş", () => OpenLibrary()));
         builtIns.AddRange(_manager.Settings.Profiles.Keys.Select(name =>
             new Command("", $"Düzen: {name}", "Bu düzene geç", () => _manager.ApplyProfile(name))));
         builtIns.AddRange(_manager.Settings.Reminders.OrderBy(r => r.When).Select(r =>

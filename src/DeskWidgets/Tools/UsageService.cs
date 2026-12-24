@@ -22,6 +22,37 @@ public static class UsageService
     public static RateLimitSnapshot? ClaudeAccountLimits { get; private set; }
     public static RateLimitSnapshot? CodexLimits { get; private set; }
     public static bool CodexRefreshFailed { get; private set; }
+    public static bool Refreshing => Volatile.Read(ref _reading) != 0 || _nextCodexRefresh == DateTime.MaxValue;
+    private static bool _accountReading;
+    internal static UsageProviderStatus ProviderStatus(bool codex, DateTime? at = null) => UsageProviderStatus.Create(
+        codex ? CodexLimits : ClaudeAccountLimits, codex ? CodexUsage.Issue : AccountUsage.Issue,
+        codex ? CodexUsage.Problem : AccountUsage.Problem,
+        codex ? _nextCodexRefresh == DateTime.MaxValue : _accountReading,
+        at ?? DateTime.Now, TimeSpan.FromMinutes(codex ? 5 : 7), codex
+            ? CodexUsage.Issue == UsageIssue.RateLimited && _nextCodexRefresh != DateTime.MaxValue ? _nextCodexRefresh.ToLocalTime() : null
+            : AccountUsage.NextAttempt);
+
+    internal static void RefreshAccount(bool codex)
+    {
+        if (codex)
+        {
+            if (_nextCodexRefresh != DateTime.MaxValue) _nextCodexRefresh = DateTime.MinValue;
+            RefreshCodex();
+        }
+        else
+        {
+            if (Volatile.Read(ref _reading) == 0) _accountAt = DateTime.MinValue;
+            Refresh();
+        }
+    }
+
+    public static void RefreshAccounts()
+    {
+        if (Volatile.Read(ref _reading) == 0) _accountAt = DateTime.MinValue;
+        if (_nextCodexRefresh != DateTime.MaxValue) _nextCodexRefresh = DateTime.MinValue;
+        Refresh();
+        RefreshCodex();
+    }
 
     /// <summary>İlk okuma bitince ve her yenilemede (arayüz iş parçacığında).</summary>
     public static event Action? Changed;
@@ -86,6 +117,7 @@ public static class UsageService
     {
         if (DateTime.UtcNow < _nextCodexRefresh) return;
         _nextCodexRefresh = DateTime.MaxValue;
+        Changed?.Invoke();
         try
         {
             var limits = await Task.Run(CodexUsage.FetchAsync);
@@ -107,7 +139,11 @@ public static class UsageService
         if (DateTime.Now - _accountAt > TimeSpan.FromMinutes(3))
         {
             _accountAt = DateTime.Now;
-            _account = await AccountUsage.FetchAsync() ?? _account;
+            _accountReading = true;
+            ClaudeAccountLimits ??= _account;
+            Changed?.Invoke();
+            try { _account = await AccountUsage.FetchAsync() ?? _account; }
+            finally { _accountReading = false; }
         }
         var now = DateTime.Now;
         var account = _account is null ? null : new RateLimitSnapshot(_account.Session is { } s && s.Resets > now ? s : null, _account.Week is { } w && w.Resets > now ? w : null, _account.Updated);
@@ -129,7 +165,6 @@ public static class UsageService
         {
             Limits = await CurrentLimitsAsync();
             Snapshot = await Task.Run(() => Reader.Read());
-            Changed?.Invoke();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -138,6 +173,7 @@ public static class UsageService
         finally
         {
             Interlocked.Exchange(ref _reading, 0);
+            Changed?.Invoke();
         }
     }
 

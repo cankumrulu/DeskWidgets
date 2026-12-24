@@ -18,10 +18,18 @@ public sealed class ShelfView : UserControl
 
     private readonly AppSettings _settings;
     private readonly Action _save;
+    private readonly ShelfTransferSession _transfer;
     private readonly WrapPanel _tiles = new() { Margin = new Thickness(0, 10, 0, 0) };
     private readonly TextBlock _title = new() { FontWeight = FontWeights.SemiBold, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _status = new() { FontSize = 11, Opacity = 0.7, Margin = new Thickness(2, 8, 0, 0), TextWrapping = TextWrapping.Wrap };
     private readonly WrapPanel _actions = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly StackPanel _transferPanel = new() { Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
+    private readonly ProgressBar _progress = new() { Minimum = 0, Maximum = 100, Height = 4 };
+    private readonly TextBlock _progressText = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap,
+        TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 48, Margin = new Thickness(0, 4, 0, 4) };
+    private readonly Button _cancel;
+    private readonly Button _details;
+    private bool _wasBusy;
     private Point _pressed;
     private string? _pressedPath;
 
@@ -40,6 +48,7 @@ public sealed class ShelfView : UserControl
     {
         _settings = settings;
         _save = save;
+        _transfer = ShelfTransferSession.For(settings);
         AllowDrop = true;
         Width = 520;
 
@@ -61,16 +70,27 @@ public sealed class ShelfView : UserControl
         panel.Children.Add(header);
         panel.Children.Add(_actions);
         panel.Children.Add(scroll);
+        _progress.Style = (Style)Application.Current.FindResource("SlimProgress");
+        _transferPanel.Children.Add(_progress);
+        _transferPanel.Children.Add(_progressText);
+        _cancel = ActionButton("", "İptal", "Süren aktarımı durdur", _transfer.Cancel);
+        _cancel.HorizontalAlignment = HorizontalAlignment.Right;
+        _transferPanel.Children.Add(_cancel);
+        panel.Children.Add(_transferPanel);
         panel.Children.Add(_status);
+        _details = ActionButton("", "Ayrıntılar", "Aktarılamayan öğeleri göster", ShowTransferDetails);
+        _details.Visibility = Visibility.Collapsed;
+        panel.Children.Add(_details);
         Content = panel;
 
         DragOver += (_, e) =>
         {
-            e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Link : DragDropEffects.None;
+            e.Effects = !_transfer.Busy && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Link : DragDropEffects.None;
             e.Handled = true;
         };
         Drop += (_, e) =>
         {
+            if (_transfer.Busy) { e.Handled = true; return; }
             if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
             AddTo(_settings, paths);
             _save();
@@ -80,9 +100,14 @@ public sealed class ShelfView : UserControl
         Loaded += (_, _) =>
         {
             Changed += Refresh;
+            _transfer.Changed += TransferChanged;
             Refresh();
         };
-        Unloaded += (_, _) => Changed -= Refresh;
+        Unloaded += (_, _) =>
+        {
+            Changed -= Refresh;
+            _transfer.Changed -= TransferChanged;
+        };
         Refresh();
     }
 
@@ -102,6 +127,12 @@ public sealed class ShelfView : UserControl
         _title.Text = items.Count == 0 ? "Raf" : $"Raf  ·  {items.Count} öğe";
         _tiles.Children.Clear();
         _actions.Children.Clear();
+        _actions.IsEnabled = !_transfer.Busy;
+        _tiles.IsEnabled = !_transfer.Busy;
+        _actions.Opacity = _transfer.Busy ? .5 : 1;
+        _tiles.Opacity = _transfer.Busy ? .6 : 1;
+        _wasBusy = _transfer.Busy;
+        UpdateTransfer();
 
         if (items.Count == 0)
         {
@@ -343,54 +374,59 @@ public sealed class ShelfView : UserControl
         _status.Text = "Raf boşaltıldı. Dosyalara dokunulmadı.";
     }
 
-    private void Transfer(bool move)
+    private async void Transfer(bool move)
     {
+        if (_transfer.Busy) return;
         var dialog = new Microsoft.Win32.OpenFolderDialog { Title = move ? "Rafı nereye taşıyayım?" : "Rafı nereye kopyalayayım?" };
         if (PopupGuard.Hold(() => dialog.ShowDialog(Window.GetWindow(this))) != true) return;
 
-        int done = 0, failed = 0;
-        foreach (var source in _settings.Shelf.ToList())
-        {
-            try
-            {
-                var target = FreeName(Path.Combine(dialog.FolderName, Path.GetFileName(source.TrimEnd('\\'))));
-                if (Directory.Exists(source))
-                {
-                    if (move) Directory.Move(source, target);
-                    else CopyDirectory(source, target);
-                }
-                else if (move) File.Move(source, target);
-                else File.Copy(source, target);
-                done++;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                Logger.Error($"Raftan aktarılamadı: {source}", ex);
-                failed++;
-            }
-        }
-        Refresh();
-        _status.Text = (move ? $"{done} öğe taşındı." : $"{done} öğe kopyalandı.") + (failed > 0 ? $" {failed} tanesi aktarılamadı." : "");
+        await _transfer.StartAsync(_settings, _save, dialog.FolderName, move);
     }
 
-    /// <summary>Hiçbir şeyin üstüne yazılmaz: "ad (2)" biçiminde boş bir ad bulunur.</summary>
-    private static string FreeName(string path)
+    private void TransferChanged()
     {
-        if (!File.Exists(path) && !Directory.Exists(path)) return path;
-        var folder = Path.GetDirectoryName(path)!;
-        var name = Path.GetFileNameWithoutExtension(path);
-        var extension = Path.GetExtension(path);
-        for (int i = 2; ; i++)
-        {
-            var candidate = Path.Combine(folder, $"{name} ({i}){extension}");
-            if (!File.Exists(candidate) && !Directory.Exists(candidate)) return candidate;
-        }
+        if (_wasBusy != _transfer.Busy) Refresh();
+        else UpdateTransfer();
     }
 
-    private static void CopyDirectory(string source, string target)
+    private void ShowTransferDetails()
     {
-        Directory.CreateDirectory(target);
-        foreach (var file in Directory.GetFiles(source)) File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
-        foreach (var folder in Directory.GetDirectories(source)) CopyDirectory(folder, Path.Combine(target, Path.GetFileName(folder)));
+        var text = new TextBox
+        {
+            Text = string.Join("\n\n", _transfer.Errors), IsReadOnly = true, TextWrapping = TextWrapping.Wrap,
+            MaxHeight = 280, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Style = (Style)Application.Current.FindResource("CardTextBox")
+        };
+        PopupGuard.Hold(() => Dialogs.Create(Window.GetWindow(this), "Aktarım ayrıntıları",
+            $"{_transfer.Errors.Count} hata kaydı", text, "Tamam", null, defaultIsCancel: false).ShowDialog());
     }
+
+    private void UpdateTransfer()
+    {
+        _transferPanel.Visibility = _transfer.Busy ? Visibility.Visible : Visibility.Collapsed;
+        _details.Visibility = !_transfer.Busy && _transfer.Errors.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _cancel.IsEnabled = !_transfer.Cancelling;
+        _cancel.ToolTip = "Tamamlananlar hedefte kalır; yarım kalan dosya temizlenir.";
+        if (!_transfer.Busy)
+        {
+            if (_transfer.Message.Length > 0) _status.Text = _transfer.Message;
+            return;
+        }
+        var progress = _transfer.Progress;
+        _progress.IsIndeterminate = progress?.Preparing == true;
+        _progress.Value = progress?.Percent ?? 0;
+        _progressText.ToolTip = progress?.Current;
+        _progressText.Text = progress?.Preparing == true
+            ? (progress.Current.Length == 0 ? "Dosyalar hazırlanıyor…" : $"Hazırlanıyor · {progress.Current}") :
+            $"%{progress?.Percent:0} · {progress?.Processed}/{progress?.Total} öğe · {progress?.Current}";
+        if (progress?.Remaining is { } remaining)
+            _progressText.Text += " · yaklaşık " + Remaining(remaining);
+        _status.Text = _transfer.Cancelling ? "Durduruluyor… Tamamlanan aktarımlar korunuyor." :
+            "Bu pencereyi kapatıp açabilirsin; aktarım devam eder.";
+    }
+
+    private static string Remaining(TimeSpan time) => time.TotalMinutes < 1
+        ? $"{Math.Max(1, (int)time.TotalSeconds)} sn kaldı"
+        : time.TotalHours < 1 ? $"{(int)time.TotalMinutes} dk {time.Seconds} sn kaldı"
+        : $"{(int)time.TotalHours} sa {time.Minutes} dk kaldı";
 }

@@ -7,6 +7,34 @@ namespace DeskWidgets.Tools;
 
 internal static class CodexUsage
 {
+    internal static UsageIssue Issue { get; private set; }
+    internal static string? Problem { get; private set; }
+    private static void SetProblem(UsageIssue issue)
+    {
+        Issue = issue;
+        Problem = issue switch
+        {
+            UsageIssue.None => null, UsageIssue.MissingCli => "Codex CLI bulunamadı. CLI kurulumunu kontrol et.",
+            UsageIssue.LoginRequired => "Codex CLI'da ChatGPT hesabınla giriş yap.",
+            UsageIssue.Timeout => "Codex sorgusu zaman aşımına uğradı; otomatik yeniden denenecek.",
+            UsageIssue.NoData => "Codex yanıtında güncel limit bilgisi yok.",
+            UsageIssue.RateLimited => "Codex sorgu sınırına ulaşıldı; otomatik yeniden denenecek.",
+            UsageIssue.Network => "Codex kullanımına ulaşılamadı. Bağlantını ve CLI oturumunu kontrol et.",
+            _ => "Codex CLI yanıtı alınamadı. CLI oturumunu kontrol et."
+        };
+    }
+    internal static UsageIssue ClassifyError(JsonElement response)
+    {
+        if (response.ValueKind == JsonValueKind.Object && response.TryGetProperty("error", out var error) &&
+            error.ValueKind == JsonValueKind.Object && error.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String)
+        {
+            string text = message.GetString() ?? "";
+            if (text.Contains("rate limit", StringComparison.OrdinalIgnoreCase) || text.Contains("429", StringComparison.Ordinal)) return UsageIssue.RateLimited;
+            if (new[] { "not logged in", "unauthorized", "authentication", "sign in", "login", "log in", "401", "403" }
+                .Any(word => text.Contains(word, StringComparison.OrdinalIgnoreCase))) return UsageIssue.LoginRequired;
+        }
+        return UsageIssue.Rejected;
+    }
     private const string Initialize = """{"id":1,"method":"initialize","params":{"clientInfo":{"name":"desk_widgets","version":"1.0"}}}""";
     private const string Initialized = """{"method":"initialized"}""";
     private const string ReadLimits = """{"id":2,"method":"account/rateLimits/read"}""";
@@ -14,7 +42,8 @@ internal static class CodexUsage
     public static async Task<RateLimitSnapshot?> FetchAsync()
     {
         var executable = FindExecutable();
-        if (executable is null) return null;
+        if (executable is null) { SetProblem(UsageIssue.MissingCli); return null; }
+        SetProblem(UsageIssue.Rejected);
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var cancellation = timeout.Token;
@@ -40,21 +69,25 @@ internal static class CodexUsage
             process.BeginErrorReadLine();
             await SendAsync(process, Initialize, cancellation);
             using var handshake = await ReadResponseAsync(process, 1, cancellation);
-            if (handshake is null || !handshake.RootElement.TryGetProperty("result", out _)) return null;
+            if (handshake is null || !handshake.RootElement.TryGetProperty("result", out _))
+            { if (handshake is not null) SetProblem(ClassifyError(handshake.RootElement)); return null; }
 
             await SendAsync(process, Initialized, cancellation);
             await SendAsync(process, ReadLimits, cancellation);
             using var response = await ReadResponseAsync(process, 2, cancellation);
             if (response is null || !response.RootElement.TryGetProperty("result", out var result) || result.ValueKind != JsonValueKind.Object ||
                 !result.TryGetProperty("rateLimits", out var limits) || limits.ValueKind != JsonValueKind.Object)
-                return null;
+            { if (response is not null) SetProblem(ClassifyError(response.RootElement)); return null; }
 
             var now = DateTime.Now;
-            return new RateLimitSnapshot(
-                ReadWindow(limits, 300, now), ReadWindow(limits, 10080, now), now);
+            var snapshot = new RateLimitSnapshot(ReadWindow(limits, 300, now), ReadWindow(limits, 10080, now), now);
+            if (snapshot.Session is null && snapshot.Week is null) { SetProblem(UsageIssue.NoData); return null; }
+            SetProblem(UsageIssue.None);
+            return snapshot;
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or OperationCanceledException or JsonException or InvalidOperationException)
         {
+            SetProblem(ex is OperationCanceledException ? UsageIssue.Timeout : ex is IOException ? UsageIssue.Network : UsageIssue.Rejected);
             return null;
         }
         finally

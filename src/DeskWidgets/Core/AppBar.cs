@@ -20,17 +20,22 @@ public sealed class AppBar : IDisposable
     private readonly Window _window;
     private readonly double _height;
     private readonly HwndSource _source;
+    private readonly Func<Forms.Screen> _monitor;
     private readonly int _message = RegisterWindowMessage("DeskWidgets.AppBar");
     private bool _registered;
+    private bool _disposed;
 
     /// <summary>Çubuğun alt kenarı (WPF birimi); konum her değiştiğinde güncellenir.</summary>
     public double Bottom { get; private set; }
+    public Rect Bounds { get; private set; }
+    public event Action? Positioned;
 
     /// <param name="window">Kaynağı oluşmuş (SourceInitialized) pencere.</param>
-    public AppBar(Window window, double height)
+    public AppBar(Window window, double height, Func<Forms.Screen>? monitor = null)
     {
         _window = window;
         _height = height;
+        _monitor = monitor ?? (() => Forms.Screen.PrimaryScreen!);
         var handle = new WindowInteropHelper(window).Handle;
         _source = HwndSource.FromHwnd(handle)!;
 
@@ -38,6 +43,7 @@ public sealed class AppBar : IDisposable
         SetWindowLong(handle, GwlExStyle, GetWindowLong(handle, GwlExStyle) | WsExToolWindow);
 
         _source.AddHook(Hook);
+        _window.DpiChanged += DpiChanged;
         var data = Data();
         _registered = SHAppBarMessage(AbmNew, ref data) != IntPtr.Zero;
         Position();
@@ -51,9 +57,10 @@ public sealed class AppBar : IDisposable
         Edge = AbeTop,
     };
 
-    private void Position()
+    public void Position()
     {
-        var screen = Forms.Screen.PrimaryScreen!.Bounds;
+        if (_disposed) return;
+        var screen = _monitor().Bounds;
         Matrix transform = _source.CompositionTarget.TransformToDevice;
         int height = (int)Math.Round(_height * transform.M22);
 
@@ -70,7 +77,11 @@ public sealed class AppBar : IDisposable
         const uint noZOrderNoActivate = 0x0004 | 0x0010;
         SetWindowPos(_source.Handle, IntPtr.Zero, rect.Left, rect.Top, rect.Right - rect.Left, height, noZOrderNoActivate);
         Bottom = rect.Bottom / transform.M22;
+        Bounds = new Rect(rect.Left, rect.Top, rect.Right - rect.Left, height);
+        Positioned?.Invoke();
     }
+
+    private void DpiChanged(object sender, DpiChangedEventArgs args) => _window.Dispatcher.BeginInvoke(Position);
 
     private IntPtr Hook(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
@@ -81,7 +92,10 @@ public sealed class AppBar : IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         _source.RemoveHook(Hook);
+        _window.DpiChanged -= DpiChanged;
         if (!_registered) return;
         var data = Data();
         SHAppBarMessage(AbmRemove, ref data);

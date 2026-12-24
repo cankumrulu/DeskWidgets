@@ -21,18 +21,27 @@ public sealed partial class PanelWindow : Window
     private string _tab = Tabs[0];
 
     /// <summary>Panel zaten açıksa öne getirir.</summary>
-    public static void Open(WidgetManager manager)
+    public static void Open(WidgetManager manager, string? tab = null)
     {
         if (_open is null)
         {
             _open = new PanelWindow(manager);
             _open.Show();
         }
+        if (tab is not null) _open.SelectTab(tab);
         if (_open.WindowState == WindowState.Minimized) _open.WindowState = WindowState.Normal;
         _open.Activate();
     }
 
     public PanelWindow(WidgetManager manager) : this(manager, false) { }
+
+    public static void OpenDockSettings(WidgetManager manager)
+    {
+        Open(manager, "Genel");
+        var panel = _open!;
+        panel.Dispatcher.BeginInvoke(new Action(() =>
+            panel._body.Children.OfType<DockBehaviorView>().FirstOrDefault()?.BringIntoView()));
+    }
 
     internal PanelWindow(WidgetManager manager, bool onboarding)
     {
@@ -296,10 +305,14 @@ public sealed partial class PanelWindow : Window
 
     private void BuildGeneral()
     {
+        _body.Children.Add(Heading("Ayar yedekleri"));
+        _body.Children.Add(Text("Dock, widget, görünüm ve kısayollarını dışa aktar; otomatik yedeklerden geri yükle. Kişisel içerikleri sen seçersin.", 12, faded: true));
+        _body.Children.Add(Wrap(Button("Yedekleme ve geri yükleme", () => new SettingsBackupWindow(_manager) { Owner = this }.ShowDialog())));
         _body.Children.Add(Option("Üst çubuk", "Ekranın üstünde menü, açık uygulama, müzik, sistem durumu ve saat.",
             _manager.Settings.TopBar, _manager.SetTopBar));
         if (_manager.Settings.TopBar)
         {
+            AddMonitorChoice("Üst çubuğun ekranı", _manager.Settings.TopBarMonitor, value => _manager.SetMonitor(value, dock: false));
             _body.Children.Add(Heading("Üst çubukta göster"));
             foreach (var (key, name, description) in TopBarWindow.Items)
                 _body.Children.Add(Option(name, description, !_manager.Settings.HiddenBarItems.Contains(key),
@@ -308,14 +321,27 @@ public sealed partial class PanelWindow : Window
         }
         _body.Children.Add(Option("Dock", "Altta uygulama simgeleri. Sağ tık: sabitle, çıkar, taşı. Dosya sürükleyip bırakabilirsin.",
             _manager.Settings.Dock, _manager.SetDock));
+        if (_manager.Settings.Dock)
+            AddMonitorChoice("Dock’un ekranı", _manager.Settings.DockMonitor, value => _manager.SetMonitor(value, dock: true));
         _body.Children.Add(Option("Dock'u otomatik gizle", "Pencere üstüne gelince çekilir; ekranın alt kenarına gidince çıkar.",
-            _manager.Settings.DockAutoHide, on => { _manager.Settings.DockAutoHide = on; _manager.Save(); }));
+            _manager.Settings.DockAutoHide, on => { _manager.Settings.DockAutoHide = on; _manager.UpdateDockBehavior(); }));
+        if (_manager.Settings.Dock)
+        {
+            _body.Children.Add(Heading("Dock davranışı"));
+            _body.Children.Add(new DockBehaviorView(_manager.Settings, _manager.UpdateDockBehavior));
+        }
         _body.Children.Add(Option("Windows görev çubuğunu gizle", "Yerini Dock alır. Başlat için Windows tuşu. Uygulamadan çıkınca geri gelir.",
             _manager.Settings.HideTaskbar, _manager.SetHideTaskbar));
         _body.Children.Add(Option("Windows tuşu Başlat panelini açsın", $"Windows menüsü yerine DeskWidgets paneli{Shortcuts.Inline(Shortcuts.Start)}. Windows menüsü için Ctrl+Esc.",
             _manager.Settings.StartWinKey, _manager.SetStartWinKey));
-        _body.Children.Add(Option("Pano geçmişi", $"Kopyalanan metinler{Shortcuts.Inline(Shortcuts.Clipboard)}. Yalnızca bellekte, uygulama kapanınca silinir.",
-            _manager.Settings.ClipboardHistory, on => { _manager.Settings.ClipboardHistory = on; _manager.Save(); }));
+        _body.Children.Add(Option("Pano geçmişi", $"Metin, bağlantı ve resimler{Shortcuts.Inline(Shortcuts.Clipboard)}. Varsayılan yalnızca bellekte; gizlilik ve kalıcı sabitleme isteğe bağlı.",
+            _manager.Settings.ClipboardHistory, on =>
+            {
+                if (_manager.ClipboardHistory is { } history) history.SetEnabled(on);
+                else { _manager.Settings.ClipboardHistory = on; _manager.Save(); }
+            }));
+        _body.Children.Add(Wrap(Button("Pano gizliliği ve saklama sınırları", () =>
+        { if (_manager.ClipboardHistory is { } history) ClipboardSettingsWindow.Open(history); })));
         _body.Children.Add(Option("Tam ekranda gizle", "Oyun, film ya da sunum tam ekrandayken widget'lar kaybolur.",
             _manager.Settings.HideOnFullscreen, _manager.SetHideOnFullscreen));
         _body.Children.Add(Option("Konumları kilitle", "Widget'lar yanlışlıkla sürüklenmez.",
@@ -352,6 +378,23 @@ public sealed partial class PanelWindow : Window
                                 "Müzik widget'ında fare tekerleği  ·  ses ayarı", 12, faded: true));
         _body.Children.Add(Wrap(Button("Kısayolları değiştir", () => SelectTab("Kısayollar"))));
         _body.Children.Add(Wrap(Button("Hoş geldin turunu aç", OnboardingService.Start)));
+    }
+
+    private void AddMonitorChoice(string title, string current, Action<string> select)
+    {
+        _body.Children.Add(Heading(title));
+        var row = Wrap(Button("Ana ekranı izle", () => select(""), current.Length == 0));
+        var screens = System.Windows.Forms.Screen.AllScreens;
+        for (int index = 0; index < screens.Length; index++)
+        {
+            var screen = screens[index];
+            string label = $"Ekran {index + 1} · {screen.Bounds.Width} × {screen.Bounds.Height}" + (screen.Primary ? " · Ana" : "");
+            row.Children.Add(Button(label, () => select(screen.DeviceName),
+                current.Equals(screen.DeviceName, StringComparison.OrdinalIgnoreCase)));
+        }
+        _body.Children.Add(row);
+        if (current.Length > 0 && !screens.Any(screen => screen.DeviceName.Equals(current, StringComparison.OrdinalIgnoreCase)))
+            _body.Children.Add(Text("Seçili ekran bağlı değil. Şimdilik ana ekran kullanılıyor.", 12, faded: true));
     }
 
     private Border Option(string title, string description, bool value, Action<bool> changed)

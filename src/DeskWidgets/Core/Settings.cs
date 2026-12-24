@@ -63,6 +63,12 @@ public sealed class StartLook
 
 public sealed class AppSettings
 {
+    /// <summary>Günde bir kez, kişisel içerik ve gizli adresler olmadan yerel ayar yedeği.</summary>
+    public bool AutoSettingsBackup { get; set; } = true;
+    public bool CommandKeepRecents { get; set; } = true;
+    public List<CommandReference> CommandFavorites { get; set; } = new();
+    public List<CommandReference> CommandRecents { get; set; } = new();
+    public List<PersonalCommand> PersonalCommands { get; set; } = new();
     public bool FirstRunDone { get; set; }
 
     /// <summary>İlk çalıştırma turu tamamlandı veya kapatıldı.</summary>
@@ -87,6 +93,14 @@ public sealed class AppSettings
     public bool DockAutoHide { get; set; } = true;
 
     public int DockIconSize { get; set; } = 46;
+    public double DockMagnification { get; set; } = .45;
+    public int DockShowDelayMs { get; set; }
+    public int DockHideDelayMs { get; set; }
+    public int DockBottomGap { get; set; } = 6;
+    public bool DockShowBackgroundApps { get; set; } = true;
+    /// <summary>Boş değer ana ekranı izler; bağlı olmayan ekran geçici olarak ana ekrana düşer.</summary>
+    public string DockMonitor { get; set; } = "";
+    public string TopBarMonitor { get; set; } = "";
 
     /// <summary>Dock açıkken Windows görev çubuğunu tamamen gizle.</summary>
     public bool HideTaskbar { get; set; }
@@ -97,6 +111,7 @@ public sealed class AppSettings
     /// <summary>Dock'a sabitlenenler; null ise ilk açılışta varsayılanlar eklenir.</summary>
     public List<DockItem>? DockItems { get; set; }
     public bool ClipboardHistory { get; set; } = true;
+    public DeskWidgets.Tools.ClipboardPreferences ClipboardOptions { get; set; } = new();
 
     /// <summary>Windows tuşu Windows menüsü yerine Başlat panelini açsın.</summary>
     public bool StartWinKey { get; set; }
@@ -191,34 +206,51 @@ public static class SettingsStore
     public static string Folder { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskWidgets");
 
-    private static string FilePath => Path.Combine(Folder, "settings.json");
+    internal static bool RestoreFailed { get; private set; }
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
     public static AppSettings Load()
+        => LoadFrom(Folder);
+
+    internal static AppSettings LoadFrom(string folder)
     {
+        RestoreFailed = false;
+        string path = Path.Combine(folder, "settings.json");
+        AppSettings settings;
         try
         {
-            if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Options) ?? new AppSettings();
+            settings = File.Exists(path)
+                ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Options) ?? new AppSettings()
+                : new AppSettings();
         }
         catch (Exception ex)
         {
             // Bozuk dosyayı yedekleyip temiz başla; kullanıcının ayarları kaybolmasın.
             Logger.Error("Ayarlar okunamadı, yedeklenip sıfırlanıyor", ex);
-            try { File.Copy(FilePath, FilePath + ".bak", overwrite: true); } catch { /* yoksay */ }
+            try { File.Copy(path, path + ".bak-" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff"), overwrite: false); } catch { /* yoksay */ }
+            settings = new AppSettings();
         }
-        return new AppSettings();
+        try { return SettingsBackup.ApplyPending(settings, folder); }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+        {
+            RestoreFailed = true;
+            Logger.Error("Ayar geri yüklemesi uygulanamadı: " + ex.GetType().Name, null);
+            return settings; // Geçerli mevcut ayarlar hiçbir zaman sıfırlanmaz.
+        }
     }
 
     public static void Save(AppSettings settings)
+        => SaveTo(settings, Folder);
+
+    internal static void SaveTo(AppSettings settings, string folder)
     {
         try
         {
-            Directory.CreateDirectory(Folder);
-            var tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(settings, Options));
-            File.Move(tmp, FilePath, overwrite: true);
+            try { SettingsBackup.EnsureAutomatic(settings, folder); }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or JsonException)
+            { Logger.Error("Otomatik ayar yedeği oluşturulamadı: " + ex.GetType().Name, null); }
+            SettingsBackup.AtomicWrite(Path.Combine(folder, "settings.json"), JsonSerializer.Serialize(settings, Options));
         }
         catch (Exception ex)
         {

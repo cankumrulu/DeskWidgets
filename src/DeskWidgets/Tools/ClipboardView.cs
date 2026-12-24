@@ -22,6 +22,9 @@ public sealed class ClipboardView : UserControl
     private readonly Action<ClipItem> _remove;
     private readonly Action<ClipItem> _activate;
     private readonly Action _escape;
+    private readonly Action<ClipItem> _pin;
+    private readonly Func<string> _statusText;
+    private readonly TextBlock _status = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 4, 2, 4), Opacity = .75 };
     private readonly TextBox _search;
     private readonly StackPanel _chips = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
     private readonly StackPanel _list = new() { Margin = new Thickness(0, 8, 0, 0) };
@@ -30,23 +33,32 @@ public sealed class ClipboardView : UserControl
     private int _filter, _selected;
 
     public ClipboardView(ClipboardHistoryService history, Action<ClipItem> activate, Action escape)
-        : this(() => history.Items, history.Remove, activate, escape, false) { }
+        : this(() => history.Items, history.Remove, item => history.TogglePin(item), () => history.Status, activate, escape, false)
+    {
+        Loaded += (_, _) => { history.Changed += OnHistoryChanged; OnHistoryChanged(); };
+        Unloaded += (_, _) => history.Changed -= OnHistoryChanged;
+        var options = new Button { Content = "Gizlilik ve sınırlar", Style = (Style)Application.Current.FindResource("PanelButton"), HorizontalAlignment = HorizontalAlignment.Right };
+        options.Click += (_, _) => ClipboardSettingsWindow.Open(history);
+        ((StackPanel)Content).Children.Insert(1, options);
+    }
+    private void OnHistoryChanged() => Update(_selected);
 
     internal ClipboardView(List<ClipItem> samples, Action<ClipItem> activate, Action escape)
         : this(() => samples.OrderByDescending(item => item.Pinned).ToList(), item => samples.Remove(item),
-            activate, escape, true) { }
+            item => item.Pinned = !item.Pinned, () => "Örnek veriler · gerçek pano ve kayıt dosyası değişmez.", activate, escape, true) { }
 
-    private ClipboardView(Func<IReadOnlyList<ClipItem>> items, Action<ClipItem> remove,
+    private ClipboardView(Func<IReadOnlyList<ClipItem>> items, Action<ClipItem> remove, Action<ClipItem> pin, Func<string> status,
         Action<ClipItem> activate, Action escape, bool isPractice)
     {
         _items = items;
         _remove = remove;
         _activate = activate;
         _escape = escape;
-        Width = 580;
+        _pin = pin; _statusText = status;
+        Width = Math.Min(580, Math.Max(260, SystemParameters.WorkArea.Width - 48));
 
         _search = new TextBox { Style = (Style)Application.Current.FindResource("CardTextBox"), FontSize = 16, MaxLength = 100 };
-        _scroll = new ScrollViewer { Content = _list, MaxHeight = 380, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        _scroll = new ScrollViewer { Content = _list, MaxHeight = Math.Min(380, Math.Max(80, SystemParameters.WorkArea.Height * .84 - 180)), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         var panel = new StackPanel();
         panel.Children.Add(new TextBlock
         {
@@ -55,6 +67,7 @@ public sealed class ClipboardView : UserControl
             FontSize = 11, Opacity = 0.6, Margin = new Thickness(2, 0, 0, 6),
         });
         panel.Children.Add(_search);
+        panel.Children.Add(_status);
         panel.Children.Add(_chips);
         panel.Children.Add(_scroll);
         Content = panel;
@@ -70,6 +83,7 @@ public sealed class ClipboardView : UserControl
 
     private void Update(int keepSelected = 0)
     {
+        _status.Text = _statusText();
         var query = _search.Text.Trim();
         var kind = Filters[_filter].Kind;
         _shown = _items()
@@ -144,7 +158,7 @@ public sealed class ClipboardView : UserControl
         if (item.Pinned) pin.SetResourceReference(Control.ForegroundProperty, "Accent");
         pin.Click += (_, _) =>
         {
-            item.Pinned = !item.Pinned;
+            _pin(item);
             Update(index);
         };
         Grid.SetColumn(pin, 3);
@@ -180,10 +194,11 @@ public sealed class ClipboardView : UserControl
         Text = glyph, FontFamily = (FontFamily)Application.Current.FindResource("IconFont"), FontSize = size, Margin = margin, Opacity = opacity,
     };
 
-    private static Button SmallButton(string glyph, string tip) => new()
+    private static Button SmallButton(string glyph, string tip)
     {
-        Content = glyph, ToolTip = tip, Style = (Style)Application.Current.FindResource("IconButton"), Width = 28, Height = 28, FontSize = 13,
-    };
+        var button = new Button { Content = glyph, ToolTip = tip, Style = (Style)Application.Current.FindResource("IconButton"), Width = 28, Height = 28, FontSize = 13 };
+        System.Windows.Automation.AutomationProperties.SetName(button, tip); return button;
+    }
 
     private void Select(int index)
     {
@@ -210,7 +225,7 @@ public sealed class ClipboardView : UserControl
                 Update();
                 break;
             case Key.P when ctrl && _selected < _shown.Count:
-                _shown[_selected].Pinned = !_shown[_selected].Pinned;
+                _pin(_shown[_selected]);
                 Update(_selected);
                 break;
             case Key.D when ctrl && _selected < _shown.Count:

@@ -6,7 +6,7 @@ namespace DeskWidgets.Core;
 /// <summary>Öndeki pencere bütün ekranı kaplıyor mu (oyun, tam ekran video, sunum)?</summary>
 public static class FullscreenDetector
 {
-    public static bool IsFullscreenAppActive(bool primaryOnly = false)
+    public static bool IsFullscreenAppActive(bool primaryOnly = false, string? monitorDeviceName = null)
     {
         var window = GetForegroundWindow();
         if (window == IntPtr.Zero || window == GetShellWindow()) return false;
@@ -18,6 +18,9 @@ public static class FullscreenDetector
 
         GetWindowThreadProcessId(window, out var processId);
         if (processId == Environment.ProcessId) return false;
+        if (monitorDeviceName is not null &&
+            !System.Windows.Forms.Screen.FromHandle(window).DeviceName.Equals(monitorDeviceName, StringComparison.OrdinalIgnoreCase))
+            return false;
 
         var monitor = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
         if (!GetWindowRect(window, out var rect) || !GetMonitorInfo(MonitorFromWindow(window, 2), ref monitor))

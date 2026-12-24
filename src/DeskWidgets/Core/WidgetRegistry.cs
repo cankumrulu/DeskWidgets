@@ -27,7 +27,7 @@ public static class WidgetRegistry
         new WidgetDescriptor("note", "Not", () => new NoteWidget(), "Kendiliğinden kaydedilen not kâğıdı", "\uE70B"),
         new WidgetDescriptor("timer", "Zamanlayıcı", () => new TimerWidget(), "Pomodoro, geri sayım ve kronometre", "\uE916"),
         new WidgetDescriptor("launcher", "Hızlı Başlat", () => new LauncherWidget(), "Program, klasör ve siteleri tek tıkla aç", "\uE71D"),
-        new WidgetDescriptor("clipboard", "Pano Geçmişi", () => new ClipboardWidget(), "Son kopyalanan metinler (yalnızca bellekte)", "\uE77F"),
+        new WidgetDescriptor("clipboard", "Pano Geçmişi", () => new ClipboardWidget(), "Ortak pano geçmişi; varsayılan bellekte, kalıcı sabitleme isteğe bağlı", "\uE77F"),
         new WidgetDescriptor("currency", "Döviz", () => new CurrencyWidget(), "Dolar, euro, sterlin ve TL çevirici", "\uE8C7"),
         new WidgetDescriptor("robot", "Temizlik Robotu", () => new RobotWidget(), "Masaüstündeki dosyaları klasörlere toplar, silmez", "\uE894"),
     };

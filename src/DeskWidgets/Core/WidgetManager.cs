@@ -12,6 +12,7 @@ public sealed class WidgetManager
     private bool _fullscreenHidden;
 
     public AppSettings Settings { get; }
+    public DeskWidgets.Tools.ClipboardHistoryService? ClipboardHistory { get; internal set; }
 
     /// <summary>Widget eklendi/kaldırıldı ya da genel ayar değişti.</summary>
     public event Action? Changed;
@@ -106,6 +107,8 @@ public sealed class WidgetManager
         try
         {
             var widget = descriptor.Create();
+            if (widget is DeskWidgets.Widgets.ClipboardHistory.ClipboardWidget clipboard)
+                clipboard.UseHistory(ClipboardHistory);
             widget.Config = config;
             widget.SettingsChanged += (_, _) => Save();
 
@@ -211,10 +214,30 @@ public sealed class WidgetManager
     }
 
     /// <summary>Üst çubuğun altında kalan widget'ları aşağı iter.</summary>
-    public void KeepBelow(double top)
+    public void KeepBelow(Rect bar)
     {
-        double limit = top - WidgetWindow.ShadowMargin * Settings.Scale;
-        foreach (var window in _windows.Where(w => w.Top < limit)) window.Top = limit;
+        foreach (var window in _windows)
+        {
+            var bounds = DisplayLayout.Bounds(window);
+            if (bounds.Width == 0 || bounds.Right <= bar.Left || bounds.Left >= bar.Right ||
+                bounds.Top >= bar.Bottom || bounds.Bottom <= bar.Top) continue;
+            var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(window);
+            window.Top += (bar.Bottom - bounds.Top) / dpi.DpiScaleY - WidgetWindow.ShadowMargin * Settings.Scale;
+        }
+    }
+
+    public void SetMonitor(string deviceName, bool dock)
+    {
+        if (dock) Settings.DockMonitor = deviceName;
+        else Settings.TopBarMonitor = deviceName;
+        Save();
+        Changed?.Invoke();
+    }
+
+    public void UpdateDockBehavior()
+    {
+        Save();
+        Changed?.Invoke();
     }
 
     public void SetTheme(string? accent = null, string? card = null, string? bar = null, int? radius = null, string? font = null)
@@ -362,7 +385,7 @@ public sealed class WidgetManager
     {
         const double distance = 14;
         double margin = WidgetWindow.ShadowMargin * Settings.Scale;
-        var area = SystemParameters.WorkArea;
+        var area = DisplayLayout.WorkArea(window);
 
         // Kartın görünen kenarları (pencerede gölge payı var).
         double width = window.ActualWidth - 2 * margin, height = window.ActualHeight - 2 * margin;
@@ -370,7 +393,9 @@ public sealed class WidgetManager
 
         var xs = new List<double> { area.Left + margin, area.Right - margin - width };
         var ys = new List<double> { area.Top + margin, area.Bottom - margin - height };
-        foreach (var other in _windows.Where(w => w != window && w.IsVisible))
+        var monitor = DisplayLayout.ForWindow(window).DeviceName;
+        foreach (var other in _windows.Where(w => w != window && w.IsVisible &&
+                     DisplayLayout.ForWindow(w).DeviceName == monitor))
         {
             double left = other.Left + margin, right = other.Left + other.ActualWidth - margin;
             double top = other.Top + margin, bottom = other.Top + other.ActualHeight - margin;

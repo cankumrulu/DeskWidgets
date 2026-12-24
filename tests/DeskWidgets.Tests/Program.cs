@@ -6,14 +6,92 @@ using DeskWidgets.Tools;
 
 int failed = 0;
 
+if (args.Contains("--clipboard-ui"))
+{
+    ClipboardHistoryUiTests.Run(args.SkipWhile(arg => arg != "--clipboard-ui").Skip(1).FirstOrDefault());
+    return 0;
+}
+
+if (args.Contains("--topbar-ui"))
+{
+    TopBarOverflowUiTests.Run(args.SkipWhile(arg => arg != "--topbar-ui").Skip(1).FirstOrDefault());
+    return 0;
+}
+
+if (args.Contains("--commands-ui"))
+{
+    CommandLibraryUiTests.Run(args.SkipWhile(arg => arg != "--commands-ui").Skip(1).FirstOrDefault());
+    return 0;
+}
+
+if (args.Contains("--dock-behavior-ui"))
+{
+    DockBehaviorUiTests.Run(args.SkipWhile(arg => arg != "--dock-behavior-ui").Skip(1).FirstOrDefault());
+    return 0;
+}
+
+if (args.Contains("--backup-local"))
+{
+    SettingsBackupTests.CheckLocal();
+    return 0;
+}
+
+if (args.Contains("--backup-ui"))
+{
+    SettingsBackupUiTests.Run(args.SkipWhile(arg => arg != "--backup-ui").Skip(1).FirstOrDefault());
+    return 0;
+}
+if (args.Contains("--backup"))
+{
+    SettingsBackupTests.Run(Verify);
+    return failed == 0 ? 0 : 1;
+}
+
+if (args.Contains("--usage-ui"))
+{
+    UsageUiTests.Run();
+    return 0;
+}
+
+if (args is ["--dock-lifetime-child"])
+{
+    Console.WriteLine("ready");
+    Thread.Sleep(Timeout.Infinite);
+    return 0;
+}
+
 if (args.Contains("--onboarding-ui"))
 {
     OnboardingTests.RunWindows(args.SkipWhile(arg => arg != "--onboarding-ui").Skip(1).FirstOrDefault());
     return 0;
 }
+if (args.Contains("--display-ui"))
+{
+    DisplayLayoutTests.RunWindows();
+    return 0;
+}
+if (args.Contains("--shelf-transfer"))
+{
+    ShelfTransferTests.Run(Verify);
+    return failed == 0 ? 0 : 1;
+}
+if (args.Contains("--shelf-ui"))
+{
+    ShelfTransferUiTests.Run(args.SkipWhile(arg => arg != "--shelf-ui").Skip(1).FirstOrDefault());
+    return 0;
+}
 
 OnboardingTests.RunState(Verify);
 ShortcutTests.Run(Verify);
+DockAppTests.Run(Verify);
+DockBehaviorTests.Run(Verify);
+DisplayLayoutTests.Run(Verify);
+ShelfTransferTests.Run(Verify);
+UsageTests.Run(Verify);
+SettingsBackupTests.Run(Verify);
+CommandLibraryTests.Run(Verify);
+TopBarOverflowTests.Run(Verify);
+ClipboardHistoryTests.Run(Verify);
 var logos = new[] { @"a\L.targetsize-16_altform-unplated.png", @"a\L.targetsize-256_altform-unplated.png", @"a\L.targetsize-48_altform-unplated.png",
     @"a\L.targetsize-256_altform-unplated_contrast-black.png", @"a\L.targetsize-256_altform-lightunplated.png", @"a\L.scale-200.png" };
 Verify("Simge: zeminsiz olanlardan büyüğü, açık temada açık tema çizimi seçilir",

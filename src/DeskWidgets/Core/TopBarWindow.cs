@@ -16,7 +16,7 @@ using Forms = System.Windows.Forms;
 namespace DeskWidgets.Core;
 
 /// <summary>macOS tarzı üst çubuk: menü, açık uygulama, çalan şarkı, sistem durumu ve saat.</summary>
-public sealed class TopBarWindow : Window
+public sealed partial class TopBarWindow : Window
 {
     private const double BarHeight = 32;
 
@@ -70,7 +70,7 @@ public sealed class TopBarWindow : Window
     private readonly Button _clock;
 
     /// <summary>Çubuk yerleşince alt kenarını bildirir.</summary>
-    public event Action<double>? Placed;
+    public event Action<Rect>? Placed;
 
     public TopBarWindow(WidgetManager manager, AssistantService assistant, Action showCommands)
     {
@@ -100,6 +100,7 @@ public sealed class TopBarWindow : Window
         menu.Click += (_, _) => ShowMenu(menu);
         DockPanel.SetDock(menu, Dock.Left);
         _app.Margin = new Thickness(0);
+        _app.TextTrimming = TextTrimming.CharacterEllipsis;
         var app = BarButton(_app, "Pencereyi yerleştir", null);
         app.Click += (_, _) => ShowWindowMenu(app);
         app.Margin = new Thickness(2, 2, 6, 2);
@@ -132,8 +133,8 @@ public sealed class TopBarWindow : Window
         right.Children.Add(Item("tools", tools));
         var island = BarButton(Glyph("\uE71D"), null, () => IslandWindow.Toggle());
         var command = BarButton(Glyph("\uE721"), null, showCommands);
-        right.Children.Add(island);
-        right.Children.Add(command);
+        right.Children.Add(Item("panel", island));
+        right.Children.Add(Item("command", command));
         var download = BarButton(Glyph("\uE896"), "İndirici: video ya da ses indir", () => DownloadWindow.Open(_manager));
         right.Children.Add(Item("download", download));
         _spots["download"] = download;
@@ -141,7 +142,7 @@ public sealed class TopBarWindow : Window
         _spots["command"] = command;
         var center = BarButton(Glyph("\uE9E9"), "Denetim merkezi", null);
         center.Click += (_, _) => ShowControlCenter(center);
-        right.Children.Add(center);
+        right.Children.Add(Item("control", center));
         _spots["control"] = center;
         var capture = BarButton(Glyph("\uE722"), null, () => _ = ScreenTools.CaptureAsync());
         tools.Children.Add(capture);
@@ -173,8 +174,12 @@ public sealed class TopBarWindow : Window
             ProcessView.OpenOnScreenTime = true;
             IslandWindow.Toggle("processes");
         })));
-        right.Children.Add(Item("claude", BarButton(_claude, null, null)));
-        right.Children.Add(Item("codex", BarButton(_codex, null, null)));
+        var claude = BarButton(_claude, "Claude · tıkla: kullanım ve yenilenme zamanı", null);
+        claude.Click += (_, _) => ShowUsageDetails(claude, codex: false);
+        right.Children.Add(Item("claude", claude));
+        var codex = BarButton(_codex, "Codex · tıkla: kullanım ve yenilenme zamanı", null);
+        codex.Click += (_, _) => ShowUsageDetails(codex, codex: true);
+        right.Children.Add(Item("codex", codex));
         UsageService.Changed += UpdateUsage;
         UpdateUsage();
         _volume = BarButton(Glyph(""), "Ses  ·  tıkla: sustur, tekerlek: ayarla", () =>
@@ -192,10 +197,10 @@ public sealed class TopBarWindow : Window
         right.Children.Add(Item("battery", _battery));
         _clock = BarButton("", "Takvim ve hatırlatıcılar", null);
         _clock.Click += (_, _) => ShowCalendar(_clock);
-        right.Children.Add(_clock);
+        right.Children.Add(Item("clock", _clock));
         _spots["clock"] = _clock;
 
-        var grid = new Grid();
+        var grid = new Grid { ClipToBounds = true };
         // Sol ve sağ kendi genişliğini alır; orta (müzik) kalan yere sığar, taşarsa kırpılır. Böylece hiçbir şey üst üste binmez.
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -208,15 +213,28 @@ public sealed class TopBarWindow : Window
         grid.Children.Add(left);
         grid.Children.Add(media);
         grid.Children.Add(right);
+        _layoutLeft = left;
+        _layoutRight = right;
+        _overflow = BarButton("⋯", "Diğer öğeler · dar alanda buraya taşınır", null);
+        _overflow.Visibility = Visibility.Collapsed;
+        System.Windows.Automation.AutomationProperties.SetName(_overflow, "Diğer öğeler");
+        _overflow.Click += (_, _) => ShowOverflow();
+        right.Children.Add(_overflow);
+        _spots["overflow"] = _overflow;
         Content = grid;
+        SizeChanged += (_, _) => UpdateResponsiveLayout();
 
         ApplyItems();
         _manager.Changed += ApplyItems;
 
-        SourceInitialized += (_, _) => _appBar = new AppBar(this, BarHeight);
+        SourceInitialized += (_, _) =>
+        {
+            _appBar = new AppBar(this, BarHeight, () => DisplayLayout.Resolve(_manager.Settings.TopBarMonitor));
+            _appBar.Positioned += () => Placed?.Invoke(_appBar.Bounds);
+        };
         Loaded += async (_, _) =>
         {
-            Placed?.Invoke(_appBar!.Bottom);
+            Placed?.Invoke(_appBar!.Bounds);
             Tick();
             _timer.Start();
             _media.Changed += () => Dispatcher.BeginInvoke(UpdateMedia);
@@ -234,6 +252,8 @@ public sealed class TopBarWindow : Window
         Closing += (_, _) => _appBar?.Dispose();
         Closed += (_, _) =>
         {
+            _closed = true;
+            if (_openPopup is not null) _openPopup.IsOpen = false;
             Shortcuts.Changed -= _shortcutTips;
             _timer.Stop();
             _manager.Changed -= ApplyItems;
@@ -245,16 +265,17 @@ public sealed class TopBarWindow : Window
     private void Tick()
     {
         // Tam ekran oyun/video varken çubuk çekilsin.
-        bool fullscreen = FullscreenDetector.IsFullscreenAppActive(primaryOnly: true);
+        bool fullscreen = FullscreenDetector.IsFullscreenAppActive(monitorDeviceName: DisplayLayout.Resolve(_manager.Settings.TopBarMonitor).DeviceName);
         var visibility = fullscreen ? Visibility.Hidden : Visibility.Visible;
         if (Visibility != visibility) Visibility = visibility;
-        if (fullscreen) return;
+        if (fullscreen) { if (_openPopup is not null) _openPopup.IsOpen = false; return; }
 
         var info = _active.Read();
         _app.Text = info?.App ?? "Masaüstü";
         _title.Text = info?.Title ?? "";
         _clock.Content = DateTime.Now.ToString("d MMM ddd   HH:mm", Tr);
         UpdateReminder();
+        UpdateResponsiveLayout();
 
         if (_ticks++ % 4 != 0) return; // Aşağıdakiler 2 saniyede bir yeter.
 
@@ -295,8 +316,10 @@ public sealed class TopBarWindow : Window
 
     private void ApplyItems()
     {
+        _appBar?.Position();
         foreach (var (key, element) in _items)
             element.Visibility = _manager.Settings.HiddenBarItems.Contains(key) ? Visibility.Collapsed : Visibility.Visible;
+        UpdateResponsiveLayout();
     }
 
     private void PinLast()
@@ -390,37 +413,72 @@ public sealed class TopBarWindow : Window
 
     private void UpdateUsage()
     {
-        var now = DateTime.Now;
-        SetUsage(_claude, "Claude", UsageService.ClaudeAccountLimits, AccountUsage.Problem, now);
-        SetUsage(_codex, "Codex", UsageService.CodexLimits,
-            UsageService.CodexRefreshFailed ? "Sorgu başarısız. Codex CLI ve ChatGPT oturumunu kontrol et." : null, now);
+        RenderUsage();
+        UpdateResponsiveLayout();
     }
 
-    private static void SetUsage(TextBlock label, string name, RateLimitSnapshot? limits, string? problem, DateTime now)
+    private void RenderUsage()
     {
-        // Çubukta yalnızca yüzdeler (kısa); sıfırlanma saatleri üzerine gelince görünür.
-        var windows = new List<string>();
-        var details = new List<string>();
-        if (limits?.Session is { } session && session.Resets > now)
-        {
-            windows.Add($"%{session.Percent:0}");
-            details.Add($"5 saatlik oturum: %{session.Percent:0}, {FormatReset(session.Resets, now)} sıfırlanır");
-        }
-        if (limits?.Week is { } week && week.Resets > now)
-        {
-            windows.Add($"hafta %{week.Percent:0}");
-            details.Add($"Haftalık: %{week.Percent:0}, {FormatReset(week.Resets, now)} sıfırlanır");
-        }
+        var now = DateTime.Now;
+        SetUsage(_claude, "Claude", UsageService.ClaudeAccountLimits, UsageService.ProviderStatus(false, now), now, _compact);
+        SetUsage(_codex, "Codex", UsageService.CodexLimits, UsageService.ProviderStatus(true, now), now, _compact);
+    }
 
-        label.Text = windows.Count == 0 ? $"{name} –" :
-            $"{name}{(problem is null ? "" : "*")} {string.Join(" · ", windows)}";
-        string status = windows.Count == 0 ? "Güncel limit bekleniyor." :
-            $"{string.Join("\n", details)}\nSon veri: {limits!.Updated.ToString("dd.MM HH:mm", Tr)}.";
-        label.ToolTip = problem is null ? status : $"{status}\n{problem}";
+    private static void SetUsage(TextBlock label, string name, RateLimitSnapshot? limits, UsageProviderStatus status, DateTime now, bool compact)
+    {
+        label.Text = status.BarText(name, limits, now, compact);
+        var details = new List<string> { status.Label, status.Detail };
+        if (limits?.Session is { } session && session.Resets > now)
+            details.Add($"5 saatlik: %{session.Percent:0} · {FormatReset(session.Resets, now)} yenilenir");
+        if (limits?.Week is { } week && week.Resets > now)
+            details.Add($"Haftalık: %{week.Percent:0} · {FormatReset(week.Resets, now)} yenilenir");
+        if (limits is not null) details.Add($"Son başarılı veri: {limits.Updated:dd.MM HH:mm}");
+        label.ToolTip = string.Join("\n", details);
     }
 
     private static string FormatReset(DateTime resets, DateTime now) =>
         resets.ToString(resets.Date == now.Date ? "HH:mm" : "d MMM ddd HH:mm", Tr);
+
+    private void ShowUsageDetails(UIElement anchor, bool codex)
+    {
+        anchor = VisibleAnchor(anchor);
+        if (_openPopup?.IsOpen == true && ReferenceEquals(_openPopup.PlacementTarget, anchor))
+        {
+            _openPopup.IsOpen = false;
+            return;
+        }
+        if (_openPopup is not null) _openPopup.IsOpen = false;
+        UsageDetailsView view = null!;
+        void Update()
+        {
+            var status = UsageService.ProviderStatus(codex);
+            view.Update(codex ? UsageService.CodexLimits : UsageService.ClaudeAccountLimits,
+                codex ? CodexUsage.Problem : AccountUsage.Problem,
+                DateTime.Now, status.Refreshing, status.NextAttempt, status);
+        }
+        view = new UsageDetailsView(codex ? "Codex" : "Claude", () =>
+        {
+            UsageService.RefreshAccount(codex);
+            Update();
+        });
+        Update();
+        var popup = Popup(anchor, view);
+        _openPopup = popup;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) => Update();
+        popup.Opened += (_, _) =>
+        {
+            UsageService.Changed += Update;
+            timer.Start();
+        };
+        popup.Closed += (_, _) =>
+        {
+            timer.Stop();
+            UsageService.Changed -= Update;
+            if (_openPopup == popup) _openPopup = null;
+        };
+        popup.IsOpen = true;
+    }
 
     private void UpdateAwake()
     {
@@ -527,10 +585,11 @@ public sealed class TopBarWindow : Window
             BorderBrush = (Brush)FindResource("CardBorder"),
             Background = ThemeService.Tone("#F51C1C22"),
         };
+        card.SetResourceReference(Border.BackgroundProperty, "PopupBackground");
         card.SetValue(System.Windows.Documents.TextElement.ForegroundProperty, ThemeService.Ink);
         return new Popup
         {
-            PlacementTarget = anchor,
+            PlacementTarget = VisibleAnchor(anchor),
             Placement = PlacementMode.Bottom,
             VerticalOffset = 4,
             StaysOpen = false,

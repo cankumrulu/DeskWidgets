@@ -16,6 +16,8 @@
     <RootNamespace>DeskWidgets</RootNamespace>
     <Version>0.2.3</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- WPF başlangıcında DPI manifestten yüklenir; WinForms yalnızca tepsi simgesini taşır. -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
     <ApplicationIcon>Assets\DeskWidgets.ico</ApplicationIcon>
   </PropertyGroup>
 

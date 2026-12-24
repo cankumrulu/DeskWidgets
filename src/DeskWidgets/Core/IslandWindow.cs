@@ -25,6 +25,7 @@ public sealed class IslandWindow : Window
     private static ClipboardHistoryService? _clipboard;
 
     private readonly IntPtr _target;
+    private readonly string _monitor;
     private readonly List<Tab> _tabs;
     private readonly StackPanel _strip = new() { Orientation = Orientation.Horizontal };
     private readonly Border _content = new() { Margin = new Thickness(0, 10, 0, 0), MinWidth = 440 };
@@ -72,6 +73,9 @@ public sealed class IslandWindow : Window
         bool onboarding = false)
     {
         _target = target;
+        _monitor = target == IntPtr.Zero
+            ? System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position).DeviceName
+            : System.Windows.Forms.Screen.FromHandle(target).DeviceName;
         _onboarding = onboarding;
         _tabs = new List<Tab>
         {
@@ -134,6 +138,7 @@ public sealed class IslandWindow : Window
         if (!onboarding)
             Deactivated += (_, _) => Dispatcher.BeginInvoke(new Action(CloseIfLeft), System.Windows.Threading.DispatcherPriority.Background);
         SizeChanged += (_, _) => Center();
+        DpiChanged += (_, _) => Dispatcher.BeginInvoke(Center);
         Loaded += (_, _) =>
         {
             Center();
@@ -157,9 +162,13 @@ public sealed class IslandWindow : Window
 
     private void Center()
     {
-        var area = SystemParameters.WorkArea;
-        Left = area.Left + (area.Width - ActualWidth) / 2;
-        Top = area.Top + 8;
+        if (PresentationSource.FromVisual(this) is null || ActualWidth <= 0 || ActualHeight <= 0) return;
+        var area = DisplayLayout.Resolve(_monitor).WorkingArea;
+        var dpi = VisualTreeHelper.GetDpi(this);
+        DisplayLayout.Place(this, DisplayLayout.PopupPosition(area,
+            new System.Drawing.Size((int)Math.Ceiling(ActualWidth * dpi.DpiScaleX),
+                (int)Math.Ceiling(ActualHeight * dpi.DpiScaleY)),
+            new System.Drawing.Point(area.Left + area.Width / 2, area.Top + (int)(8 * dpi.DpiScaleY)), above: false));
     }
 
     private void Select(string id)
