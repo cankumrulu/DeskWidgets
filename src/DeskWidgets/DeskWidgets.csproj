@@ -14,7 +14,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>DeskWidgets</AssemblyName>
     <RootNamespace>DeskWidgets</RootNamespace>
-    <Version>0.2.3</Version>
+    <Version>0.3.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- WPF başlangıcında DPI manifestten yüklenir; WinForms yalnızca tepsi simgesini taşır. -->
     <NoWarn>$(NoWarn);WFAC010</NoWarn>

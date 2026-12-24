@@ -1,211 +1,142 @@
 <div align="center">
 
-[English](README.md) | **Türkçe**
-
-<img src="docs/social-preview.png" alt="DeskWidgets" width="720">
+[English](README.md) · **Türkçe**
 
 # DeskWidgets
 
-**Windows masaüstün için widget'lar, üst çubuk, Dock ve günlük araçlar. Hangisini istiyorsan onu aç.**
+### Windows masaüstünü daha kullanışlı hale getir.
 
-[![Son sürüm](https://img.shields.io/github/v/release/cankumrulu/DeskWidgets?label=s%C3%BCr%C3%BCm)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
-[![İndirme](https://img.shields.io/github/downloads/cankumrulu/DeskWidgets/total?label=indirme)](https://github.com/cankumrulu/DeskWidgets/releases)
-![Platform](https://img.shields.io/badge/Windows-10%201809%2B%20%7C%2011-0078D4)
-![.NET 8](https://img.shields.io/badge/.NET-8-512BD4)
-[![Lisans: MIT](https://img.shields.io/github/license/cankumrulu/DeskWidgets?label=lisans)](LICENSE)
+Uygulamalarını aç. Kopyaladığını bul. Dosyalarını taşı. Önemli bilgileri gör.<br>
+**Widget'lar, Dock, üst çubuk ve günlük araçlar — yalnızca ihtiyacın olanları kullan.**
 
-[![Windows için indir](https://img.shields.io/badge/%E2%AC%87%20Windows%20i%C3%A7in%20indir-1DB954?style=for-the-badge)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
+[![Windows 10 ve 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
+[![Son sürüm](https://img.shields.io/github/v/release/cankumrulu/DeskWidgets)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
+[![Kaynak sürümü](https://img.shields.io/badge/Kaynak-0.3.0-512BD4)](CHANGELOG.md#unreleased)
+[![MIT lisansı](https://img.shields.io/badge/Lisans-MIT-1DB954)](LICENSE)
+[![WPF ile geliştirildi](https://img.shields.io/badge/WPF-.NET%208-512BD4)](#geliştiriciler-için)
 
-<!-- docs/preview.gif dosyasını ekleyince aşağıdaki resmin yorum işaretlerini kaldır. Bkz. docs/ASSET_GUIDE.md -->
-<!-- <img src="docs/preview.gif" alt="DeskWidgets tanıtım" width="800"> -->
+[![Windows için indir](https://img.shields.io/badge/Windows%20i%C3%A7in%20indir-x64%20ZIP-1DB954?style=for-the-badge)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
+
+[Doğrudan ZIP · v0.2.3](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.2.3/DeskWidgets-0.2.3-win-x64.zip) · [Sürüm notları](https://github.com/cankumrulu/DeskWidgets/releases/latest) · [Hata bildir](https://github.com/cankumrulu/DeskWidgets/issues/new/choose)
+
+Ücretsiz ve açık kaynak · Windows 10/11 · .NET indirme paketine dahil<br>
+**Uygulama arayüzü Türkçe. Belgeler Türkçe ve İngilizce.**
 
 </div>
 
-## Kurulum
+> **İndirme mi, kaynak kod mu?** Yayımlanmış Windows ZIP'i **v0.2.3**. Güncel `main` kaynak kodu **0.3.0** olarak hazırlanıyor. Aşağıda **Kaynak kod / main** diye işaretlenen yenilikler yeni Windows paketi yayımlanana kadar kaynak koddan derlenerek kullanılabilir. [Neler değişti? →](CHANGELOG.md#unreleased)
 
-1. [Son sürümden](https://github.com/cankumrulu/DeskWidgets/releases/latest) `DeskWidgets-<sürüm>-win-x64.zip` dosyasını indir.
-2. Bir klasöre çıkar.
-3. `Kur.cmd` dosyasına çift tıkla.
+## Arayüze göz at
 
-Yönetici izni istemez; .NET dahil her şey exe'nin içindedir. Exe henüz imzalı olmadığı için Windows SmartScreen uyarabilir: **Ek bilgi → Yine de çalıştır**. Kaldırmak için `Kaldir.cmd` (ayarların korunur).
+Örnek verilerle gerçek WPF arayüzü. Görüntüler güncel kaynak koddan alınmıştır.
 
-## Sadece istediğin parçalar çalışsın
+<table>
+<tr>
+<td width="50%" valign="top"><b>Gününü göz önünde tut</b><br><br><img src="docs/screenshots/calendar.png" alt="DeskWidgets takvim paneli: ay görünümü, hatırlatıcı ve takvim bağlantısı kontrolleri" width="420"></td>
+<td width="50%" valign="top"><b>Araçlara klavyeden ulaş</b><br><br><img src="docs/screenshots/command-palette.png" alt="DeskWidgets komut kutusu: örnek favori, birlikte açma komutu, hesap makinesi ve hızlı komutlar" width="420"><br><sub>Görüntüdeki favoriler ve birlikte açma komutları Kaynak kod / main yenilikleridir.</sub></td>
+</tr>
+</table>
 
-DeskWidgets tek bir blok değil. Parçaları tepsi menüsünden ya da **Widget paneli**'nden kapatabilirsin:
+## Neden DeskWidgets?
 
-| Parça | Nasıl kapatılır | Kapatınca |
-|---|---|---|
-| Üst çubuk | Tepsi menüsü → *Üst çubuk* | Penceresi ve zamanlayıcıları kapanır |
-| Dock | Tepsi menüsü → *Dock* | Penceresi ve zamanlayıcıları kapanır |
-| Tek tek widget'lar | Widget'a sağ tık → kaldır | Widget durur; yeniden eklersen içeriği geri gelir |
-| Pano geçmişi | Widget paneli → *Genel* | Yeni kopyalar kaydedilmez |
-| Space ile önizleme | Tepsi menüsü | Space tuşu eskisi gibi çalışır |
-| Ekran süresi | Tepsi menüsü → *Ekran süresini kaydet* | Kayıt durur |
+Saat, müzik, notlar, kopyaladığın içerikler ve hızlı araçlar için sürekli farklı pencereler açman gerekmesin. DeskWidgets bunları masaüstünde ve bir klavye kısayolu uzağında toplar.
 
-**Boşta kaynak kullanımı:** `~220–270 MB özel bellek, %1'in altında CPU`
-<!--
-ÖLÇ ve X'i doldur: yayın exe'si (publish\DeskWidgets.exe ya da kurulu sürüm; Debug derlemesi değil),
-açıldıktan 5 dakika sonra, hiçbir panel açık değilken. Görev Yöneticisi → Ayrıntılar →
-"Bellek (etkin özel çalışma kümesi)"; CPU'yu 1 dakika boyunca izle.
-Hangi parçaların açık olduğunu satırın yanına yaz (ör. "üst çubuk + Dock + 3 widget").
--->
+- **Masaüstün işe yarasın.** Saat, hava, müzik kontrolleri, notlar, görevler ve sistem bilgileri gözünün önünde olsun.
+- **Günlük işlere daha hızlı ulaş.** Uygulama aç, hesap yap, ekranın bir bölümünü yakala veya OCR ile yazıyı kopyala.
+- **Dosya işlerini kolaylaştır.** Dosyaları geçici Raf'ta topla; kopyala, taşı, önizle veya dönüştür.
+- **Kendi düzenini kur.** Renkleri, yazı tipini, saydamlığı ve yerleşimi seç. Sadece widget kullan, Dock'u aç veya istemediğin parçaları kapat.
+- **Bilgisayarında ne olduğunu gör.** Çalışan programlara, ekran sürene ve Claude/Codex kotalarına aynı çalışma alanından ulaş.
 
-## Özellikler
+**Kimler için?** Masaüstünü kişiselleştirenler, gün boyunca uygulamalar arasında geçiş yapanlar, metin ve dosyalarla çalışanlar, işlerini klavye kısayollarıyla hızlandırmak isteyenler için.
 
-### 🧩 Masaüstü widget'ları
-Saat ve Tarih · Hava Durumu · Şu An Çalan (sarma, ses, şarkı sözleri) · CPU / RAM · Yapılacaklar · Not · Zamanlayıcı (Pomodoro) · Hızlı Başlat · Pano Geçmişi · Döviz · Temizlik Robotu
+## Neler yapabilirsin?
 
-- Sürükle, kenarlara yapışsın; konumları kilitle; yerleşimi ve renkleri "düzen" olarak kaydet. `Win+D` basınca widget'lar ekranda kalır.
-- **Temizlik robotu** masaüstündeki dosyaları `_Toplananlar` klasörü altında türlerine ayırır. Onay ister, silmez, üstüne yazmaz; son toplama geri alınabilir.
-
-### 🖥️ Üst çubuk ve Dock
-- Açık uygulama ve pencere menüsü, müzik kontrolleri, hava, CPU/RAM, ses, pil, saat ve takvim.
-- Dock: canlı pencere önizlemesi, sürükleyip sıralama, Geri Dönüşüm Kutusu, istenirse Windows görev çubuğunu gizleme.
-- Widget paneli → Genel üzerinden Dock ve üst çubuğun ekranını ayrı seçebilirsin. Birleşik üst panel, açıldığı uygulamanın ekranında belirir. Seçili ekran çıkarılırsa Dock ve üst çubuk ana ekrana geçer; ekran yeniden bağlanınca tercih geri uygulanır.
-- **Claude Code ve Codex limitleri** (ilgili CLI ile oturum açtıysan). Göstergeye tıklayarak beş saatlik ve haftalık kotanın yenilenme tarihini, saatini ve kalan süresini görebilirsin. Claude oturumu sona erdiğinde Claude Code'un model isteği göndermeyen `doctor` komutuyla arka planda yenilenir; yeniden giriş gereken durumlar kartta belirtilir.
-
-### ⚡ Hızlı araçlar
-- **Başlat paneli:** arama (uygulama, dosya, Windows ayarları, çalıştır), gruplanabilen sabitlenenler (karoyu ortasına sürükle: grup; kenarına: sıralama), son eklenenler, uygulama başına son açılan dosyalar, hesap ve güç seçenekleri, sık kullanılanlar, son dosyalar, tüm uygulamalar, hızlı araçlar, saat, mini takvim, müzik denetimi, işlemci/bellek durumu, buzlu cam (boyut, ikonlar, konum, zemin, köşeler ve her bölüm özelleştirilir), günün ajandası ve güç düğmeleri. İstersen `Windows` tuşu da bunu açar (varsayılan kapalı).
-- **Komut kutusu:** uygulama ve dosya ara, hesap yap (`250*18%`), `hatırlat 18:30 spor`, `not …`, `yap …`, `bul …`, `ara …`, seçili dosyayı dönüştürme (`çevir png` / `jpg` / `pdf` / `küçült 1280` / `gif` / `böl` / `birleştir`)
-- **Pano geçmişi:** metin, bağlantı ve resim; sabitleme ve türe göre süzme.
-- **Raf:** dosyaları geçici olarak bırak, topluca taşı/kopyala, resimleri PNG/JPG'ye çevir (kalite ayarlı), küçült ya da PDF yap, videodan GIF çıkar, PDF birleştir ya da sayfalara böl.
-- Raf aktarımları arka planda çalışır; ilerleme, tahmini kalan süre ve iptal düğmesi gösterilir. Rafı kapatıp açınca aktarım sürer. İptalde tamamlananlar hedefte kalır, yarım dosya temizlenir. Var olan dosyalar korunur, hatalar **Ayrıntılar** düğmesinde listelenir.
-  Sembolik bağlantı veya junction içeren seçimler kopyalama sırasında hata olarak bildirilir.
-- **Duvar kâğıdı:** masaüstü simgelerinin arkasında durağan resim ya da hareketli (MP4, WebM, MOV, MKV, AVI, WMV, GIF, WebP, HTML) duvar kâğıdı; Wallpaper Engine'in video ve web projeleri de açılır ("scene" türü açılmaz); bir pencere ekranı kaplayınca durur Oynatılamayan video (ör. H.265) tek tıkla H.264 kopyaya dönüştürülür.
-- **İndirici:** bağlantıyı yapıştır, video kalitesi ya da MP3/M4A seç (yt-dlp, FFmpeg ve Deno ilk kullanımda iner; DRM korumalı yayınlar desteklenmez)
-- **İndirme düğmesi:** tarayıcıda video açıkken eklentisiz, yüzen "İndir" düğmesi (YouTube, Instagram, TikTok, X, Vimeo…)
-- **Tarayıcı eklentisi:** isteğe bağlı; gömülü oynatıcılar dahil videonun üstünde indirme düğmesi (İndirici penceresinden kurulur)
-- **Ekran araçları:** bölge görüntüsü, ekrandan yazı okuma (OCR), renk seçici, görüntü iğneleme.
-- **Space ile önizleme:** Explorer'da dosyayı açmadan içine bak.
-- **Üst panel:** Müzik, Takvim, Pano, Raf, Ekran görüntüleri, Programlar ve Denetim merkezi tek yerde.
-
-### 📊 Gün düzeni ve sistem
-- **Takvim:** hatırlatıcılar ve bir ya da birden çok salt okunur ICS bağlantısı (Google/Outlook), tek tıkla resmi tatiller, *Katıl* düğmesi, 10 dakika önce bildirim.
-- **Ekran süresi:** bugün ve son 7 gün, istersen program başına günlük hedef; veri yalnızca bilgisayarında.
-- **Programlar:** arka planda çalışanlar (süreç ağacı, bellek, işlemci, disk, ağ bağlantısı), kapatılabilen açılış programları, geri alınabilen tek tıkla optimizasyon ve kendi kuralların, onaylı kapatma.
-- **Bellek uyarısı:** arka plandaki bir program belirlediğin sınırı aşınca haber verir; kendiliğinden hiçbir şeyi kapatmaz.
-- **Sistem monitörü:** CPU, RAM, GPU ve ağ; işlemci ve ekran kartı sıcaklığı (ekran kartı için NVIDIA; işlemci sıcaklığını her bilgisayar vermez).
-- Mola, su ve düşük pil uyarıları.
-
-### 🎨 Kişiselleştirme
-Koyu ya da açık tema, vurgu ve kart rengi (özel renk dahil), üst çubuk/Dock zemini, köşe yuvarlaklığı, yazı tipi, boyut, saydamlık.
-
-## Klavye kısayolları
-
-Aşağıdakiler varsayılanlar; `Ctrl+Alt` kısayollarını **Widget paneli → Kısayollar** sekmesinden kendine göre değiştirebilir ya da kapatabilirsin.
-
-| Kısayol | İşlev |
+| Yapmak istediğin | Kullanacağın araç |
 |---|---|
-| `Ctrl+Alt+B` | Başlat paneli (istenirse `Windows` tuşu) |
-| `Ctrl+Alt+P` | Üst panel |
-| `Ctrl+Alt+K` | Komut kutusu |
-| `Ctrl+Alt+V` | Pano geçmişi |
-| `Ctrl+Alt+R` | Raf |
-| `Ctrl+Alt+X` | Bölge ekran görüntüsü |
-| `Ctrl+Alt+O` | Ekrandaki yazıyı oku |
-| `Ctrl+Alt+U` | Öndeki pencereyi üstte sabitle |
-| `Ctrl+Alt+W` | Widget'ları gizle / göster |
-| `Space` | Explorer ya da masaüstünde dosya önizleme (`Esc` / `Space` kapatır, oklar gezer, `Enter` açar) |
-| `Tab` · `Ctrl+P` · `Ctrl+D` | Pano geçmişinde: tür değiştir · sabitle · sil |
+| Uygulama açmak, `250*18%` hesaplamak veya hatırlatıcı eklemek | **Komut kutusu** · `Ctrl+Alt+K` |
+| Daha önce kopyaladığın bir şeyi yeniden bulmak | **Pano geçmişi** · `Ctrl+Alt+V` |
+| Dosyaları taşımadan önce tek yerde toplamak | **Raf** · `Ctrl+Alt+R` |
+| Müzik, takvim, pano ve sistem araçları arasında geçmek | **Üst panel** · `Ctrl+Alt+P` |
+| Ekran görüntüsü almak veya ekrandaki yazıyı kopyalamak | **Ekran görüntüsü** · `Ctrl+Alt+X` / **OCR** · `Ctrl+Alt+O` |
+| Dosyayı açmadan içine bakmak | Gezgin'de veya masaüstünde seç, **Space**'e bas |
+| Düzenini görünür ve ulaşılabilir tutmak | **Widget'lar, Dock ve üst çubuk** |
 
-Başka bir uygulama aynı kısayolu kullanıyorsa o kısayol çalışmaz; durum günlük dosyasına yazılır.
+Kısayollar **Widget paneli → Kısayollar** bölümünden değiştirilebilir veya kapatılabilir. Bazı özellikler uygun Windows dil desteği, donanım veya bağlı hizmet gerektirir; ayrıntılar [özellik rehberinde](docs/FEATURES.tr.md).
 
-## Gizlilik ve ağ bağlantıları
+## İndir ve başla
 
-Ayarlar ve günlük `%AppData%\DeskWidgets\` altında tutulur. İnternete yalnızca şu işler için çıkılır:
+1. [Releases](https://github.com/cankumrulu/DeskWidgets/releases/latest) sayfasından **Windows x64 ZIP** paketini indir veya [doğrudan v0.2.3 bağlantısını](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.2.3/DeskWidgets-0.2.3-win-x64.zip) kullan. `DeskWidgets-…-win-x64.zip` dosyasını seç; **Source code** arşivi hazır uygulama değildir.
+2. **ZIP'in tamamını bir klasöre çıkar.** Kurulumu arşivin içinden çalıştırma.
+3. **`Kur.cmd` dosyasını aç.** Normal kurulum için yönetici izni veya ayrıca .NET kurulumu gerekmez.
 
-| Ne için | Nereye |
-|---|---|
-| Hava durumu | [Open-Meteo](https://open-meteo.com) (şehir adı / koordinat) |
-| Şarkı sözleri (açarsan) | [LRCLIB](https://lrclib.net) (şarkı ve sanatçı adı) |
-| Döviz | [Frankfurter](https://frankfurter.dev) |
-| Takvim (bağlarsan) | Verdiğin ICS adresi; resmi tatilleri gösterirsen `calendar.google.com` |
-| Claude limitleri | `api.anthropic.com`; Claude Code'un giriş belirteci yalnızca okunur, kaydedilmez |
-| Codex limitleri | Bilgisayarındaki Codex CLI üzerinden |
-| Komut kutusunda `ara …` | Tarayıcında Google araması |
-
-## Geliştiriciler için
+Uygulama `%LocalAppData%\Programs\DeskWidgets` altına kurulur. İlk kullanım turunu takip et; ardından widget panelinden yalnızca istediğin parçaları açık bırak. Güncellemeden önce aktarımların bitmesini bekleyip uygulamadan normal şekilde çık; ardından yeni paketi çıkarıp `Kur.cmd` dosyasını yeniden çalıştır. `Kaldir.cmd` uygulamayı kaldırır, kayıtlı ayarlarını korur.
 
 <details>
-<summary><b>Derleme, test, paketleme ve yeni widget ekleme</b></summary>
+<summary><b>Windows uyarı gösteriyorsa veya kurulum çalışmıyorsa</b></summary>
 
-### Derleme
+Uygulama henüz dijital olarak imzalı değil; Windows SmartScreen uyarı gösterebilir. Çalıştırmaya karar vermeden önce paketi bu deponun resmi Releases sayfasından indirdiğini kontrol et. Devam etmeyi seçersen **Ek bilgi → Yine de çalıştır** seçeneği görünebilir. Windows güvenlik korumalarını kapatma.
 
-Gereksinim: Windows 10 1809+ ya da 11, [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-
-```powershell
-git clone https://github.com/cankumrulu/DeskWidgets.git
-cd DeskWidgets
-dotnet run --project src/DeskWidgets
-```
-
-Testler:
-
-```powershell
-dotnet run --project tests/DeskWidgets.Tests
-```
-
-### Dağıtım paketi
-
-```powershell
-.\publish.ps1
-```
-
-`publish\DeskWidgets.exe` (tek dosya, .NET gerektirmez) ve `publish\DeskWidgets-<sürüm>-win-x64.zip` oluşur. Kurulum betikleri `dist\` klasöründedir; uygulama `%LocalAppData%\Programs\DeskWidgets` altına kurulur.
-
-### Proje yapısı
-
-```
-src/DeskWidgets/
-├── App.xaml(.cs)   Başlangıç, tek örnek, kısayollar
-├── Core/           Widget altyapısı, ayarlar, tepsi, üst çubuk, paneller
-├── Dock/           Dock ve açık pencereler
-├── Tools/          Pano, raf, ekran araçları, ekran süresi, takvim verisi…
-├── Themes/         Ortak stiller
-└── Widgets/        Her widget kendi klasöründe
-```
-
-### Yeni widget eklemek
-
-1. `Widgets/Ornek/OrnekWidget.xaml` oluştur; kök eleman `core:WidgetBase`, içinde `<Border Style="{StaticResource WidgetCard}">`.
-2. Code-behind'da `WidgetBase`'den türet: zamanlayıcıları `OnStart()` / `OnStop()` içinde yönet, ayarlar için `GetSetting` / `SetSetting`, sağ tık menüsü için `GetMenuItems()`.
-3. `Core/WidgetRegistry.cs` dosyasına ekle:
-
-```csharp
-new WidgetDescriptor("ornek", "Örnek Widget", () => new OrnekWidget()),
-```
+`Kur.cmd`, `DeskWidgets.exe` dosyasını bulamıyorsa önce tüm dosyaları çıkar. Bir kısayol başka bir uygulamayla çakışıyorsa **Widget paneli → Kısayollar** üzerinden değiştir. Sorun sürerse Windows ve DeskWidgets sürümünü belirterek [kurulum sorunu bildir](https://github.com/cankumrulu/DeskWidgets/issues/new/choose).
 
 </details>
 
-## Lisans
+## Günlük araçların, tek çalışma alanında
 
-[MIT](LICENSE)
+<details open>
+<summary><b>Araçları keşfet</b></summary>
 
-### Ayar yedekleri
-Widget paneli → **Genel → Yedekleme ve geri yükleme** üzerinden Dock/Başlat, widget yerleşimi ve düzenler, görünüm/üst çubuk ve kısayolları ayrı ayrı dışa veya içe aktarabilirsin. Geri yükleme seçilen bölümleri uygulamak için DeskWidgets'i yeniden başlatır; diğer ayarlar, tur durumu ve yeni yerleşimde bulunmayan widget içerikleri korunur.
+- **Widget'lar:** saat/tarih, hava, müzik ve şarkı sözleri, CPU/RAM, not, yapılacaklar, zamanlayıcı/Pomodoro, hızlı başlat, pano, döviz ve masaüstü dosya düzenleme.
+- **Dock ve Başlat paneli:** sabitlenen uygulamalar, pencere önizlemeleri, arama, uygulama grupları ve isteğe bağlı görev çubuğu/Windows tuşu entegrasyonu.
+- **Ekran ve dosya araçları:** ekran görüntüsü, OCR, renk seçici, ekran parçası iğneleme, Space önizleme, resim dönüştürme ve PDF araçları.
+- **Günlük görünüm:** takvim bağlantıları, hatırlatıcılar, ekran süresi hedefleri, çalışan uygulamalar ve başlangıç yönetimi.
+- **Kişiselleştirme:** koyu/açık görünüm, özel vurgu ve kart renkleri, yazı tipi, boyut, saydamlık ve kaydedilen düzenler.
+- **İsteğe bağlı ek araçlar:** duvar kâğıtları, desteklenen video/ses indirmeleri ve tarayıcı eklentisi. Yalnızca indirme hakkın olan içerikleri kaydet.
 
-Otomatik yedekleme varsayılan açıktır: ayarlar kaydedilirken günde bir yedek oluşturur, son 10 günlük dosyayı `%AppData%\DeskWidgets\backups` altında tutar. Geri yüklemeden önce değişecek bölümlerin geri dönüş yedeği ayrıca oluşturulur; bunlar otomatik silinmez. Yedekler okunabilir JSON'dur. Gizli takvim adresleri ve kişisel içerikler (notlar, görevler, widget içerikleri, raf yolları, hatırlatıcılar) dışa ve içe aktarımda ayrı, varsayılan kapalı seçeneklerdir. Dock dosya/uygulama yollarını içerir. Pano, kullanım geçmişi, CLI giriş bilgileri ve gerçek kullanıcı dosyaları yedeğe dahil edilmez. İçe aktarımın 8 MB sınırı vardır; bozuk dosyalar, desteklenmeyen sürümler ve çakışan kısayollar mevcut ayarları değiştirmeden reddedilir.
+[Tüm özellikler ve gizlilik ayrıntıları →](docs/FEATURES.tr.md)
 
-### Dock davranışı
-Dock simgesine sağ tık → **Dock ayarları…** veya Widget paneli → **Genel → Dock davranışı** üzerinden ikon büyümesini, görünme/gizlenme gecikmelerini ve alt kenar boşluğunu değiştirebilirsin. Ayarlar anında uygulanır ve yedeklere dahil edilir. Büyütmeyi kapatmak sıçrama ve kayma animasyonlarını kapatmaz. Gecikmeler otomatik gizleme açıkken geçerlidir; menü, sürükleme, önizleme ve tur sırasında Dock görünür kalır.
+</details>
 
-**Sabitlenmemiş arka plan uygulamalarını göster** seçeneği kapatıldığında penceresi olmayan simgeler gizlenir; süreçler kapatılmaz. Sabitlenmiş uygulamalar ve çalışma göstergeleri korunur. Davranışı sıfırlama düğmesi yalnızca bu beş tercihi geri alır. Eski ayar dosyalarında önceki davranış korunur; eski yedekler yeni tercihleri sıfırlamaz. Windows 10 için ek sistem API'si veya bağımlılık gerekmez.
+### Kaynak kod / main: yeni çalışma alanı özellikleri
 
-### Komut kutusu: favoriler ve kişisel komutlar
-Komut kutusunu açınca favoriler ve son kullanılanlar görünür. Uygulama/dosya/klasör sonuçlarını ve uygun yerleşik komutları yıldız düğmesi veya **Ctrl+D** ile favorile; Enter ya da tıklamayla aç. Örnek satırlar önce metni arama alanına taşır.
+Bunlar güncel **0.3.0 kaynak kodunda** hazır; **v0.2.3 indirme paketinde bulunmuyor**:
 
-**Komutlarım** ekranında bir ad belirleyip uygulama listesinden, program dosyasından veya klasörden hedef ekle. Tek hedef takma ad, birden çok hedef birlikte açma komutudur; örneğin `çalışma` adıyla editörünü ve proje klasörünü açabilirsin. Kaydetme veya arama hedefleri başlatmaz. Uygulamalar yalnızca komutu çalıştırınca sırayla açılır; açılamayan hedefler bildirilir ve diğerleri denenir. Hedeflere kabuk komut satırı/argüman eklenmez; kayıtlar düzenlenebilir veya silinebilir.
+| Yenilik | Ne işine yarar? |
+|---|---|
+| Ekrana göre yerleşim | Dock ve üst çubuğa ayrı ekran seç; ekran çıkarılmasına ve DPI ölçeğine göre yerleşimi koru |
+| Raf ilerleme ve iptal desteği | Aktarımı, kalan süreyi ve hataları gör; gerektiğinde iptal et |
+| Ayar yedekleri | Seçtiğin ayarları dışa aktar; otomatik yerel yedekleri ve önceki düzenini geri yükle |
+| Dock davranış ayarları | Büyümeyi, gecikmeleri ve alt boşluğu ayarla; arka plan uygulamalarını ayırt et |
+| Kişisel komutlar | Favoriler, son kullanılanlar, takma adlar ve uygulama/klasör açılış grupları oluştur |
+| Uyarlanan üst çubuk ve kota kartları | Taşma menüsünden araçlara ulaş; Claude/Codex bağlantısını ve yenilenme saatini gör |
+| Pano gizlilik kontrolleri | Saklama sınırları ve hariç uygulamalar seç; kalıcı sabitleri istersen Windows hesabına bağlı şifreli sakla |
 
-12 favori, son 12 kullanım ve her birinde en fazla 12 hedef bulunan 50 kişisel komut saklanır. Son kullanılanları **Komutlarım** ekranından durdurabilir veya temizleyebilirsin. Arama, not, hatırlatıcı, hesaplama ve pano metinleri geçmişe yazılmaz. Geçmiş yalnızca bu bilgisayarda tutulur ve yedeklere girmez; favoriler ve kişisel komutlar yalnızca **kişisel içerikler** seçilerek dışa/içe aktarılır. Windows 10 için mevcut WPF/kabuk altyapısı kullanılır; ek bağımlılık yoktur.
+[Değişiklikler ve yayın durumu](CHANGELOG.md) · [Güncel kaynağı derle](CONTRIBUTING.md#build-and-test) · [Sonraki adımlar](ROADMAP.md)
 
-### Üst çubuk: dar alan ve kota bağlantıları
-Alan daralınca üst çubuk önce başlık, müzik, saat ve kota metinlerini kısaltır; yine sığmayan öğeler **⋯ → Diğer öğeler** menüsüne geçer. Menüdeki düğmeler aynı işlemleri yapar; ekran genişleyince öğeler geri gelir. Ayarlardan gizlediğin öğeler bu menüye eklenmez ve görünürlük tercihlerin değişmez. Kısaltılan haftalık yüzdeler kota ayrıntı kartında görünmeye devam eder.
+## Kontrol sende
 
-Claude/Codex göstergeleri belirsiz yıldız yerine **giriş yap**, **yenileniyor**, **bekle**, **bağlantı yok** veya **eski veri** açıklaması gösterir. Ayrıntı kartında bağlı/güncel durum, son başarılı veri zamanı, yenilenme saatleri ve varsa yeniden deneme saati bulunur. **Şimdi yenile** yalnızca seçilen sağlayıcıyı sorgular; diğer sağlayıcı meşgul gösterilmez. Sunucu bekleme süresi korunur ve aynı sorgu üst üste başlatılmaz. Claude model isteği göndermeden, Codex CLI arka planda çalışarak güncellenir. Windows 10 için ek bağımlılık veya Windows 11'e özgü API kullanılmaz.
+- **Parçaları ayrı kapatabilirsin.** Widget kaldırıldığında o widget durur; Dock ve üst çubuk tepsi menüsünden yönetilir. Pano kaydı, ekran süresi ve Space önizleme ayrı kapatılır.
+- **Çalışma alanı verilerin bilgisayarında kalır.** Ayarlar ve yerel kayıtlar bilgisayarında saklanır. Pano varsayılan olarak bellektedir; isteğe bağlı şifreli kalıcı sabitler **Kaynak kod / main** özelliğidir.
+- **Çevrimiçi özelliklerin amacı belli.** Hava, şarkı sözü, döviz, takvim, kota sorgusu, web araması ve isteğe bağlı indirme araçları ilgili hizmetlerle bağlantı kurar. [Adresler ve ayrıntılar](docs/FEATURES.tr.md#gizlilik-ve-ağ-bağlantıları).
+- **Mevcut düzenini koruyabilirsin.** Önce birkaç özelliği aç, işine yarayanları kullanmaya devam et.
 
-### Pano geçmişi: kalıcı sabitler, sınırlar ve gizlilik
-Widget paneli → **Genel → Pano gizliliği ve saklama sınırları** veya pano geçmişindeki **Gizlilik ve sınırlar** düğmesini aç. Varsayılan geçmiş sabitler dahil yalnızca bellekte tutulur. **Sabitleri uygulama kapandıktan sonra da koru** seçilip **Uygula** denirse yalnızca sabitlenen metin, bağlantı ve resimler `%AppData%\DeskWidgets\clipboard-pins.bin` dosyasına Windows DPAPI ile, mevcut Windows hesabına bağlı şifreli olarak yazılır. Sabitlenmemiş içerik diske yazılmaz. Bu seçeneği kapatmak dosyayı siler, o oturumdaki sabitleri bellekte bırakır. İçerikler ve kalıcılık tercihleri ayar yedeklerine dahil edilmez. Okunamayan dosya korunur; yeni sabit onun üzerine yazılmaz.
+## Kısa cevaplar
 
-Metin/bağlantı, resim ve sabit sayısı sınırları seçilebilir. Varsayılanlar 30 sabitsiz metin/bağlantı, 5 sabitsiz resim ve 20 sabittir. En fazla 5 resim sabitlenebilir; kalıcı resim başına 2 MB ve toplam kalıcı içerik 12 MB sınırı vardır. Sabitsiz kayıtlar oturum boyunca veya 15 dakika / 1 saat / 1 gün / 7 gün saklanabilir; süre kontrolü yaklaşık dakikada birdir, sabitler süre sınırından etkilenmez. Normal geçmiş temizleme sabitleri korur; **Tüm geçmişi ve kalıcı sabitleri temizle** onayı hepsini kaldırır. Windows'un mevcut panosu değiştirilmez.
+**Uygulama İngilizce mi?** Henüz değil. Belgeler iki dilde; uygulamanın arayüzü ve kurulum dosyalarının adları Türkçe.
 
-Kayıt duraklatılabilir; metin, bağlantı ve resim ayrı kapatılabilir. İşlem adlarıyla uygulamalar hariç tutulabilir ve kaynağı bilinmeyenlerin alınmaması seçilebilir. Kaynak tespiti pano sahibine dayanır, her uygulamada belirlenemeyebilir. Ayarlar uygulandığında kapatılan türlerin ve dışlanan kaynakların mevcut kayıtları da kaldırılır; buna sabitler dahildir. Parola yöneticilerinin geçmişten hariç tutma işaretlerine daima uyulur; gizli içerik tahmin edilmeye çalışılmaz. Masaüstü widget'ı ile panel aynı ortak geçmişi ve gizlilik kurallarını kullanır. Ek NuGet bağımlılığı veya Windows 11'e özgü API yoktur; Windows 10'daki pano dinleyicisi ve DPAPI kullanılır.
+**Hangi Windows sürümleri?** Proje Windows 10 1809+ ve Windows 11'i hedefler. Hazır paket **x64** mimarisindedir. Yeni kaynak geliştirmeleri için fiziksel Windows 10 ve karma DPI/çoklu monitör kontrolleri henüz tamamlanmadı.
+
+**Claude veya Codex zorunlu mu?** Hayır. Kota göstergeleri isteğe bağlıdır; ilgili uyumlu CLI ve oturum gerekir. Diğer araçlar bunlar olmadan kullanılabilir.
+
+**Windows görev çubuğunu değiştirmek zorunda mıyım?** Hayır. Gizleme seçeneğini açmadığın sürece mevcut görev çubuğunla birlikte kullanabilirsin.
+
+**Ne kadar RAM harcar?** Açtığın bileşenlere ve içeriğe bağlıdır; her bilgisayar için tek bir RAM/CPU değeri vaat etmiyoruz. Kullanmadığın bileşenleri kapatabilirsin. Katkıda bulunmak istersen [ölçüm rehberi](docs/ASSET_GUIDE.md) mevcut.
+
+## DeskWidgets'in büyümesine katkı sağla
+
+Masaüstünü daha kullanışlı hale getiriyorsa **[depoya yıldız ver](https://github.com/cankumrulu/DeskWidgets)**; daha fazla kişinin keşfetmesine yardımcı ol. İndirme bağlantısını işine yarayacak biriyle paylaş, [tekrarlanabilir bir hata bildir](https://github.com/cankumrulu/DeskWidgets/issues/new/choose) veya [iyileştirmek istediğin bir iş akışını öner](https://github.com/cankumrulu/DeskWidgets/issues/new/choose).
+
+## Geliştiriciler için
+
+**C# / WPF / .NET 8**. Güncel kaynakta **407 otomatik kontrol** ve ilgili WPF akışları geçti; bu, her donanım/Windows birleşiminin doğrulandığı anlamına gelmez. [Derleme ve katkı rehberi](CONTRIBUTING.md), [sürüm değişiklikleri](CHANGELOG.md) ve [yol haritası](ROADMAP.md) üzerinden devam edebilirsin.
+
+**Lisans:** [MIT](LICENSE). Birlikte kullanılan kütüphanelerin, [GuideLine.WPF](src/ThirdParty/GuideLine/LICENSE) dahil, kendi lisansları geçerlidir.

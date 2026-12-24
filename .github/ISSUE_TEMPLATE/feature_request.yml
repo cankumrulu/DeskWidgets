@@ -1,0 +1,26 @@
+name: Feature request / Özellik önerisi
+description: Share a workflow you want to improve. / İyileştirmek istediğin iş akışını paylaş.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: "English or Turkish is welcome. Please check the roadmap first. / Türkçe veya İngilizce yazabilirsin. Önce yol haritasına göz at."
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What are you trying to do? / Ne yapmaya çalışıyorsun?
+      description: Describe the task and the part that slows you down. / Görevini ve seni yavaşlatan kısmı anlat.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea / Önerin
+      description: How could DeskWidgets help? / DeskWidgets nasıl yardımcı olabilir?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or examples / Alternatifler veya örnekler
+      description: Optional. Avoid private data. / İsteğe bağlı; kişisel veri ekleme.

@@ -1,0 +1,46 @@
+name: Bug report / Hata bildirimi
+description: Tell us what failed and how to reproduce it. / Sorunu ve tekrar adımlarını paylaş.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Turkish are welcome. / Türkçe veya İngilizce yazabilirsin.
+        Do not include clipboard contents, private calendar URLs, tokens or personal data.
+        Pano içerikleri, gizli takvim adresleri, belirteçler ve kişisel bilgiler ekleme.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened? / Ne oldu?
+      description: What did you expect instead? / Ne olmasını bekliyordun?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Tekrarlama adımları
+      placeholder: |
+        1. Open / Aç...
+        2. Click / Tıkla...
+        3. The problem appears / Sorun oluşur...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: DeskWidgets version or commit / Sürüm veya commit
+      placeholder: "e.g. 0.2.3 ZIP or 0.3.0 source / ör. 0.2.3 ZIP veya 0.3.0 kaynak"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version / Windows sürümü
+      placeholder: "Windows 10 / Windows 11; build if known / biliyorsan yapı numarası"
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Optional details / İsteğe bağlı ayrıntılar
+      description: For display issues, add monitor count and scaling. Remove personal information from screenshots and logs. / Görünüm sorununda ekran sayısı ve ölçeği ekle; günlük ve görüntülerden kişisel bilgileri çıkar.

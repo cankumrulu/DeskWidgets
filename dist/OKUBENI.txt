@@ -1,16 +1,37 @@
-﻿DeskWidgets
+DeskWidgets 0.3.0
+Windows x64 | Windows 10 1809+ / Windows 11
 
-Kurulum
-1. Zip dosyasını bir klasöre çıkar.
-2. Kur.cmd dosyasına çift tıkla.
-Windows "bilinmeyen yayıncı" uyarısı gösterirse: "Ek bilgi" > "Yine de çalıştır".
-(Uygulama henüz dijital olarak imzalı değil.)
+TÜRKÇE
+1. ZIP'in tamamını bir klasöre çıkar.
+2. Kur.cmd dosyasını aç. Normal kurulum için yönetici izni gerekmez.
+3. İlk kullanım turunu takip et; yalnızca istediğin bileşenleri açık bırak.
 
-Ayrıca bir şey indirmen gerekmez: .NET dahil her şey DeskWidgets.exe'nin içinde.
-Yalnızca İndirici, ilk kullanımda yt-dlp, FFmpeg ve Deno araçlarını kendisi indirir.
-Kurmadan denemek istersen DeskWidgets.exe'ye çift tıklaman yeter.
+Güncellemeden önce aktarımların bitmesini bekle ve DeskWidgets uygulamasından normal şekilde çık.
+Güncellemede kayıtlı ayarlar korunur. Kurmadan denemek için DeskWidgets.exe açılabilir.
+.NET pakete dahildir. İndirici isteğe bağlıdır; ilk kullanımda resmi kaynaklardan ek araçları indirir.
+Uygulama henüz dijital imzalı değildir. Windows uyarırsa paketin resmi GitHub deposundan geldiğini kontrol et.
+Devam etmeye karar verirsen "Ek bilgi > Yine de çalıştır" seçeneği görünebilir. Windows güvenliğini kapatma.
 
-Gereksinim: Windows 10 (1809) veya üstü, 64 bit.
-Claude ve Codex limit göstergeleri yalnızca bu araçların komut satırı sürümü kuruluysa dolar.
+Arayüz Türkçe, belgeler İngilizce/Türkçe. Claude/Codex göstergeleri ilgili CLI ve oturumu gerektirir.
+Pano geçmişi varsayılan bellektedir. Kalıcı sabitler isteğe bağlıdır ve Windows hesabına bağlı şifreli saklanır.
+Kaldir.cmd uygulamayı kaldırır; %AppData%\DeskWidgets altındaki ayarları ve varsa şifreli sabitleri korur.
+Pano kayıtlarını da silmek istersen kaldırmadan önce uygulama içindeki pano gizlilik ekranından temizle.
 
-Kaldırmak için Kaldir.cmd. Ayarların %AppData%\DeskWidgets klasöründe kalır.
+ENGLISH
+1. Extract the entire ZIP to a folder.
+2. Open Kur.cmd. Normal installation does not require administrator rights.
+3. Follow the first-run tour and enable only the components you need.
+
+Before updating, let transfers finish and exit DeskWidgets normally. Saved settings are preserved.
+You can also open DeskWidgets.exe to try it without installing. .NET is bundled.
+The optional downloader obtains additional tools from their official sources on first use.
+This executable is unsigned. If Windows warns you, verify the ZIP came from the official GitHub repository.
+If you choose to proceed, Windows may offer "More info > Run anyway". Do not disable Windows security.
+
+The application UI is Turkish; documentation is English/Turkish. Quota indicators require compatible signed-in CLIs.
+Clipboard history is memory-only by default. Persistent pins are opt-in and encrypted for the current Windows account.
+Kaldir.cmd uninstalls the application but retains settings and any encrypted pins in %AppData%\DeskWidgets.
+To remove clipboard records too, clear them from the app's clipboard privacy settings before uninstalling.
+
+Official repository / Resmi depo:
+https://github.com/cankumrulu/DeskWidgets

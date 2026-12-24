@@ -1,6 +1,8 @@
 # Görsel rehberi
 
-README'ler iki dosya bekliyor. Adlar birebir aynı olmalı:
+README'lerdeki gerçek arayüz görüntüleri `docs/screenshots/calendar.png` ve `docs/screenshots/command-palette.png` dosyalarıdır. WPF deneme akışından, örnek verilerle alınmıştır; kişisel veri içermez. Favori/grup görüntüsü 0.3.0 kaynak sürümündendir; görüntüler yeniden çizilmemiştir.
+
+Ek bir demo ve paylaşım kartı için aşağıdaki adlar kullanılabilir. Mevcut olmayan demo dosyaları README'ye eklenmez:
 
 | Dosya | Boyut | Nerede görünür |
 |---|---|---|
@@ -12,7 +14,7 @@ README'ler iki dosya bekliyor. Adlar birebir aynı olmalı:
 - Kişisel her şeyi kapat: mesajlaşma uygulamaları, e-posta, tarayıcı sekmeleri, bildirimler (Windows "Rahatsız etmeyin").
 - Takvim bağlantını, Claude/Codex limit yazılarını (Widget paneli → Genel → Üst çubukta göster) ve pano geçmişindeki eski kayıtları gizle ya da temizle.
 - Sade, koyu bir duvar kâğıdı seç. Vurgu rengini `#1DB954` yap.
-- Masaüstünde 3 widget bırak: Saat, Hava Durumu, Şu An Çalan. Telifsiz bir parça çal.
+- Masaüstünde 3 widget bırak: Saat, Hava Durumu, Şu An Çalan. Örnek veriler kullan; ses veya müzik ekleme.
 - Deneme için bir klasöre adı zararsız 3 dosya koy (bir resim, bir metin, bir PDF).
 
 ## 10 saniyelik demo senaryosu

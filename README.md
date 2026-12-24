@@ -1,212 +1,142 @@
 <div align="center">
 
-**English** | [Türkçe](README.tr.md)
-
-<img src="docs/social-preview.png" alt="DeskWidgets" width="720">
+**English** · [Türkçe](README.tr.md)
 
 # DeskWidgets
 
-**Widgets, a top bar, a Dock and everyday tools for your Windows desktop. Turn on only what you want.**
+### Make your Windows desktop work for you.
 
+Launch apps. Find copied text. Move files. See what matters.<br>
+**Widgets, a Dock, a top bar and everyday tools — use only the parts you need.**
+
+[![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)](#download-and-get-started)
 [![Latest release](https://img.shields.io/github/v/release/cankumrulu/DeskWidgets)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/cankumrulu/DeskWidgets/total)](https://github.com/cankumrulu/DeskWidgets/releases)
-![Platform](https://img.shields.io/badge/Windows-10%201809%2B%20%7C%2011-0078D4)
-![.NET 8](https://img.shields.io/badge/.NET-8-512BD4)
-[![License: MIT](https://img.shields.io/github/license/cankumrulu/DeskWidgets)](LICENSE)
+[![Source version](https://img.shields.io/badge/Source-0.3.0-512BD4)](CHANGELOG.md#unreleased)
+[![MIT license](https://img.shields.io/badge/License-MIT-1DB954)](LICENSE)
+[![Built with WPF](https://img.shields.io/badge/Built%20with-WPF%20%2F%20.NET%208-512BD4)](#for-developers)
 
-[![Download for Windows](https://img.shields.io/badge/%E2%AC%87%20Download%20for%20Windows-1DB954?style=for-the-badge)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
+[![Download for Windows](https://img.shields.io/badge/Download%20for%20Windows-x64%20ZIP-1DB954?style=for-the-badge)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
 
-<!-- Add docs/preview.gif, then remove the comment marks around the image below. See docs/ASSET_GUIDE.md -->
-<!-- <img src="docs/preview.gif" alt="DeskWidgets demo" width="800"> -->
+[Direct ZIP · v0.2.3](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.2.3/DeskWidgets-0.2.3-win-x64.zip) · [Release notes](https://github.com/cankumrulu/DeskWidgets/releases/latest) · [Report a bug](https://github.com/cankumrulu/DeskWidgets/issues/new/choose)
+
+Free and open source · Windows 10/11 · .NET included in the download<br>
+**App interface: Turkish. Documentation: English and Turkish.**
 
 </div>
 
-> **Note:** the app's interface is currently **Turkish only**. Menu names below are given as they appear on screen.
+> **Download or source?** The published Windows ZIP is **v0.2.3**. The current `main` source is being prepared as **0.3.0**; those improvements are labelled **Source / main** below and require building from source until a new Windows package is published. [See what changed →](CHANGELOG.md#unreleased)
 
-## Install
+## Take a look
 
-1. Download `DeskWidgets-<version>-win-x64.zip` from the [latest release](https://github.com/cankumrulu/DeskWidgets/releases/latest).
-2. Extract it to a folder.
-3. Double-click `Kur.cmd` (install).
+Actual WPF interface, with example data. These previews are from the current source; the app's on-screen labels are Turkish.
 
-No administrator rights needed; everything, including .NET, is inside the exe. The exe is not code-signed yet, so Windows SmartScreen may warn you: **More info → Run anyway**. `Kaldir.cmd` uninstalls and keeps your settings.
+<table>
+<tr>
+<td width="50%" valign="top"><b>Keep your day in view</b><br><br><img src="docs/screenshots/calendar.png" alt="DeskWidgets calendar panel with month view, reminders and calendar connection controls" width="420"></td>
+<td width="50%" valign="top"><b>Reach tools from the keyboard</b><br><br><img src="docs/screenshots/command-palette.png" alt="DeskWidgets command box showing a sample favorite, launch group, calculator and quick commands" width="420"><br><sub>Favorites and launch groups shown here are Source / main features.</sub></td>
+</tr>
+</table>
 
-## Run only the parts you need
+## Why try DeskWidgets?
 
-DeskWidgets is not one monolithic block. Switch parts off from the tray menu or the widget panel (*Widget paneli*):
+Your clock, music, notes, copied items and quick tools do not need to live behind a collection of separate windows. DeskWidgets puts them on your desktop and within a keyboard shortcut.
 
-| Part | How to turn it off | What happens |
-|---|---|---|
-| Top bar | Tray menu → *Üst çubuk* | Its window and timers close |
-| Dock | Tray menu → *Dock* | Its window and timers close |
-| Individual widgets | Right-click the widget → remove | The widget stops; its content returns if you add it again |
-| Clipboard history | Widget panel → *Genel* | New copies are not recorded |
-| Space preview | Tray menu → *Space ile önizleme* | Space behaves as usual |
-| Screen time | Tray menu → *Ekran süresini kaydet* | Tracking stops |
+- **Make your desktop useful.** Keep time, weather, media controls, notes, tasks and system information in view.
+- **Reach everyday tools faster.** Launch an app, calculate a number, capture part of the screen or grab text with OCR.
+- **Keep files moving.** Drop files onto a temporary Shelf, then copy, move, preview or convert them.
+- **Make it your own.** Choose colours, fonts, opacity and layouts. Keep the Dock, use just widgets, or turn individual parts off.
+- **See what is happening.** Check running apps, screen time and Claude/Codex quota information from one workspace.
 
-**Idle resource use:** `~220–270 MB private memory, under 1% CPU`
-<!--
-MEASURE and replace X: use the release exe (publish\DeskWidgets.exe or the installed one, not a Debug build),
-5 minutes after start, with no panel open. Task Manager → Details → "Memory (active private working set)";
-watch CPU for 1 minute. State which parts were on (e.g. "top bar + Dock + 3 widgets").
--->
+**A good fit if you** customise your desktop, switch between apps all day, work with copied text and files, or prefer keyboard shortcuts to hunting through menus.
 
-## Features
+## What can you do with it?
 
-### 🧩 Desktop widgets
-Clock & date · Weather · Now playing (seek, volume, lyrics) · CPU / RAM · To-do · Sticky note · Timer (Pomodoro) · Quick launch · Clipboard history · Currency (to Turkish lira) · Cleaning robot
-
-- Drag and snap to edges, lock positions, save layouts (widget positions and colours) and switch between them. Widgets stay visible on `Win+D`.
-- The **cleaning robot** sorts desktop files by type into a `_Toplananlar` folder. It asks first, never deletes or overwrites, and the last run can be undone.
-
-### 🖥️ Top bar and Dock
-- Active app and window menu, media controls, weather, CPU/RAM, volume, battery, clock and calendar.
-- Dock with live window previews, drag to reorder, Recycle Bin, and optional hiding of the Windows taskbar.
-- Choose separate Dock and top-bar monitors in **Widget paneli → Genel**. The combined panel opens on the initiating application's screen. Disconnecting a selected monitor temporarily moves the Dock and top bar to the primary screen; reconnecting restores the selection.
-- **Claude Code and Codex usage limits** (if you are signed in to those CLIs).
-
-### ⚡ Quick tools
-- **Start panel:** search (apps, files, Windows settings, run commands), pinned apps, folders and files with groups (drag one tile onto another to group, onto its edge to reorder), recently added apps, per-app recent files (jump lists), account and power options, frequently used apps, recent files, all apps, quick tools, clock, mini calendar, media controls, CPU/RAM status, frosted glass (size, icons, position, background, corners and every section are customisable), today's agenda and power buttons. It can take over the `Windows` key (off by default).
-- **Command box:** find apps and files, calculate (`250*18%`), set reminders (`hatırlat 18:30 spor`), add notes (`not …`) and tasks (`yap …`), find files (`bul …`), search the web (`ara …`), convert the selected files (`çevir png` / `jpg` / `pdf` / `küçült 1280` / `gif` / `böl` / `birleştir`). Command words are Turkish.
-- **Clipboard history:** text, links and images; pin and filter by type.
-- **Shelf:** park files, move or copy them together, convert images to PNG/JPG (with a quality setting), shrink them or make a PDF, turn a video into a GIF, merge or split PDFs.
-- Shelf transfers run in the background with progress, an estimated time remaining and cancellation. Closing the Shelf keeps the transfer running. Cancelled transfers keep completed files and remove the unfinished file. Existing destinations are preserved under separate names, and errors are listed under **Ayrıntılar**.
-  Copying selections that contain symbolic links or junctions reports an error.
-- **Wallpapers:** static images plus animated ones (MP4, WebM, MOV, MKV, AVI, WMV, GIF, WebP, HTML) behind the desktop icons, including Wallpaper Engine video and web projects (not "scene" ones); playback pauses while a window covers the screen A video that will not play (e.g. H.265) can be converted to an H.264 copy in one click.
-- **Downloader:** paste a link, pick video quality or MP3/M4A (yt-dlp, FFmpeg and Deno are fetched on first use; DRM-protected streams are not supported)
-- **Download button:** a floating button while a video is open in your browser, no extension needed (YouTube, Instagram, TikTok, X, Vimeo…)
-- **Browser extension:** optional; a download button on top of videos, including embedded players (installed from the Downloader window)
-- **Screen tools:** region screenshot, text recognition (OCR), colour picker, pin a screen snippet.
-- **Space to preview:** peek into a file in Explorer without opening it.
-- **Top panel:** music, calendar, clipboard, shelf, screenshots, programs and control center in one place.
-
-### 📊 Daily routine and system
-- **Calendar:** reminders plus one or more read-only ICS feeds (Google/Outlook), Turkish public holidays with one click, a join button and a 10-minute heads-up.
-- **Screen time:** today and the last 7 days, with optional daily limits per app; data stays on your computer.
-- **Programs:** background processes (tree, memory, CPU, disk, network connections), startup apps you can switch off, one-click optimise with undo and your own rules, closing with confirmation.
-- **Memory alerts:** a heads-up when a background app passes the limit you set; it closes nothing on its own.
-- **System monitor:** CPU, RAM, GPU and network, with CPU and GPU temperatures (GPU needs NVIDIA; not every PC reports a CPU temperature).
-- Break, water and low-battery reminders.
-
-### 🎨 Personalisation
-Dark or light theme, accent and card colour (custom colours too), top bar/Dock background, corner radius, font, size and opacity.
-
-## Keyboard shortcuts
-
-These are the defaults; you can change or turn off any `Ctrl+Alt` shortcut in **Widget panel → Kısayollar** (Shortcuts).
-
-| Shortcut | Action |
+| When you want to… | Use… |
 |---|---|
-| `Ctrl+Alt+B` | Start panel (optionally the `Windows` key) |
-| `Ctrl+Alt+P` | Top panel |
-| `Ctrl+Alt+K` | Command box |
-| `Ctrl+Alt+V` | Clipboard history |
-| `Ctrl+Alt+R` | Shelf |
-| `Ctrl+Alt+X` | Region screenshot |
-| `Ctrl+Alt+O` | Read text from the screen |
-| `Ctrl+Alt+U` | Keep the foreground window on top |
-| `Ctrl+Alt+W` | Hide / show widgets |
-| `Space` | Preview a file in Explorer or on the desktop (`Esc` / `Space` closes, arrows browse, `Enter` opens) |
-| `Tab` · `Ctrl+P` · `Ctrl+D` | In clipboard history: change type · pin · delete |
+| Open an app, calculate `250*18%`, or set a reminder | **Command box** · `Ctrl+Alt+K` |
+| Find an earlier copy without copying it again | **Clipboard history** · `Ctrl+Alt+V` |
+| Collect files before moving them somewhere else | **Shelf** · `Ctrl+Alt+R` |
+| Switch between music, calendar, clipboard and system tools | **Top panel** · `Ctrl+Alt+P` |
+| Capture a region or copy text from the screen | **Screenshot** · `Ctrl+Alt+X` / **OCR** · `Ctrl+Alt+O` |
+| Look inside a file before opening it | Select it in Explorer or on the desktop, then press **Space** |
+| Keep your workspace visible and organised | **Desktop widgets, Dock and top bar** |
 
-If another app already owns a shortcut, that shortcut will not work; this is written to the log file.
+Shortcuts can be changed or disabled in **Widget paneli → Kısayollar**. Some capabilities need compatible Windows language support, hardware or connected services; see the [feature guide](docs/FEATURES.md).
 
-## Privacy and network access
+## Download and get started
 
-Settings and logs live in `%AppData%\DeskWidgets\`. The app goes online only for:
+1. **Get the Windows x64 ZIP** from [Releases](https://github.com/cankumrulu/DeskWidgets/releases/latest), or use the [direct v0.2.3 download](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.2.3/DeskWidgets-0.2.3-win-x64.zip). Choose the `DeskWidgets-…-win-x64.zip` asset, not GitHub's **Source code** archive.
+2. **Extract the entire ZIP** to a folder. Do not run the installer from inside the archive.
+3. **Open `Kur.cmd`** to install. No separate .NET installation or administrator rights are required for normal installation.
 
-| Purpose | Destination |
-|---|---|
-| Weather | [Open-Meteo](https://open-meteo.com) (city name / coordinates) |
-| Lyrics (if you open them) | [LRCLIB](https://lrclib.net) (track and artist name) |
-| Currency rates | [Frankfurter](https://frankfurter.dev) |
-| Calendar (if you connect one) | The ICS address you provide; `calendar.google.com` if you show public holidays |
-| Claude limits | `api.anthropic.com`; Claude Code's sign-in token is only read, never stored |
-| Codex limits | Through the Codex CLI on your computer |
-| `ara …` in the command box | A Google search in your browser |
-
-## For developers
+The app is installed under `%LocalAppData%\Programs\DeskWidgets`. Use the built-in tour, then open the widget panel and keep only what you want. Before updating, let transfers finish and exit DeskWidgets normally; then extract a newer release and run `Kur.cmd` again. `Kaldir.cmd` uninstalls the app and keeps saved settings.
 
 <details>
-<summary><b>Build, test, package and add a widget</b></summary>
+<summary><b>Windows shows a warning, or installation does not work?</b></summary>
 
-### Build
+The executable is not code-signed yet, so Windows SmartScreen may show a warning. Check that you downloaded the ZIP from this repository's official Releases page before deciding whether to run it. If you choose to continue, Windows may offer **More info → Run anyway**. Do not disable Windows security protections.
 
-Requirements: Windows 10 1809+ or 11, [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-
-```powershell
-git clone https://github.com/cankumrulu/DeskWidgets.git
-cd DeskWidgets
-dotnet run --project src/DeskWidgets
-```
-
-Tests:
-
-```powershell
-dotnet run --project tests/DeskWidgets.Tests
-```
-
-### Release package
-
-```powershell
-.\publish.ps1
-```
-
-Produces `publish\DeskWidgets.exe` (single file, no .NET required) and `publish\DeskWidgets-<version>-win-x64.zip`. Install scripts are in `dist\`; the app is installed to `%LocalAppData%\Programs\DeskWidgets`.
-
-### Project layout
-
-```
-src/DeskWidgets/
-├── App.xaml(.cs)   Startup, single instance, hotkeys
-├── Core/           Widget framework, settings, tray, top bar, panels
-├── Dock/           Dock and running windows
-├── Tools/          Clipboard, shelf, screen tools, screen time, calendar data…
-├── Themes/         Shared styles
-└── Widgets/        One folder per widget
-```
-
-### Adding a widget
-
-1. Create `Widgets/Sample/SampleWidget.xaml` with `core:WidgetBase` as the root and a `<Border Style="{StaticResource WidgetCard}">` inside.
-2. Derive from `WidgetBase` in code-behind: manage timers in `OnStart()` / `OnStop()`, use `GetSetting` / `SetSetting` for settings and override `GetMenuItems()` for the context menu.
-3. Register it in `Core/WidgetRegistry.cs`:
-
-```csharp
-new WidgetDescriptor("sample", "Sample Widget", () => new SampleWidget()),
-```
+If `Kur.cmd` cannot find `DeskWidgets.exe`, extract all files first. If a keyboard shortcut is taken by another app, change it in **Widget paneli → Kısayollar**. Still stuck? [Open an installation report](https://github.com/cankumrulu/DeskWidgets/issues/new/choose) with your Windows version and the release you downloaded.
 
 </details>
 
-## License
+## Your everyday toolbox
 
-[MIT](LICENSE)
+<details open>
+<summary><b>Explore the toolbox</b></summary>
 
-### Settings backups
-Open the widget panel → **General → Backup and restore** (shown as **Genel → Yedekleme ve geri yükleme**) to export or import Dock/Start, widget layouts and profiles, appearance/top bar, and shortcuts independently. Restoring restarts DeskWidgets, preserves unrelated settings and onboarding state, and keeps displaced widget content available for re-adding.
+- **Widgets:** clock/date, weather, music controls and lyrics, CPU/RAM, notes, to-do, timer/Pomodoro, quick launch, clipboard, currency and desktop file sorting.
+- **Dock and Start panel:** pinned apps, window previews, search, app groups and optional taskbar/Windows-key integration.
+- **Screen and file tools:** screenshot, OCR, colour picker, pinned screen snippets, Space preview, image conversion and PDF tools.
+- **Daily overview:** calendar connections, reminders, screen-time goals, running apps and startup management.
+- **Personalisation:** dark/light appearance, custom accent and card colours, fonts, size, opacity and saved layouts.
+- **Optional extras:** wallpapers, supported video/audio downloads and a browser extension. Only download content you are entitled to save.
 
-Automatic backups are enabled by default: saving settings creates at most one backup per day and retains ten daily files in `%AppData%\DeskWidgets\backups`. A separate rollback backup of the selected sections is saved before restoration and is not automatically deleted. Backups are readable JSON. Private calendar URLs and personal content (notes, tasks, widget content, shelf paths, reminders) require separate opt-in choices during both export and import. Dock entries include application/file paths. Clipboard contents, usage history, CLI credentials, and actual user files are never included. Imports are limited to 8 MB; invalid files, unsupported versions, and conflicting shortcuts are rejected without changing current settings.
+[Full feature and privacy guide →](docs/FEATURES.md)
 
-### Dock behavior
-Right-click a Dock app → **Dock ayarları…**, or open the widget panel → **Genel → Dock davranışı**, to adjust icon magnification, separate show/hide delays, and the bottom gap. Changes apply immediately and are included in settings backups. Disabling magnification preserves bounce and slide animations. Delays apply to automatic hiding; menus, dragging, previews, and onboarding keep the Dock visible.
+</details>
 
-Disabling **Sabitlenmemiş arka plan uygulamalarını göster** hides unpinned applications without visible windows; their processes keep running. Pinned applications retain their status indicators. Reset affects only these five behavior preferences. Existing settings preserve the previous behavior, and older backups do not reset the new preferences. The implementation uses the existing Windows 10-compatible WPF and native placement infrastructure with no additional dependencies.
+### Source / main: newer workspace improvements
 
-### Command palette: favorites and personal commands
-The empty command palette shows favorites and recent items. Use the star button or **Ctrl+D** to favorite an application, file/folder, or supported built-in command; press Enter or click to launch it. Example rows fill the query first.
+These are implemented in the **0.3.0 source**, **not in the v0.2.3 download**:
 
-Open **Komutlarım** to name a command and select applications, program files, or folders. One target creates an alias; multiple targets create a launch group. Saving or searching never launches targets. Running a group opens its targets in order, reports failures, and continues with the remaining targets. Command-line arguments are not supported. Personal commands can be edited or deleted.
+| Improvement | What it lets you do |
+|---|---|
+| Monitor-aware placement | Choose separate Dock/top-bar screens; handle disconnected monitors and DPI-aware placement |
+| Shelf progress and cancellation | Follow transfers, see remaining time, cancel and inspect errors |
+| Settings backups | Export selected settings, keep automatic local backups and restore a previous setup |
+| Dock behaviour controls | Adjust magnification, delays and bottom gap; distinguish background apps |
+| Personal command library | Use favorites, recent items, aliases and app/folder launch groups |
+| Adaptive top bar and quota cards | Reach overflow items; see Claude/Codex connection state and reset times |
+| Clipboard privacy controls | Choose retention and exclusions; opt into Windows-account-encrypted persistent pins |
 
-The library retains up to 12 favorites, 12 recent items, and 50 personal commands with up to 12 targets each. Recording can be disabled and history cleared from **Komutlarım**. Raw search, note, reminder, calculation, and clipboard text is not recorded. Recent items stay local and are excluded from backups; favorites and personal commands require the personal-content opt-in during both export and import. Existing Windows 10-compatible WPF and shell APIs are used without new dependencies.
+[Changes and release status](CHANGELOG.md) · [Build the current source](CONTRIBUTING.md#build-and-test) · [Planned next steps](ROADMAP.md)
 
-### Top bar: overflow and quota connection states
-When space is limited, the bar shortens title, media, clock, and quota text first. Remaining items move into **⋯ → Diğer öğeler**; their actions remain available and return to the bar when space expands. User-hidden items stay hidden and saved visibility preferences are unchanged. Weekly percentages remain available in the quota detail cards when the compact bar omits them.
+## You stay in control
 
-Claude/Codex display explicit sign-in, refreshing, waiting, connection-error, and stale-data states instead of an unexplained asterisk. Detail cards show connection/data freshness, the last successful update, quota reset times, and retry time when provided. Refresh acts on the selected provider independently, respects server cooldowns, and prevents overlapping requests. Claude refreshes without a model request; Codex queries its CLI in the background. No new dependencies or Windows 11-only APIs are required.
+- **Individual parts can be switched off.** Widget removal stops that widget; the tray menu controls the Dock and top bar. Clipboard recording, screen-time tracking and Space preview can be disabled separately.
+- **Your workspace data stays local.** Settings and local records live on your PC. Clipboard history is memory-only by default; optional encrypted pins are a **Source / main** feature.
+- **Online features have a purpose.** Weather, lyrics, currency, calendar feeds, quota checks, web searches and optional download tools contact their respective services. [See destinations and details](docs/FEATURES.md#privacy-and-network-access).
+- **Your existing tools can stay.** Enable a few DeskWidgets features first and decide what fits your workflow.
 
-### Clipboard history: persistent pins, retention, and privacy
-Open **Genel → Pano gizliliği ve saklama sınırları**, or **Gizlilik ve sınırlar** from clipboard history. The default remains memory-only, including pins. Opting into persistent pins and applying the setting stores only explicitly pinned text, links, and images in `%AppData%\DeskWidgets\clipboard-pins.bin`, encrypted with Windows DPAPI for the current Windows account. Unpinned content is never persisted. Disabling persistence deletes the file while keeping current-session pins in memory. Clipboard content and persistence preferences are excluded from settings backups. Unreadable stores are preserved instead of overwritten.
+## Quick answers
 
-Choose item counts and retention for unpinned entries. Defaults are 30 text/link entries, five images, and 20 pins. At most five images may be pinned; persistent images are limited to 2 MB each and persistent content to 12 MB total. Unpinned retention can be session-only, 15 minutes, one hour, one day, or seven days; expiry runs approximately once a minute. Pins do not expire. Normal clearing keeps pins; confirmed full clearing removes history and the persistent file without changing the Windows clipboard.
+**Is the application available in English?** Not yet. Both guides are bilingual, but the application UI and installer labels are currently Turkish. Key names such as `Kur.cmd` are kept unchanged in the English instructions.
 
-Recording can be paused. Text, links, and images can be disabled independently; applications can be excluded by process name, with an option to reject unknown sources. Source identification uses clipboard ownership and is not available for every application. Applying type/source exclusions also removes matching existing entries, including pins. Password-manager exclusion markers are always respected; secret content is not guessed. The desktop widget and panel share the same history and privacy rules. Windows 10 clipboard and DPAPI APIs are used without new dependencies or Windows 11-only features.
+**Which Windows versions are supported?** The project targets Windows 10 1809+ and Windows 11. The downloadable package is **x64**. Physical Windows 10 and mixed-DPI multi-monitor verification remain open for the newer source improvements.
+
+**Do I need Claude or Codex?** No. Their quota indicators are optional and need the corresponding compatible CLI and sign-in. The rest of DeskWidgets works without them.
+
+**Does it replace the Windows taskbar?** Only if you enable that option. You can use the Dock and widgets alongside your existing desktop setup.
+
+**How much memory does it use?** It depends on enabled components and content. We do not promise one RAM/CPU figure for every setup. Disable components you do not use; [measurement instructions](docs/ASSET_GUIDE.md) are available for contributors.
+
+## Help DeskWidgets grow
+
+If it makes your desktop more useful, **[give the repository a star](https://github.com/cankumrulu/DeskWidgets)** so more people can discover it. Share the release link with someone who would use it, [report a reproducible bug](https://github.com/cankumrulu/DeskWidgets/issues/new/choose), or [suggest a workflow](https://github.com/cankumrulu/DeskWidgets/issues/new/choose) you would like to improve.
+
+## For developers
+
+Native **C# / WPF / .NET 8**. The current source passed **407 automated checks**, plus targeted WPF flows; this does not imply every hardware/Windows combination has been tested. See [build and contribution instructions](CONTRIBUTING.md), [release/source changes](CHANGELOG.md) and the [roadmap](ROADMAP.md).
+
+**License:** [MIT](LICENSE). Bundled libraries retain their own licenses, including [GuideLine.WPF](src/ThirdParty/GuideLine/LICENSE).
