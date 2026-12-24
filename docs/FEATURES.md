@@ -2,7 +2,7 @@
 
 [English overview](../README.md) · [Türkçe rehber](FEATURES.tr.md)
 
-This guide describes the current `main` source. The published Windows package is [v0.2.3](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.2.3); see [Unreleased changes](../CHANGELOG.md#unreleased) for improvements that are not in that ZIP yet. The application interface is currently Turkish.
+This guide covers **0.3.0**, available as a [Windows x64 download](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.3.0). See the [changelog](../CHANGELOG.md). The application interface is currently Turkish.
 
 ## Run only the parts you need
 

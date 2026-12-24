@@ -2,7 +2,7 @@
 
 [English overview](README.md) · [Türkçe tanıtım](README.tr.md)
 
-## Implemented in the 0.3.0 source / 0.3.0 kaynağında hazır
+## Released in 0.3.0 / 0.3.0 ile yayımlandı
 
 - [x] Monitor selection and DPI-aware placement / Ekran seçimi ve DPI uyumlu yerleşim
 - [x] Shelf progress and cancellation / Raf ilerleme ve iptal desteği
@@ -12,7 +12,7 @@
 - [x] Top-bar overflow and clearer quota states / Üst çubuk taşması ve daha anlaşılır kota durumları
 - [x] Clipboard privacy, retention and optional encrypted pins / Pano gizliliği, saklama ve isteğe bağlı şifreli sabitler
 
-These need a new release package before they are available in the download. / İndirme paketine girmeleri için yeni bir sürümün yayımlanması gerekir. [Release status / Yayın durumu](CHANGELOG.md)
+Included in the Windows x64 download. / Windows x64 indirme paketine dahil. [Release status / Yayın durumu](CHANGELOG.md)
 
 ## Next / Sıradaki
 
@@ -24,6 +24,6 @@ These need a new release package before they are available in the download. / İ
 
 - English application UI / İngilizce uygulama arayüzü
 - Code signing for Windows releases / Windows sürümlerinin dijital imzalanması
-- A short, silent product demo with example data / Örnek verili, kısa ve sessiz ürün demosu
+- A full desktop walkthrough covering Dock and widgets / Dock ve widget’ları da kapsayan tam masaüstü demosu
 
 No delivery dates are promised here. Tell us about a concrete workflow through a [feature request](https://github.com/cankumrulu/DeskWidgets/issues/new/choose). / Burada teslim tarihi vaat edilmez. Somut bir iş akışını [özellik önerisiyle](https://github.com/cankumrulu/DeskWidgets/issues/new/choose) paylaşabilirsin.

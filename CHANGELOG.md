@@ -2,13 +2,9 @@
 
 [English](README.md) · [Türkçe](README.tr.md)
 
-## Unreleased
+## [0.3.0](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.3.0) — 2026-12-24
 
-### 0.3.0 — workspace improvements / çalışma alanı geliştirmeleri
-
-**Status / Durum:** the source version is 0.3.0. A Windows package is being prepared; no v0.3.0 GitHub Release has been published yet. The latest published download remains [v0.2.3](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.2.3).
-
-Kaynak sürümü 0.3.0. Windows paketi hazırlanıyor; henüz v0.3.0 GitHub Release'i yayımlanmadı. Son yayımlanan indirme paketi v0.2.3.
+**Available now / Yayımlandı:** Windows x64 package, English/Turkish release notes and SHA-256 checksums. / Windows x64 paketi, İngilizce/Türkçe sürüm notları ve SHA-256 özeti.
 
 | English | Türkçe |
 |---|---|

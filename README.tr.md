@@ -11,31 +11,39 @@ Uygulamalarını aç. Kopyaladığını bul. Dosyalarını taşı. Önemli bilgi
 
 [![Windows 10 ve 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
 [![Son sürüm](https://img.shields.io/github/v/release/cankumrulu/DeskWidgets)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
-[![Kaynak sürümü](https://img.shields.io/badge/Kaynak-0.3.0-512BD4)](CHANGELOG.md#unreleased)
 [![MIT lisansı](https://img.shields.io/badge/Lisans-MIT-1DB954)](LICENSE)
 [![WPF ile geliştirildi](https://img.shields.io/badge/WPF-.NET%208-512BD4)](#geliştiriciler-için)
 
 [![Windows için indir](https://img.shields.io/badge/Windows%20i%C3%A7in%20indir-x64%20ZIP-1DB954?style=for-the-badge)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
 
-[Doğrudan ZIP · v0.2.3](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.2.3/DeskWidgets-0.2.3-win-x64.zip) · [Sürüm notları](https://github.com/cankumrulu/DeskWidgets/releases/latest) · [Hata bildir](https://github.com/cankumrulu/DeskWidgets/issues/new/choose)
+[Doğrudan ZIP · v0.3.0](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-0.3.0-win-x64.zip) · [Sürüm notları](https://github.com/cankumrulu/DeskWidgets/releases/latest) · [SHA-256](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/SHA256SUMS.txt) · [Hata bildir](https://github.com/cankumrulu/DeskWidgets/issues/new/choose)
 
 Ücretsiz ve açık kaynak · Windows 10/11 · .NET indirme paketine dahil<br>
 **Uygulama arayüzü Türkçe. Belgeler Türkçe ve İngilizce.**
 
 </div>
 
-> **İndirme mi, kaynak kod mu?** Yayımlanmış Windows ZIP'i **v0.2.3**. Güncel `main` kaynak kodu **0.3.0** olarak hazırlanıyor. Aşağıda **Kaynak kod / main** diye işaretlenen yenilikler yeni Windows paketi yayımlanana kadar kaynak koddan derlenerek kullanılabilir. [Neler değişti? →](CHANGELOG.md#unreleased)
+> **0.3.0 yenilikleri:** komut favorileri ve açılış grupları, Raf ilerleme/iptal desteği, ayar yedekleri, daha esnek Dock ve pano gizlilik ayarları. **Hepsi Windows indirme paketine dahil.** [Sürüm notlarını oku →](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.3.0)
 
 ## Arayüze göz at
 
-Örnek verilerle gerçek WPF arayüzü. Görüntüler güncel kaynak koddan alınmıştır.
+Favorileri, canlı hesaplamayı ve kayıtlı çalışma alanı komutunu **12 saniyede** gör. Gerçek WPF komut kutusundan örnek verilerle alındı; hiçbir uygulama veya dosya açılmaz.
+
+![DeskWidgets demosu: favoriler, 250*18% yazarak 45 hesaplama ve uygulama-klasör açılış grubunu bulma](docs/preview-tr.gif)
+
+[Sessiz MP4'ü izle / duraklat ve sar](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-demo-tr.mp4) · [English demo](README.md#take-a-look) · Durağan ekran görüntüleri aşağıda.
+
+<details>
+<summary><b>Takvim ve komut kutusunu animasyonsuz gör</b></summary>
 
 <table>
 <tr>
 <td width="50%" valign="top"><b>Gününü göz önünde tut</b><br><br><img src="docs/screenshots/calendar.png" alt="DeskWidgets takvim paneli: ay görünümü, hatırlatıcı ve takvim bağlantısı kontrolleri" width="420"></td>
-<td width="50%" valign="top"><b>Araçlara klavyeden ulaş</b><br><br><img src="docs/screenshots/command-palette.png" alt="DeskWidgets komut kutusu: örnek favori, birlikte açma komutu, hesap makinesi ve hızlı komutlar" width="420"><br><sub>Görüntüdeki favoriler ve birlikte açma komutları Kaynak kod / main yenilikleridir.</sub></td>
+<td width="50%" valign="top"><b>Araçlara klavyeden ulaş</b><br><br><img src="docs/screenshots/command-palette.png" alt="DeskWidgets komut kutusu: örnek favori, birlikte açma komutu, hesap makinesi ve hızlı komutlar" width="420"><br><sub>Favoriler ve birlikte açma komutları 0.3.0 paketine dahildir.</sub></td>
 </tr>
 </table>
+
+</details>
 
 ## Neden DeskWidgets?
 
@@ -65,7 +73,7 @@ Kısayollar **Widget paneli → Kısayollar** bölümünden değiştirilebilir v
 
 ## İndir ve başla
 
-1. [Releases](https://github.com/cankumrulu/DeskWidgets/releases/latest) sayfasından **Windows x64 ZIP** paketini indir veya [doğrudan v0.2.3 bağlantısını](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.2.3/DeskWidgets-0.2.3-win-x64.zip) kullan. `DeskWidgets-…-win-x64.zip` dosyasını seç; **Source code** arşivi hazır uygulama değildir.
+1. [Releases](https://github.com/cankumrulu/DeskWidgets/releases/latest) sayfasından **Windows x64 ZIP** paketini indir veya [doğrudan v0.3.0 bağlantısını](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-0.3.0-win-x64.zip) kullan. `DeskWidgets-…-win-x64.zip` dosyasını seç; **Source code** arşivi hazır uygulama değildir.
 2. **ZIP'in tamamını bir klasöre çıkar.** Kurulumu arşivin içinden çalıştırma.
 3. **`Kur.cmd` dosyasını aç.** Normal kurulum için yönetici izni veya ayrıca .NET kurulumu gerekmez.
 
@@ -96,9 +104,9 @@ Uygulama henüz dijital olarak imzalı değil; Windows SmartScreen uyarı göste
 
 </details>
 
-### Kaynak kod / main: yeni çalışma alanı özellikleri
+### 0.3.0 ile neler geldi?
 
-Bunlar güncel **0.3.0 kaynak kodunda** hazır; **v0.2.3 indirme paketinde bulunmuyor**:
+Bu yenilikler **0.3.0 Windows indirme paketine dahildir**:
 
 | Yenilik | Ne işine yarar? |
 |---|---|
@@ -110,12 +118,12 @@ Bunlar güncel **0.3.0 kaynak kodunda** hazır; **v0.2.3 indirme paketinde bulun
 | Uyarlanan üst çubuk ve kota kartları | Taşma menüsünden araçlara ulaş; Claude/Codex bağlantısını ve yenilenme saatini gör |
 | Pano gizlilik kontrolleri | Saklama sınırları ve hariç uygulamalar seç; kalıcı sabitleri istersen Windows hesabına bağlı şifreli sakla |
 
-[Değişiklikler ve yayın durumu](CHANGELOG.md) · [Güncel kaynağı derle](CONTRIBUTING.md#build-and-test) · [Sonraki adımlar](ROADMAP.md)
+[Sürüm notları](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.3.0) · [Güncel kaynağı derle](CONTRIBUTING.md#build-and-test) · [Sonraki adımlar](ROADMAP.md)
 
 ## Kontrol sende
 
 - **Parçaları ayrı kapatabilirsin.** Widget kaldırıldığında o widget durur; Dock ve üst çubuk tepsi menüsünden yönetilir. Pano kaydı, ekran süresi ve Space önizleme ayrı kapatılır.
-- **Çalışma alanı verilerin bilgisayarında kalır.** Ayarlar ve yerel kayıtlar bilgisayarında saklanır. Pano varsayılan olarak bellektedir; isteğe bağlı şifreli kalıcı sabitler **Kaynak kod / main** özelliğidir.
+- **Çalışma alanı verilerin bilgisayarında kalır.** Ayarlar ve yerel kayıtlar bilgisayarında saklanır. Pano varsayılan olarak bellektedir; isteğe bağlı şifreli kalıcı sabitler **0.3.0** ile kullanılabilir.
 - **Çevrimiçi özelliklerin amacı belli.** Hava, şarkı sözü, döviz, takvim, kota sorgusu, web araması ve isteğe bağlı indirme araçları ilgili hizmetlerle bağlantı kurar. [Adresler ve ayrıntılar](docs/FEATURES.tr.md#gizlilik-ve-ağ-bağlantıları).
 - **Mevcut düzenini koruyabilirsin.** Önce birkaç özelliği aç, işine yarayanları kullanmaya devam et.
 
@@ -123,7 +131,7 @@ Bunlar güncel **0.3.0 kaynak kodunda** hazır; **v0.2.3 indirme paketinde bulun
 
 **Uygulama İngilizce mi?** Henüz değil. Belgeler iki dilde; uygulamanın arayüzü ve kurulum dosyalarının adları Türkçe.
 
-**Hangi Windows sürümleri?** Proje Windows 10 1809+ ve Windows 11'i hedefler. Hazır paket **x64** mimarisindedir. Yeni kaynak geliştirmeleri için fiziksel Windows 10 ve karma DPI/çoklu monitör kontrolleri henüz tamamlanmadı.
+**Hangi Windows sürümleri?** Proje Windows 10 1809+ ve Windows 11'i hedefler. Hazır paket **x64** mimarisindedir. Yeni geliştirmeler için fiziksel Windows 10 ve karma DPI/çoklu monitör kontrolleri henüz tamamlanmadı.
 
 **Claude veya Codex zorunlu mu?** Hayır. Kota göstergeleri isteğe bağlıdır; ilgili uyumlu CLI ve oturum gerekir. Diğer araçlar bunlar olmadan kullanılabilir.
 

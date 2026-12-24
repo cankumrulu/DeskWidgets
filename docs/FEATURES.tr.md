@@ -2,7 +2,7 @@
 
 [Türkçe tanıtım](../README.tr.md) · [English guide](FEATURES.md)
 
-Bu rehber güncel `main` kaynak kodunu anlatır. Yayımlanmış Windows paketi [v0.2.3](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.2.3); henüz bu ZIP'te bulunmayan geliştirmeler için [yayımlanmamış değişikliklere](../CHANGELOG.md#unreleased) bak. Uygulamanın arayüzü Türkçedir.
+Bu rehber, [Windows x64 paketi yayımlanan **0.3.0** sürümünü](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.3.0) anlatır. [Değişikliklere](../CHANGELOG.md) bakabilirsin. Uygulamanın arayüzü Türkçedir.
 
 ## Sadece istediğin parçalar çalışsın
 

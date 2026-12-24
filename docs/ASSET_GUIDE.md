@@ -1,8 +1,18 @@
 # Görsel rehberi
 
-README'lerdeki gerçek arayüz görüntüleri `docs/screenshots/calendar.png` ve `docs/screenshots/command-palette.png` dosyalarıdır. WPF deneme akışından, örnek verilerle alınmıştır; kişisel veri içermez. Favori/grup görüntüsü 0.3.0 kaynak sürümündendir; görüntüler yeniden çizilmemiştir.
+README'lerdeki gerçek arayüz görüntüleri `docs/screenshots/calendar.png` ve `docs/screenshots/command-palette.png` dosyalarıdır. WPF deneme akışından, örnek verilerle alınmıştır; kişisel veri içermez. Favori/grup görüntüsü 0.3.0 sürümündendir; görüntüler yeniden çizilmemiştir.
 
-Ek bir demo ve paylaşım kartı için aşağıdaki adlar kullanılabilir. Mevcut olmayan demo dosyaları README'ye eklenmez:
+## Yayımlanan kısa demo / Published short demo
+
+- [English GIF](preview-en.gif) · [Türkçe GIF](preview-tr.gif): 960×548, 12 saniye, 10 fps, her biri 0,5 MB'ın altında.
+- [English MP4](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-demo-en.mp4) · [Türkçe MP4](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-demo-tr.mp4): 1120×640, H.264, 12 saniye, ses kanalı yok. Duraklatma/sarma için video bağlantısını kullan.
+- Görüntülerin kaynağı gerçek `CommandWindow` WPF bileşeninin 12 durumu: favori listesi → `250*18%` hesabı → `çalışma alanı` araması. Tanıtım yazıları sonradan video çerçevesine eklendi; uygulama etiketleri Türkçe kaldı. Bu, tam masaüstü ekran kaydı değildir.
+- Deneme oturumu geçici bellek ayarları, örnek uygulama kimlikleri ve hayali `C:\Demo\Proje` hedefini kullandı. Kaydetme/başlatma işlemleri engellendi; komutlar çalıştırılmadı, pano değiştirilmedi, kişisel dosyalar taranmadı. Mevcut kullanıcı ayarları kullanılmadı.
+- GIF otomatik döngülüdür; hareket istemeyenler README'deki durağan ekran görüntülerini veya duraklatılabilir MP4'ü kullanabilir.
+
+The demo combines genuine WPF render frames and explanatory captions. It shows real calculation/search states, rather than a fabricated UI or a full desktop recording. Sample data only; no command execution, user-data changes or audio.
+
+Ek bir tam masaüstü demosu ve paylaşım kartı için aşağıdaki adlar kullanılabilir. Mevcut olmayan dosyalar README'ye eklenmez:
 
 | Dosya | Boyut | Nerede görünür |
 |---|---|---|

@@ -11,31 +11,39 @@ Launch apps. Find copied text. Move files. See what matters.<br>
 
 [![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)](#download-and-get-started)
 [![Latest release](https://img.shields.io/github/v/release/cankumrulu/DeskWidgets)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
-[![Source version](https://img.shields.io/badge/Source-0.3.0-512BD4)](CHANGELOG.md#unreleased)
 [![MIT license](https://img.shields.io/badge/License-MIT-1DB954)](LICENSE)
 [![Built with WPF](https://img.shields.io/badge/Built%20with-WPF%20%2F%20.NET%208-512BD4)](#for-developers)
 
 [![Download for Windows](https://img.shields.io/badge/Download%20for%20Windows-x64%20ZIP-1DB954?style=for-the-badge)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
 
-[Direct ZIP · v0.2.3](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.2.3/DeskWidgets-0.2.3-win-x64.zip) · [Release notes](https://github.com/cankumrulu/DeskWidgets/releases/latest) · [Report a bug](https://github.com/cankumrulu/DeskWidgets/issues/new/choose)
+[Direct ZIP · v0.3.0](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-0.3.0-win-x64.zip) · [Release notes](https://github.com/cankumrulu/DeskWidgets/releases/latest) · [SHA-256](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/SHA256SUMS.txt) · [Report a bug](https://github.com/cankumrulu/DeskWidgets/issues/new/choose)
 
 Free and open source · Windows 10/11 · .NET included in the download<br>
 **App interface: Turkish. Documentation: English and Turkish.**
 
 </div>
 
-> **Download or source?** The published Windows ZIP is **v0.2.3**. The current `main` source is being prepared as **0.3.0**; those improvements are labelled **Source / main** below and require building from source until a new Windows package is published. [See what changed →](CHANGELOG.md#unreleased)
+> **New in 0.3.0:** command favorites and launch groups, Shelf progress and cancellation, settings backups, a more flexible Dock and clipboard privacy controls. **All included in the Windows download.** [Read the release notes →](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.3.0)
 
 ## Take a look
 
-Actual WPF interface, with example data. These previews are from the current source; the app's on-screen labels are Turkish.
+See favorites, live calculation and a saved workspace command in **12 seconds**. Captured from the real WPF command box with sample data; no apps or files are opened. The app UI is Turkish.
+
+![DeskWidgets demo: favorites, typing 250*18% to calculate 45, then finding an app-and-folder launch group](docs/preview-en.gif)
+
+[Watch the silent MP4 / pause and seek](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-demo-en.mp4) · [Türkçe demo](README.tr.md#arayüze-göz-at) · Static screenshots below.
+
+<details>
+<summary><b>See the calendar and command box without animation</b></summary>
 
 <table>
 <tr>
 <td width="50%" valign="top"><b>Keep your day in view</b><br><br><img src="docs/screenshots/calendar.png" alt="DeskWidgets calendar panel with month view, reminders and calendar connection controls" width="420"></td>
-<td width="50%" valign="top"><b>Reach tools from the keyboard</b><br><br><img src="docs/screenshots/command-palette.png" alt="DeskWidgets command box showing a sample favorite, launch group, calculator and quick commands" width="420"><br><sub>Favorites and launch groups shown here are Source / main features.</sub></td>
+<td width="50%" valign="top"><b>Reach tools from the keyboard</b><br><br><img src="docs/screenshots/command-palette.png" alt="DeskWidgets command box showing a sample favorite, launch group, calculator and quick commands" width="420"><br><sub>Favorites and launch groups are included in 0.3.0.</sub></td>
 </tr>
 </table>
+
+</details>
 
 ## Why try DeskWidgets?
 
@@ -65,7 +73,7 @@ Shortcuts can be changed or disabled in **Widget paneli → Kısayollar**. Some 
 
 ## Download and get started
 
-1. **Get the Windows x64 ZIP** from [Releases](https://github.com/cankumrulu/DeskWidgets/releases/latest), or use the [direct v0.2.3 download](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.2.3/DeskWidgets-0.2.3-win-x64.zip). Choose the `DeskWidgets-…-win-x64.zip` asset, not GitHub's **Source code** archive.
+1. **Get the Windows x64 ZIP** from [Releases](https://github.com/cankumrulu/DeskWidgets/releases/latest), or use the [direct v0.3.0 download](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-0.3.0-win-x64.zip). Choose the `DeskWidgets-…-win-x64.zip` asset, not GitHub's **Source code** archive.
 2. **Extract the entire ZIP** to a folder. Do not run the installer from inside the archive.
 3. **Open `Kur.cmd`** to install. No separate .NET installation or administrator rights are required for normal installation.
 
@@ -96,9 +104,9 @@ If `Kur.cmd` cannot find `DeskWidgets.exe`, extract all files first. If a keyboa
 
 </details>
 
-### Source / main: newer workspace improvements
+### What’s new in 0.3.0
 
-These are implemented in the **0.3.0 source**, **not in the v0.2.3 download**:
+These improvements are included in the **0.3.0 Windows download**:
 
 | Improvement | What it lets you do |
 |---|---|
@@ -110,12 +118,12 @@ These are implemented in the **0.3.0 source**, **not in the v0.2.3 download**:
 | Adaptive top bar and quota cards | Reach overflow items; see Claude/Codex connection state and reset times |
 | Clipboard privacy controls | Choose retention and exclusions; opt into Windows-account-encrypted persistent pins |
 
-[Changes and release status](CHANGELOG.md) · [Build the current source](CONTRIBUTING.md#build-and-test) · [Planned next steps](ROADMAP.md)
+[Release notes](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.3.0) · [Build the current source](CONTRIBUTING.md#build-and-test) · [Planned next steps](ROADMAP.md)
 
 ## You stay in control
 
 - **Individual parts can be switched off.** Widget removal stops that widget; the tray menu controls the Dock and top bar. Clipboard recording, screen-time tracking and Space preview can be disabled separately.
-- **Your workspace data stays local.** Settings and local records live on your PC. Clipboard history is memory-only by default; optional encrypted pins are a **Source / main** feature.
+- **Your workspace data stays local.** Settings and local records live on your PC. Clipboard history is memory-only by default; optional encrypted pins are available in **0.3.0**.
 - **Online features have a purpose.** Weather, lyrics, currency, calendar feeds, quota checks, web searches and optional download tools contact their respective services. [See destinations and details](docs/FEATURES.md#privacy-and-network-access).
 - **Your existing tools can stay.** Enable a few DeskWidgets features first and decide what fits your workflow.
 
@@ -123,7 +131,7 @@ These are implemented in the **0.3.0 source**, **not in the v0.2.3 download**:
 
 **Is the application available in English?** Not yet. Both guides are bilingual, but the application UI and installer labels are currently Turkish. Key names such as `Kur.cmd` are kept unchanged in the English instructions.
 
-**Which Windows versions are supported?** The project targets Windows 10 1809+ and Windows 11. The downloadable package is **x64**. Physical Windows 10 and mixed-DPI multi-monitor verification remain open for the newer source improvements.
+**Which Windows versions are supported?** The project targets Windows 10 1809+ and Windows 11. The downloadable package is **x64**. Physical Windows 10 and mixed-DPI multi-monitor verification remain open for the new improvements.
 
 **Do I need Claude or Codex?** No. Their quota indicators are optional and need the corresponding compatible CLI and sign-in. The rest of DeskWidgets works without them.
 
