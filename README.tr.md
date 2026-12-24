@@ -4,6 +4,8 @@
 
 # DeskWidgets
 
+[![DeskWidgets — Masaüstün, senin düzenin. Dock, üst çubuk, saat, hava durumu, not ve görevler örnek bir çalışma alanında](docs/cover.png)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
+
 ### Windows masaüstünü daha kullanışlı hale getir.
 
 Uygulamalarını aç. Kopyaladığını bul. Dosyalarını taşı. Önemli bilgileri gör.<br>
@@ -11,6 +13,7 @@ Uygulamalarını aç. Kopyaladığını bul. Dosyalarını taşı. Önemli bilgi
 
 [![Windows 10 ve 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
 [![Son sürüm](https://img.shields.io/github/v/release/cankumrulu/DeskWidgets)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
+[![GitHub sürüm dosyası indirmeleri](https://img.shields.io/github/downloads/cankumrulu/DeskWidgets/total?label=indirmeler&color=1DB954)](https://github.com/cankumrulu/DeskWidgets/releases)
 [![MIT lisansı](https://img.shields.io/badge/Lisans-MIT-1DB954)](LICENSE)
 [![WPF ile geliştirildi](https://img.shields.io/badge/WPF-.NET%208-512BD4)](#geliştiriciler-için)
 

@@ -4,6 +4,8 @@
 
 # DeskWidgets
 
+[![DeskWidgets — Your desktop, your way. Dock, top bar, clock, weather, notes and tasks together in a sample workspace](docs/cover.png)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
+
 ### Make your Windows desktop work for you.
 
 Launch apps. Find copied text. Move files. See what matters.<br>
@@ -11,6 +13,7 @@ Launch apps. Find copied text. Move files. See what matters.<br>
 
 [![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)](#download-and-get-started)
 [![Latest release](https://img.shields.io/github/v/release/cankumrulu/DeskWidgets)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
+[![GitHub release downloads](https://img.shields.io/github/downloads/cankumrulu/DeskWidgets/total?label=downloads&color=1DB954)](https://github.com/cankumrulu/DeskWidgets/releases)
 [![MIT license](https://img.shields.io/badge/License-MIT-1DB954)](LICENSE)
 [![Built with WPF](https://img.shields.io/badge/Built%20with-WPF%20%2F%20.NET%208-512BD4)](#for-developers)
 

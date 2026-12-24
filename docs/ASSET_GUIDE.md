@@ -2,6 +2,14 @@
 
 README'lerdeki gerçek arayüz görüntüleri `docs/screenshots/calendar.png` ve `docs/screenshots/command-palette.png` dosyalarıdır. WPF deneme akışından, örnek verilerle alınmıştır; kişisel veri içermez. Favori/grup görüntüsü 0.3.0 sürümündendir; görüntüler yeniden çizilmemiştir.
 
+## Kapak ve sosyal paylaşım / Cover and social preview
+
+- [README kapağı](cover.png): 1774×887 PNG. [Sosyal paylaşım görseli](social-preview.jpg): aynı 2:1 tasarımın 1 MB altındaki JPEG kopyası; kesme veya arayüz değişikliği yapılmadan yalnızca dosya biçimi dönüştürüldü.
+- Kapak, örnek masaüstü sahnesi referans alınarak görsel üretim aracıyla hazırlandı. Bir tanıtım kompozisyonudur; gerçek ekran kaydı yerine kullanılmaz. Ayrı masaüstü/komut kutusu demolarının gerçek WPF kareleri korunur. Saat, hava, CPU ve RAM değerleri örnektir.
+- Tasarım özeti: koyu kömür/orman yeşili zemin, yeşil vurgu, solda “DeskWidgets / Your desktop. Your way.”, sağda Dock, üst çubuk ve dört widget birlikte. İngilizce başlık, paylaşımda uluslararası kullanım içindir; iki README'nin alternatif metinleri kendi dilindedir.
+- İndirme rozeti `img.shields.io/github/downloads/cankumrulu/DeskWidgets/total` üzerinden canlı gelir. GitHub sürüm dosyalarının toplam indirme sayısıdır; tekil kullanıcı sayısı değildir. Servis önbelleği nedeniyle güncellemeler gecikebilir.
+- GitHub'ın **Settings → General → Social preview** ayarına ayrıca `social-preview.jpg` yüklenir; dosyayı depoya eklemek tek başına paylaşım önizlemesini değiştirmez.
+
 ## Masaüstü demosu / Desktop overview
 
 - [English GIF](desktop-demo-en.gif) · [Türkçe GIF](desktop-demo-tr.gif): 1120×630, 12 saniye, 12 fps, her biri yaklaşık 1,2 MB.
@@ -28,7 +36,7 @@ The demo combines genuine WPF render frames and explanatory captions. It shows r
 | Dosya | Boyut | Nerede görünür |
 |---|---|---|
 | `docs/preview.gif` | 960×540, en çok 8 MB | README'nin üstü |
-| `docs/social-preview.png` | 1280×640, en çok 1 MB | README başlığı ve bağlantı paylaşımı kartı |
+| `docs/social-preview.jpg` | 1774×887, 1 MB altında | Hazır paylaşım kartı; GitHub ayarına ayrıca yüklenmeli |
 
 ## Çekimden önce
 
@@ -81,7 +89,7 @@ The demo combines genuine WPF render frames and explanatory captions. It shows r
 
 Yazılar İngilizce: paylaşım kartını en geniş kitle görür. Figma, Canva ya da Paint.NET yeterli.
 
-**Yükleme:** dosyayı `docs/social-preview.png` olarak ekle, ayrıca GitHub'da *Settings → General → Social preview → Upload an image* ile yükle. Depodaki dosya tek başına paylaşım kartını değiştirmez.
+**Yükleme:** hazır `docs/social-preview.jpg` dosyasını GitHub'da *Settings → General → Social preview → Upload an image* ile yükle. Depodaki dosya tek başına paylaşım kartını değiştirmez. [GitHub'ın görsel boyutu rehberi](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/customizing-your-repositorys-social-media-preview).
 
 ## RAM / CPU ölçümü
 
