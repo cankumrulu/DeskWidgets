@@ -14,6 +14,10 @@
 
 Included in the Windows x64 download. / Windows x64 indirme paketine dahil. [Release status / Yayın durumu](CHANGELOG.md)
 
+## Product previews / Ürün tanıtımı
+
+- [x] Short desktop overview: Dock, top bar and widgets together, with example data / Örnek verilerle Dock, üst çubuk ve widget’ları bir arada gösteren kısa masaüstü tanıtımı
+
 ## Next / Sıradaki
 
 - [ ] Focus mode linked to Pomodoro and workspace layouts / Pomodoro ve çalışma alanı düzenleriyle bağlantılı odak modu
@@ -24,6 +28,6 @@ Included in the Windows x64 download. / Windows x64 indirme paketine dahil. [Rel
 
 - English application UI / İngilizce uygulama arayüzü
 - Code signing for Windows releases / Windows sürümlerinin dijital imzalanması
-- A full desktop walkthrough covering Dock and widgets / Dock ve widget’ları da kapsayan tam masaüstü demosu
+- A longer live desktop walkthrough with more workflows / Daha fazla iş akışı gösteren uzun ve canlı masaüstü kaydı
 
 No delivery dates are promised here. Tell us about a concrete workflow through a [feature request](https://github.com/cankumrulu/DeskWidgets/issues/new/choose). / Burada teslim tarihi vaat edilmez. Somut bir iş akışını [özellik önerisiyle](https://github.com/cankumrulu/DeskWidgets/issues/new/choose) paylaşabilirsin.

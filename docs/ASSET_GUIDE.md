@@ -2,7 +2,18 @@
 
 README'lerdeki gerçek arayüz görüntüleri `docs/screenshots/calendar.png` ve `docs/screenshots/command-palette.png` dosyalarıdır. WPF deneme akışından, örnek verilerle alınmıştır; kişisel veri içermez. Favori/grup görüntüsü 0.3.0 sürümündendir; görüntüler yeniden çizilmemiştir.
 
-## Yayımlanan kısa demo / Published short demo
+## Masaüstü demosu / Desktop overview
+
+- [English GIF](desktop-demo-en.gif) · [Türkçe GIF](desktop-demo-tr.gif): 1120×630, 12 saniye, 12 fps, her biri yaklaşık 1,2 MB.
+- [English MP4](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-desktop-demo-en.mp4) · [Türkçe MP4](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-desktop-demo-tr.mp4): 1440×810, H.264, 24 fps, 12 saniye, ses kanalı yok.
+- [English still](screenshots/desktop-en.png) · [Türkçe durağan görüntü](screenshots/desktop-tr.png): hareket istemeyenler için aynı sahnenin ilk karesi.
+- Sahne, gerçek `TopBarWindow` ve `DockWindow` içerikleriyle saat, hava durumu, not ve yapılacaklar WPF widget’larını aynı düzende gösterir. Dock büyümesi kendi `Zoom` uygulamasını kullanır. Görev kutucuğu gerçek kontrol olayıyla işaretlenir ve kalan görev sayısının 3’ten 2’ye indiği doğrulanır.
+- Bu bir **örnek masaüstü sahnesidir**, kullanıcının Windows masaüstünün ekran kaydı değildir. İmleç ve notun yerleşim hareketi canlandırılmıştır; arka plan ve açıklama yazıları tanıtım içindir. CPU/RAM, saat/tarih ve hava durumu değerleri örnektir; performans ölçümü veya canlı servis çıktısı değildir.
+- Kullanıcı ayarları yüklenmez/kaydedilmez; çalışan uygulamalar taranmaz; gerçek AppBar kaydı, pencere açma veya sistem tuşu işlemi yapılmaz. Standart Windows uygulamalarının yalnızca simgeleri okunur. Hava servisi, CLI sorgusu, pano veya ses kullanılmaz.
+
+The desktop overview is a staged sample workspace rendered from genuine WPF components, with explanatory captions. The native Dock magnification and to-do checkbox are exercised; pointer and note-placement paths are choreographed. CPU/RAM/date/weather are illustrative values. The user's live desktop, settings, clipboard and files are not used.
+
+## Komut kutusu demosu / Command-box demo
 
 - [English GIF](preview-en.gif) · [Türkçe GIF](preview-tr.gif): 960×548, 12 saniye, 10 fps, her biri 0,5 MB'ın altında.
 - [English MP4](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-demo-en.mp4) · [Türkçe MP4](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-demo-tr.mp4): 1120×640, H.264, 12 saniye, ses kanalı yok. Duraklatma/sarma için video bağlantısını kullan.
@@ -12,7 +23,7 @@ README'lerdeki gerçek arayüz görüntüleri `docs/screenshots/calendar.png` ve
 
 The demo combines genuine WPF render frames and explanatory captions. It shows real calculation/search states, rather than a fabricated UI or a full desktop recording. Sample data only; no command execution, user-data changes or audio.
 
-Ek bir tam masaüstü demosu ve paylaşım kartı için aşağıdaki adlar kullanılabilir. Mevcut olmayan dosyalar README'ye eklenmez:
+İleride canlı Windows masaüstü kaydı ve paylaşım kartı için aşağıdaki adlar kullanılabilir. Mevcut olmayan dosyalar README'ye eklenmez:
 
 | Dosya | Boyut | Nerede görünür |
 |---|---|---|

@@ -27,14 +27,27 @@ Uygulamalarını aç. Kopyaladığını bul. Dosyalarını taşı. Önemli bilgi
 
 ## Arayüze göz at
 
+**Dock, üst çubuk ve dört widget — 12 saniyede bir arada.** Dock büyümesini, bir görevin tamamlanmasını ve not widget’ının yer değiştirmesini gör. Gerçek WPF bileşenleri ve örnek verilerle hazırlanmış bir masaüstü düzenidir.
+
+![DeskWidgets örnek masaüstü: üst çubuk, büyüyen Dock, saat, hava durumu, not ve yapılacaklar widget’ları](docs/desktop-demo-tr.gif)
+
+[Sessiz masaüstü MP4’ünü izle / duraklat ve sar](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-desktop-demo-tr.mp4) · [English demo](README.md#take-a-look)
+
+<details>
+<summary><b>Komut kutusu demosu: favoriler, hesaplama ve çalışma alanı komutları</b></summary>
+
 Favorileri, canlı hesaplamayı ve kayıtlı çalışma alanı komutunu **12 saniyede** gör. Gerçek WPF komut kutusundan örnek verilerle alındı; hiçbir uygulama veya dosya açılmaz.
 
 ![DeskWidgets demosu: favoriler, 250*18% yazarak 45 hesaplama ve uygulama-klasör açılış grubunu bulma](docs/preview-tr.gif)
 
 [Sessiz MP4'ü izle / duraklat ve sar](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-demo-tr.mp4) · [English demo](README.md#take-a-look) · Durağan ekran görüntüleri aşağıda.
 
+</details>
+
 <details>
-<summary><b>Takvim ve komut kutusunu animasyonsuz gör</b></summary>
+<summary><b>Durağan görüntüleri tercih ediyorsan: masaüstü, takvim ve komut kutusu</b></summary>
+
+![Örnek masaüstünün durağan görünümü: Dock, üst çubuk ve dört widget bir arada](docs/screenshots/desktop-tr.png)
 
 <table>
 <tr>

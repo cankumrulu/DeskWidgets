@@ -27,14 +27,27 @@ Free and open source · Windows 10/11 · .NET included in the download<br>
 
 ## Take a look
 
+**Dock, top bar and four widgets — together in 12 seconds.** Watch Dock magnification, a task being checked off and a note widget finding a new home. A staged workspace made with real WPF components and sample data; app labels are Turkish.
+
+![DeskWidgets sample desktop with top bar, magnifying Dock, clock, weather, notes and to-do widgets](docs/desktop-demo-en.gif)
+
+[Watch the silent desktop MP4 / pause and seek](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-desktop-demo-en.mp4) · [Türkçe demo](README.tr.md#arayüze-göz-at)
+
+<details>
+<summary><b>See the command box demo: favorites, calculation and workspace commands</b></summary>
+
 See favorites, live calculation and a saved workspace command in **12 seconds**. Captured from the real WPF command box with sample data; no apps or files are opened. The app UI is Turkish.
 
 ![DeskWidgets demo: favorites, typing 250*18% to calculate 45, then finding an app-and-folder launch group](docs/preview-en.gif)
 
 [Watch the silent MP4 / pause and seek](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-demo-en.mp4) · [Türkçe demo](README.tr.md#arayüze-göz-at) · Static screenshots below.
 
+</details>
+
 <details>
-<summary><b>See the calendar and command box without animation</b></summary>
+<summary><b>Prefer still images? See the desktop, calendar and command box</b></summary>
+
+![Static view of the sample desktop, with the Dock, top bar and four widgets](docs/screenshots/desktop-en.png)
 
 <table>
 <tr>
