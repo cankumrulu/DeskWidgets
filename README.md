@@ -69,7 +69,7 @@ Your clock, music, notes, copied items and quick tools do not need to live behin
 - **Reach everyday tools faster.** Launch an app, calculate a number, capture part of the screen or grab text with OCR.
 - **Keep files moving.** Drop files onto a temporary Shelf, then copy, move, preview or convert them.
 - **Make it your own.** Choose colours, fonts, opacity and layouts. Keep the Dock, use just widgets, or turn individual parts off.
-- **See what is happening.** Check running apps, screen time and Claude/Codex quota information from one workspace.
+- **See what is happening.** Check running apps and screen time from one workspace.
 
 **A good fit if you** customise your desktop, switch between apps all day, work with copied text and files, or prefer keyboard shortcuts to hunting through menus.
 
@@ -131,7 +131,7 @@ These improvements are included in the **0.3.0 Windows download**:
 | Settings backups | Export selected settings, keep automatic local backups and restore a previous setup |
 | Dock behaviour controls | Adjust magnification, delays and bottom gap; distinguish background apps |
 | Personal command library | Use favorites, recent items, aliases and app/folder launch groups |
-| Adaptive top bar and quota cards | Reach overflow items; see Claude/Codex connection state and reset times |
+| Adaptive top bar and quota cards | Reach overflow items; see optional quota connection state and reset times |
 | Clipboard privacy controls | Choose retention and exclusions; opt into Windows-account-encrypted persistent pins |
 
 [Release notes](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.3.0) · [Build the current source](CONTRIBUTING.md#build-and-test) · [Planned next steps](ROADMAP.md)
@@ -148,8 +148,6 @@ These improvements are included in the **0.3.0 Windows download**:
 **Is the application available in English?** Not yet. Both guides are bilingual, but the application UI and installer labels are currently Turkish. Key names such as `Kur.cmd` are kept unchanged in the English instructions.
 
 **Which Windows versions are supported?** The project targets Windows 10 1809+ and Windows 11. The downloadable package is **x64**. Physical Windows 10 and mixed-DPI multi-monitor verification remain open for the new improvements.
-
-**Do I need Claude or Codex?** No. Their quota indicators are optional and need the corresponding compatible CLI and sign-in. The rest of DeskWidgets works without them.
 
 **Does it replace the Windows taskbar?** Only if you enable that option. You can use the Dock and widgets alongside your existing desktop setup.
 

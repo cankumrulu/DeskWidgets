@@ -41,7 +41,7 @@ The demo combines genuine WPF render frames and explanatory captions. It shows r
 ## Çekimden önce
 
 - Kişisel her şeyi kapat: mesajlaşma uygulamaları, e-posta, tarayıcı sekmeleri, bildirimler (Windows "Rahatsız etmeyin").
-- Takvim bağlantını, Claude/Codex limit yazılarını (Widget paneli → Genel → Üst çubukta göster) ve pano geçmişindeki eski kayıtları gizle ya da temizle.
+- Takvim bağlantını, isteğe bağlı kota yazılarını (Widget paneli → Genel → Üst çubukta göster) ve pano geçmişindeki eski kayıtları gizle ya da temizle.
 - Sade, koyu bir duvar kâğıdı seç. Vurgu rengini `#1DB954` yap.
 - Masaüstünde 3 widget bırak: Saat, Hava Durumu, Şu An Çalan. Örnek veriler kullan; ses veya müzik ekleme.
 - Deneme için bir klasöre adı zararsız 3 dosya koy (bir resim, bir metin, bir PDF).

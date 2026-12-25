@@ -29,7 +29,6 @@ Saat ve Tarih · Hava Durumu · Şu An Çalan (sarma, ses, şarkı sözleri) · 
 - Açık uygulama ve pencere menüsü, müzik kontrolleri, hava, CPU/RAM, ses, pil, saat ve takvim.
 - Dock: canlı pencere önizlemesi, sürükleyip sıralama, Geri Dönüşüm Kutusu, istenirse Windows görev çubuğunu gizleme.
 - Widget paneli → Genel üzerinden Dock ve üst çubuğun ekranını ayrı seçebilirsin. Birleşik üst panel, açıldığı uygulamanın ekranında belirir. Seçili ekran çıkarılırsa Dock ve üst çubuk ana ekrana geçer; ekran yeniden bağlanınca tercih geri uygulanır.
-- **Claude Code ve Codex limitleri** (ilgili CLI ile oturum açtıysan). Göstergeye tıklayarak beş saatlik ve haftalık kotanın yenilenme tarihini, saatini ve kalan süresini görebilirsin. Claude oturumu sona erdiğinde Claude Code'un model isteği göndermeyen `doctor` komutuyla arka planda yenilenir; yeniden giriş gereken durumlar kartta belirtilir.
 
 ### ⚡ Hızlı araçlar
 - **Başlat paneli:** arama (uygulama, dosya, Windows ayarları, çalıştır), gruplanabilen sabitlenenler (karoyu ortasına sürükle: grup; kenarına: sıralama), son eklenenler, uygulama başına son açılan dosyalar, hesap ve güç seçenekleri, sık kullanılanlar, son dosyalar, tüm uygulamalar, hızlı araçlar, saat, mini takvim, müzik denetimi, işlemci/bellek durumu, buzlu cam (boyut, ikonlar, konum, zemin, köşeler ve her bölüm özelleştirilir), günün ajandası ve güç düğmeleri. İstersen `Windows` tuşu da bunu açar (varsayılan kapalı).
@@ -87,8 +86,8 @@ Ayarlar ve günlük `%AppData%\DeskWidgets\` altında tutulur. Etkinleştirdiği
 | Şarkı sözleri (açarsan) | [LRCLIB](https://lrclib.net) (şarkı ve sanatçı adı) |
 | Döviz | [Frankfurter](https://frankfurter.dev) |
 | Takvim (bağlarsan) | Verdiğin ICS adresi; resmi tatilleri gösterirsen `calendar.google.com` |
-| Claude limitleri | `api.anthropic.com`; Claude Code'un giriş belirteci yalnızca okunur, kaydedilmez |
-| Codex limitleri | Bilgisayarındaki Codex CLI üzerinden |
+| İsteğe bağlı kota sağlayıcısı | `api.anthropic.com`; mevcut giriş belirteci yalnızca okunur, kaydedilmez |
+| İsteğe bağlı yerel kota aracı | Bilgisayarındaki oturum açılmış uyumlu CLI üzerinden |
 | Komut kutusunda `ara …` | Tarayıcında Google araması |
 | İsteğe bağlı indirici | Verdiğin medya bağlantıları; ilk kullanımda gerekli araçların resmi indirme kaynakları |
 | Web/HTML duvar kâğıdı | Seçtiğin sayfa veya HTML içeriğinin kendi ağ istekleri olabilir |
@@ -170,7 +169,7 @@ Komut kutusunu açınca favoriler ve son kullanılanlar görünür. Uygulama/dos
 ### Üst çubuk: dar alan ve kota bağlantıları
 Alan daralınca üst çubuk önce başlık, müzik, saat ve kota metinlerini kısaltır; yine sığmayan öğeler **⋯ → Diğer öğeler** menüsüne geçer. Menüdeki düğmeler aynı işlemleri yapar; ekran genişleyince öğeler geri gelir. Ayarlardan gizlediğin öğeler bu menüye eklenmez ve görünürlük tercihlerin değişmez. Kısaltılan haftalık yüzdeler kota ayrıntı kartında görünmeye devam eder.
 
-Claude/Codex göstergeleri belirsiz yıldız yerine **giriş yap**, **yenileniyor**, **bekle**, **bağlantı yok** veya **eski veri** açıklaması gösterir. Ayrıntı kartında bağlı/güncel durum, son başarılı veri zamanı, yenilenme saatleri ve varsa yeniden deneme saati bulunur. **Şimdi yenile** yalnızca seçilen sağlayıcıyı sorgular; diğer sağlayıcı meşgul gösterilmez. Sunucu bekleme süresi korunur ve aynı sorgu üst üste başlatılmaz. Claude model isteği göndermeden, Codex CLI arka planda çalışarak güncellenir. Windows 10 için ek bağımlılık veya Windows 11'e özgü API kullanılmaz.
+İsteğe bağlı kota kartları giriş, yenilenme, bekleme, bağlantı hatası ve eski veri durumlarını açıkça gösterir. Ayrıntılarda veri güncelliği, yenilenme ve yeniden deneme saatleri bulunur. Sorgular sağlayıcı başına bağımsız yürür; bekleme süreleri korunur ve aynı sorgu üst üste başlatılmaz. Arka plan denetimleri model isteği oluşturmaz. Windows 11’e özgü API gerekmez.
 
 ### Pano geçmişi: kalıcı sabitler, sınırlar ve gizlilik
 Widget paneli → **Genel → Pano gizliliği ve saklama sınırları** veya pano geçmişindeki **Gizlilik ve sınırlar** düğmesini aç. Varsayılan geçmiş sabitler dahil yalnızca bellekte tutulur. **Sabitleri uygulama kapandıktan sonra da koru** seçilip **Uygula** denirse yalnızca sabitlenen metin, bağlantı ve resimler `%AppData%\DeskWidgets\clipboard-pins.bin` dosyasına Windows DPAPI ile, mevcut Windows hesabına bağlı şifreli olarak yazılır. Sabitlenmemiş içerik diske yazılmaz. Bu seçeneği kapatmak dosyayı siler, o oturumdaki sabitleri bellekte bırakır. İçerikler ve kalıcılık tercihleri ayar yedeklerine dahil edilmez. Okunamayan dosya korunur; yeni sabit onun üzerine yazılmaz.

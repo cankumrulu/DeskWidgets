@@ -12,7 +12,7 @@ Güncellemede kayıtlı ayarlar korunur. Kurmadan denemek için DeskWidgets.exe 
 Uygulama henüz dijital imzalı değildir. Windows uyarırsa paketin resmi GitHub deposundan geldiğini kontrol et.
 Devam etmeye karar verirsen "Ek bilgi > Yine de çalıştır" seçeneği görünebilir. Windows güvenliğini kapatma.
 
-Arayüz Türkçe, belgeler İngilizce/Türkçe. Claude/Codex göstergeleri ilgili CLI ve oturumu gerektirir.
+Arayüz Türkçe, belgeler İngilizce/Türkçe. İsteğe bağlı kota göstergeleri ilgili uyumlu CLI ve oturumu gerektirir.
 Pano geçmişi varsayılan bellektedir. Kalıcı sabitler isteğe bağlıdır ve Windows hesabına bağlı şifreli saklanır.
 Kaldir.cmd uygulamayı kaldırır; %AppData%\DeskWidgets altındaki ayarları ve varsa şifreli sabitleri korur.
 Pano kayıtlarını da silmek istersen kaldırmadan önce uygulama içindeki pano gizlilik ekranından temizle.

@@ -69,7 +69,7 @@ Saat, müzik, notlar, kopyaladığın içerikler ve hızlı araçlar için süre
 - **Günlük işlere daha hızlı ulaş.** Uygulama aç, hesap yap, ekranın bir bölümünü yakala veya OCR ile yazıyı kopyala.
 - **Dosya işlerini kolaylaştır.** Dosyaları geçici Raf'ta topla; kopyala, taşı, önizle veya dönüştür.
 - **Kendi düzenini kur.** Renkleri, yazı tipini, saydamlığı ve yerleşimi seç. Sadece widget kullan, Dock'u aç veya istemediğin parçaları kapat.
-- **Bilgisayarında ne olduğunu gör.** Çalışan programlara, ekran sürene ve Claude/Codex kotalarına aynı çalışma alanından ulaş.
+- **Bilgisayarında ne olduğunu gör.** Çalışan programlara ve ekran sürene aynı çalışma alanından ulaş.
 
 **Kimler için?** Masaüstünü kişiselleştirenler, gün boyunca uygulamalar arasında geçiş yapanlar, metin ve dosyalarla çalışanlar, işlerini klavye kısayollarıyla hızlandırmak isteyenler için.
 
@@ -131,7 +131,7 @@ Bu yenilikler **0.3.0 Windows indirme paketine dahildir**:
 | Ayar yedekleri | Seçtiğin ayarları dışa aktar; otomatik yerel yedekleri ve önceki düzenini geri yükle |
 | Dock davranış ayarları | Büyümeyi, gecikmeleri ve alt boşluğu ayarla; arka plan uygulamalarını ayırt et |
 | Kişisel komutlar | Favoriler, son kullanılanlar, takma adlar ve uygulama/klasör açılış grupları oluştur |
-| Uyarlanan üst çubuk ve kota kartları | Taşma menüsünden araçlara ulaş; Claude/Codex bağlantısını ve yenilenme saatini gör |
+| Uyarlanan üst çubuk ve kota kartları | Taşma menüsünden araçlara ulaş; isteğe bağlı kota bağlantısını ve yenilenme saatini gör |
 | Pano gizlilik kontrolleri | Saklama sınırları ve hariç uygulamalar seç; kalıcı sabitleri istersen Windows hesabına bağlı şifreli sakla |
 
 [Sürüm notları](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.3.0) · [Güncel kaynağı derle](CONTRIBUTING.md#build-and-test) · [Sonraki adımlar](ROADMAP.md)
@@ -148,8 +148,6 @@ Bu yenilikler **0.3.0 Windows indirme paketine dahildir**:
 **Uygulama İngilizce mi?** Henüz değil. Belgeler iki dilde; uygulamanın arayüzü ve kurulum dosyalarının adları Türkçe.
 
 **Hangi Windows sürümleri?** Proje Windows 10 1809+ ve Windows 11'i hedefler. Hazır paket **x64** mimarisindedir. Yeni geliştirmeler için fiziksel Windows 10 ve karma DPI/çoklu monitör kontrolleri henüz tamamlanmadı.
-
-**Claude veya Codex zorunlu mu?** Hayır. Kota göstergeleri isteğe bağlıdır; ilgili uyumlu CLI ve oturum gerekir. Diğer araçlar bunlar olmadan kullanılabilir.
 
 **Windows görev çubuğunu değiştirmek zorunda mıyım?** Hayır. Gizleme seçeneğini açmadığın sürece mevcut görev çubuğunla birlikte kullanabilirsin.
 

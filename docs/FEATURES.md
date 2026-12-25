@@ -29,7 +29,6 @@ Clock & date · Weather · Now playing (seek, volume, lyrics) · CPU / RAM · To
 - Active app and window menu, media controls, weather, CPU/RAM, volume, battery, clock and calendar.
 - Dock with live window previews, drag to reorder, Recycle Bin, and optional hiding of the Windows taskbar.
 - Choose separate Dock and top-bar monitors in **Widget paneli → Genel**. The combined panel opens on the initiating application's screen. Disconnecting a selected monitor temporarily moves the Dock and top bar to the primary screen; reconnecting restores the selection.
-- **Claude Code and Codex usage limits** (if you are signed in to those CLIs).
 
 ### ⚡ Quick tools
 - **Start panel:** search (apps, files, Windows settings, run commands), pinned apps, folders and files with groups (drag one tile onto another to group, onto its edge to reorder), recently added apps, per-app recent files (jump lists), account and power options, frequently used apps, recent files, all apps, quick tools, clock, mini calendar, media controls, CPU/RAM status, frosted glass (size, icons, position, background, corners and every section are customisable), today's agenda and power buttons. It can take over the `Windows` key (off by default).
@@ -87,8 +86,8 @@ Settings and logs live in `%AppData%\DeskWidgets\`. Network connections depend o
 | Lyrics (if you open them) | [LRCLIB](https://lrclib.net) (track and artist name) |
 | Currency rates | [Frankfurter](https://frankfurter.dev) |
 | Calendar (if you connect one) | The ICS address you provide; `calendar.google.com` if you show public holidays |
-| Claude limits | `api.anthropic.com`; Claude Code's sign-in token is only read, never stored |
-| Codex limits | Through the Codex CLI on your computer |
+| Optional quota provider | `api.anthropic.com`; an existing sign-in token is only read, never stored |
+| Optional local quota tool | Through a compatible signed-in CLI on your computer |
 | `ara …` in the command box | A Google search in your browser |
 | Optional downloader | Media URLs you provide; official download sources for required tools on first use |
 | Web/HTML wallpaper | The page or HTML content you choose may make its own network requests |
@@ -170,7 +169,7 @@ The library retains up to 12 favorites, 12 recent items, and 50 personal command
 ### Top bar: overflow and quota connection states
 When space is limited, the bar shortens title, media, clock, and quota text first. Remaining items move into **⋯ → Diğer öğeler**; their actions remain available and return to the bar when space expands. User-hidden items stay hidden and saved visibility preferences are unchanged. Weekly percentages remain available in the quota detail cards when the compact bar omits them.
 
-Claude/Codex display explicit sign-in, refreshing, waiting, connection-error, and stale-data states instead of an unexplained asterisk. Detail cards show connection/data freshness, the last successful update, quota reset times, and retry time when provided. Refresh acts on the selected provider independently, respects server cooldowns, and prevents overlapping requests. Claude refreshes without a model request; Codex queries its CLI in the background. No new dependencies or Windows 11-only APIs are required.
+Optional quota cards display sign-in, refreshing, waiting, connection-error and stale-data states. They show freshness, reset times and retry information. Refresh runs independently per provider, respects cooldowns and prevents overlapping requests. Background checks do not generate model requests. No Windows 11-only APIs are required.
 
 ### Clipboard history: persistent pins, retention, and privacy
 Open **Genel → Pano gizliliği ve saklama sınırları**, or **Gizlilik ve sınırlar** from clipboard history. The default remains memory-only, including pins. Opting into persistent pins and applying the setting stores only explicitly pinned text, links, and images in `%AppData%\DeskWidgets\clipboard-pins.bin`, encrypted with Windows DPAPI for the current Windows account. Unpinned content is never persisted. Disabling persistence deletes the file while keeping current-session pins in memory. Clipboard content and persistence preferences are excluded from settings backups. Unreadable stores are preserved instead of overwritten.

@@ -13,7 +13,7 @@
 | Selective settings export/import, automatic local backups and rollback backups | Seçmeli ayar dışa/içe aktarımı, otomatik yerel ve geri dönüş yedekleri |
 | Dock magnification, show/hide delay, bottom gap and background-app controls | Dock büyümesi, görünme/gizlenme gecikmesi, alt boşluk ve arka plan uygulama ayarları |
 | Command favorites, recent items, aliases and app/folder launch groups | Komut favorileri, son kullanılanlar, takma adlar ve uygulama/klasör açılış grupları |
-| Top-bar overflow menu and clearer Claude/Codex freshness, connection and reset information | Üst çubuk taşma menüsü ve daha anlaşılır Claude/Codex bağlantı, güncellik ve yenilenme bilgileri |
+| Top-bar overflow menu and clearer quota freshness, connection and reset information | Üst çubuk taşma menüsü ve daha anlaşılır kota bağlantı, güncellik ve yenilenme bilgileri |
 | One shared clipboard source for panel/widget; optional DPAPI-encrypted pins, retention limits and app/type exclusions | Panel/widget için ortak pano; isteğe bağlı DPAPI şifreli sabitler, saklama sınırları ve tür/uygulama istisnaları |
 | Updated English/Turkish product guides, screenshots and issue forms | Yenilenen İngilizce/Türkçe ürün rehberleri, ekran görüntüleri ve bildirim formları |
 
