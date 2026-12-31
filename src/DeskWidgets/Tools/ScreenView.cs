@@ -30,8 +30,8 @@ public sealed class ScreenView : UserControl
         _manager = manager;
         Width = 600;
 
-        var title = new TextBlock { Text = "Ekran görüntüleri", FontWeight = FontWeights.SemiBold, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
-        var close = IconButton("", "Kapat", 28, () => CloseRequested?.Invoke());
+        var title = new TextBlock { Text = L.T("Ekran görüntüleri"), FontWeight = FontWeights.SemiBold, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
+        var close = IconButton("", L.T("Kapat"), 28, () => CloseRequested?.Invoke());
         close.Visibility = showClose ? Visibility.Visible : Visibility.Collapsed;
         var header = new Grid();
         header.ColumnDefinitions.Add(new ColumnDefinition());
@@ -41,10 +41,10 @@ public sealed class ScreenView : UserControl
         header.Children.Add(close);
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
-        actions.Children.Add(ActionButton("", "Alan seç", "Ekrandan bir bölge seç", () => Capture(ScreenTools.CaptureAsync)));
-        actions.Children.Add(ActionButton("", "Tüm ekran", "Bulunduğun ekranın tamamını al", () => Capture(ScreenTools.FullScreenAsync)));
-        actions.Children.Add(ActionButton("", "Yazıyı oku", "Seçilen bölgedeki metni kopyala", () => Capture(ScreenTools.ReadTextAsync)));
-        actions.Children.Add(ActionButton("", "Klasör", "Resimler\\DeskWidgets klasörünü aç", ScreenTools.OpenFolder));
+        actions.Children.Add(ActionButton("", L.T("Alan seç"), L.T("Ekrandan bir bölge seç"), () => Capture(ScreenTools.CaptureAsync)));
+        actions.Children.Add(ActionButton("", L.T("Tüm ekran"), L.T("Bulunduğun ekranın tamamını al"), () => Capture(ScreenTools.FullScreenAsync)));
+        actions.Children.Add(ActionButton("", L.T("Yazıyı oku"), L.T("Seçilen bölgedeki metni kopyala"), () => Capture(ScreenTools.ReadTextAsync)));
+        actions.Children.Add(ActionButton("", L.T("Klasör"), L.T("Resimler\\DeskWidgets klasörünü aç"), ScreenTools.OpenFolder));
 
         var scroll = new ScrollViewer { Content = _tiles, MaxHeight = 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         var panel = new StackPanel();
@@ -85,7 +85,7 @@ public sealed class ScreenView : UserControl
         {
             _tiles.Children.Add(new TextBlock
             {
-                Text = "Henüz ekran görüntüsü yok. Alan seç." + (Core.Shortcuts.Text(Core.Shortcuts.Capture) is { Length: > 0 } keys ? $" Kısayol: {keys}" : ""),
+                Text = L.T("Henüz ekran görüntüsü yok. Alan seç.") + (Core.Shortcuts.Text(Core.Shortcuts.Capture) is { Length: > 0 } keys ? L.F($" Kısayol: {keys}") : ""),
                 Opacity = 0.6, Margin = new Thickness(4, 14, 4, 14),
             });
             return;
@@ -108,21 +108,21 @@ public sealed class ScreenView : UserControl
         frame.Clip = new RectangleGeometry(new Rect(0, 0, 136, 86), 8, 8);
 
         var bar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4), Visibility = Visibility.Collapsed };
-        bar.Children.Add(Mini("", "Panoya kopyala", () => CopyToClipboard(path)));
-        bar.Children.Add(Mini("", "Aç", () => Open(path)));
-        bar.Children.Add(Mini("", "Klasörde göster", () => Reveal(path)));
-        bar.Children.Add(Mini("", "JPG olarak kaydet", () => ConvertToJpeg(path), glyphText: "JPG"));
-        bar.Children.Add(Mini("", "Rafa ekle", () =>
+        bar.Children.Add(Mini("", L.T("Panoya kopyala"), () => CopyToClipboard(path)));
+        bar.Children.Add(Mini("", L.T("Aç"), () => Open(path)));
+        bar.Children.Add(Mini("", L.T("Klasörde göster"), () => Reveal(path)));
+        bar.Children.Add(Mini("", L.T("JPG olarak kaydet"), () => ConvertToJpeg(path), glyphText: "JPG"));
+        bar.Children.Add(Mini("", L.T("Rafa ekle"), () =>
         {
             ShelfWindow.Add(_manager, new[] { path });
-            _status.Text = "Rafa eklendi" + Core.Shortcuts.Inline(Core.Shortcuts.Shelf) + ".";
+            _status.Text = L.T("Rafa eklendi") + Core.Shortcuts.Inline(Core.Shortcuts.Shelf) + ".";
         }));
 
         var stack = new Grid { Width = 136, Height = 86 };
         stack.Children.Add(frame);
         stack.Children.Add(bar);
 
-        var label = new TextBlock { Text = File.GetLastWriteTime(path).ToString("d MMM HH:mm", System.Globalization.CultureInfo.GetCultureInfo("tr-TR")), FontSize = 11, Opacity = 0.65, Margin = new Thickness(2, 3, 0, 0) };
+        var label = new TextBlock { Text = File.GetLastWriteTime(path).ToString("d MMM HH:mm", L.Culture), FontSize = 11, Opacity = 0.65, Margin = new Thickness(2, 3, 0, 0) };
         var tile = new StackPanel { Margin = new Thickness(0, 0, 10, 10), Background = Brushes.Transparent, ToolTip = Path.GetFileName(path) };
         tile.Children.Add(stack);
         tile.Children.Add(label);
@@ -187,19 +187,19 @@ public sealed class ScreenView : UserControl
             bitmap.EndInit();
             bitmap.Freeze();
             Clipboard.SetImage(bitmap);
-            _status.Text = "Panoya kopyalandı.";
+            _status.Text = L.T("Panoya kopyalandı.");
         }
         catch (Exception ex) when (ex is IOException or NotSupportedException or System.Runtime.InteropServices.ExternalException)
         {
             Logger.Error("Görüntü panoya kopyalanamadı", ex);
-            _status.Text = "Panoya kopyalanamadı.";
+            _status.Text = L.T("Panoya kopyalanamadı.");
         }
     }
 
     private void ConvertToJpeg(string path)
     {
         var result = ScreenTools.SaveAsJpeg(path);
-        _status.Text = result is null ? "JPG'ye çevrilemedi." : $"Kaydedildi: {Path.GetFileName(result)}";
+        _status.Text = result is null ? L.T("JPG'ye çevrilemedi.") : L.F($"Kaydedildi: {Path.GetFileName(result)}");
         Refresh();
     }
 

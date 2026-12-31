@@ -3,7 +3,10 @@ using System.Windows.Media;
 
 namespace DeskWidgets.Core;
 
-public sealed record ThemeColor(string Name, string Hex);
+public sealed record ThemeColor(string NameText, string Hex)
+{
+    public string Name => NameText == "Açık" ? L.T(NameText, "Theme") : L.T(NameText);
+}
 
 /// <summary>
 /// Vurgu rengini ve kart zeminini değiştirir. Stiller bu fırçaları DynamicResource ile

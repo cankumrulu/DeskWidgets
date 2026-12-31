@@ -15,7 +15,7 @@ namespace DeskWidgets.Widgets.Currency;
 /// </summary>
 public partial class CurrencyWidget : WidgetBase
 {
-    private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
+    private static CultureInfo Tr => L.Culture;
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
     private static readonly string[] Codes = { "USD", "EUR", "GBP" };
 
@@ -73,7 +73,7 @@ public partial class CurrencyWidget : WidgetBase
         catch (Exception ex)
         {
             Logger.Error("Döviz kuru alınamadı", ex);
-            StatusText.Text = "Bağlantı kurulamadı, sonra tekrar denenecek.";
+            StatusText.Text = L.T("Bağlantı kurulamadı, sonra tekrar denenecek.");
         }
     }
 
@@ -102,7 +102,7 @@ public partial class CurrencyWidget : WidgetBase
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center,
                 Foreground = change >= 0 ? (Brush)FindResource("Accent") : Brushes.OrangeRed,
-                ToolTip = "Bir önceki iş gününe göre",
+                ToolTip = L.T("Bir önceki iş gününe göre"),
             });
             RatesPanel.Children.Add(row);
         }
@@ -131,7 +131,7 @@ public partial class CurrencyWidget : WidgetBase
             Stroke = (Brush)FindResource("TextSecondary"),
             StrokeThickness = 1.2,
             VerticalAlignment = VerticalAlignment.Center,
-            ToolTip = "Son 30 gün",
+            ToolTip = L.T("Son 30 gün"),
         };
     }
 
@@ -146,7 +146,7 @@ public partial class CurrencyWidget : WidgetBase
 
     public override IEnumerable<MenuItem> GetMenuItems()
     {
-        var refresh = new MenuItem { Header = "Şimdi yenile" };
+        var refresh = new MenuItem { Header = L.T("Şimdi yenile") };
         refresh.Click += async (_, _) => await RefreshAsync();
         yield return refresh;
     }

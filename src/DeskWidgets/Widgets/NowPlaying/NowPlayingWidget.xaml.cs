@@ -90,7 +90,7 @@ public partial class NowPlayingWidget : WidgetBase
         catch (Exception ex)
         {
             Logger.Error("Medya oturumlarına erişilemedi", ex);
-            EmptyText.Text = "Medya bilgisine erişilemedi";
+            EmptyText.Text = L.T("Medya bilgisine erişilemedi");
             return;
         }
         _timer.Start();
@@ -208,7 +208,7 @@ public partial class NowPlayingWidget : WidgetBase
         VolumeBar.Opacity = _volume.Muted ? 0.35 : 1;
         VolumeText.Text = $"%{percent}";
         MuteButton.Content = _volume.Muted ? MuteGlyph : VolumeGlyph;
-        MuteButton.ToolTip = _volume.IsApp ? $"{_current.SourceApp} sesi" : "Sistem sesi";
+        MuteButton.ToolTip = _volume.IsApp ? L.F($"{_current.SourceApp} sesi") : L.T("Sistem sesi");
         VolumeArea.ToolTip = MuteButton.ToolTip;
     }
 
@@ -273,7 +273,7 @@ public partial class NowPlayingWidget : WidgetBase
     private void ApplyLyricsVisibility()
     {
         Lyrics.Visibility = ShowLyrics ? Visibility.Visible : Visibility.Collapsed;
-        LyricsButton.Content = ShowLyrics ? "Sözleri gizle ▴" : "Sözleri göster ▾";
+        LyricsButton.Content = ShowLyrics ? L.T("Sözleri gizle ▴") : L.T("Sözleri göster ▾");
     }
 
     private void ShiftOffset(int deltaMs)
@@ -288,7 +288,7 @@ public partial class NowPlayingWidget : WidgetBase
 
     public override IEnumerable<MenuItem> GetMenuItems()
     {
-        var prefer = new MenuItem { Header = "Spotify'ı öncelikle göster", IsCheckable = true, IsChecked = PreferSpotify };
+        var prefer = new MenuItem { Header = L.T("Spotify'ı öncelikle göster"), IsCheckable = true, IsChecked = PreferSpotify };
         prefer.Click += (_, _) =>
         {
             SetBool("preferSpotify", prefer.IsChecked);
@@ -297,15 +297,15 @@ public partial class NowPlayingWidget : WidgetBase
         };
         yield return prefer;
 
-        var retry = new MenuItem { Header = "Sözleri yeniden ara" };
+        var retry = new MenuItem { Header = L.T("Sözleri yeniden ara") };
         retry.Click += (_, _) => Lyrics.Retry();
         yield return retry;
 
-        var earlier = new MenuItem { Header = "Sözler geç kalıyor (+0,5 sn)" };
+        var earlier = new MenuItem { Header = L.T("Sözler geç kalıyor (+0,5 sn)") };
         earlier.Click += (_, _) => ShiftOffset(OffsetStepMs);
         yield return earlier;
 
-        var later = new MenuItem { Header = "Sözler erken geliyor (−0,5 sn)" };
+        var later = new MenuItem { Header = L.T("Sözler erken geliyor (−0,5 sn)") };
         later.Click += (_, _) => ShiftOffset(-OffsetStepMs);
         yield return later;
     }

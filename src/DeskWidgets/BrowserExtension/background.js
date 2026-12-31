@@ -1,94 +1,90 @@
-// Sayfaların yüklediği video akışlarını not eder ve indirme isteğini DeskWidgets'a iletir.
-// Yakalanan adresler yalnızca oturum boyunca tarayıcıda tutulur; hiçbir yere gönderilmez.
 "use strict";
-
-const HOST = "com.deskwidgets.downloader";
-const STREAM = /\.(m3u8|mpd)(\?|#|$)/i;
-const FILE = /\.(mp4|webm|mkv|mov)(\?|#|$)/i;
-// yt-dlp bu sitelerde sayfa adresinden indirir; akış yakalamaya gerek yok.
-const KNOWN = /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|instagram\.com|tiktok\.com|twitter\.com|x\.com|vimeo\.com|facebook\.com|reddit\.com|twitch\.tv|dailymotion\.com|soundcloud\.com)$/i;
-
-// Aynı sekmeye ait yazmalar sıraya girer; yoksa birbirini ezer.
+importScripts("video-links.js");
+const HOST = "com.deskwidgets.downloader", PROTOCOL = 2;
+const links = globalThis.DeskWidgetsVideoLinks;
+const STREAM = /\.(m3u8|mpd)(\?|#|$)/i, FILE = /\.(mp4|webm|mkv|mov)(\?|#|$)/i;
 let queue = Promise.resolve();
-const key = (tabId) => "tab" + tabId;
-
-const header = (headers, name) => (headers || []).find((h) => h.name.toLowerCase() === name)?.value;
-
-function remember(details) {
-  const stream = STREAM.test(details.url);
-  if (!stream && !(details.type === "media" && FILE.test(details.url))) return;
-  add(details, stream, header(details.requestHeaders, "referer") || details.initiator || "");
-}
-
-// Adresinde .m3u8/.mpd yazmayan akışlar ancak yanıtın türünden tanınır.
-function typed(details) {
-  if (!/mpegurl|dash\+xml/i.test(header(details.responseHeaders, "content-type") || "")) return;
-  add(details, true, details.initiator ? details.initiator + "/" : "");
-}
-
+const inflight = new Set(), key = tab => "tab" + tab;
+const header = (headers, name) => (headers || []).find(h => h.name.toLowerCase() === name)?.value;
 function add(details, stream, referer) {
-  if (details.tabId < 0) return;
-  const item = { url: details.url, stream, frameId: details.frameId, referer };
+  if (details.tabId < 0 || !links.web(details.url)) return;
+  const item = { url: details.url, stream, frameId: details.frameId, documentId: details.documentId, referer };
   queue = queue.then(async () => {
-    const name = key(details.tabId);
-    const list = (await chrome.storage.session.get(name))[name] || [];
-    if (list.some((x) => x.url === item.url)) return;
-    list.push(item);
-    // İlk yakalananlar genelde ana listedir; dolunca en eskiler değil fazlalar atılır.
-    await chrome.storage.session.set({ [name]: list.slice(0, 30) });
+    const name = key(details.tabId), list = (await chrome.storage.session.get(name))[name] || [];
+    await chrome.storage.session.set({ [name]: links.remember(list, item) });
   }).catch(() => {});
 }
-
-function forget(tabId) {
-  queue = queue.then(() => chrome.storage.session.remove(key(tabId))).catch(() => {});
+function forget(tabId, frameId) {
+  queue = queue.then(async () => {
+    const name = key(tabId);
+    if (frameId === undefined) await chrome.storage.session.remove(name);
+    else {
+      const list = (await chrome.storage.session.get(name))[name] || [];
+      await chrome.storage.session.set({ [name]: list.filter(item => item.frameId !== frameId) });
+    }
+  }).catch(() => {});
 }
+chrome.webRequest.onSendHeaders.addListener(details => {
+  if (STREAM.test(details.url) || details.type === "media" && FILE.test(details.url))
+    add(details, STREAM.test(details.url), header(details.requestHeaders, "referer") || "");
+}, { urls: ["http://*/*", "https://*/*"] }, ["requestHeaders", "extraHeaders"]);
+chrome.webRequest.onHeadersReceived.addListener(details => {
+  const type = header(details.responseHeaders, "content-type") || "";
+  if (/mpegurl|dash\+xml|^video\//i.test(type)) add(details, /mpegurl|dash\+xml/i.test(type), "");
+}, { urls: ["http://*/*", "https://*/*"] }, ["responseHeaders"]);
+chrome.webRequest.onBeforeRequest.addListener(details => {
+  if (details.tabId >= 0) forget(details.tabId, details.type === "sub_frame" ? details.frameId : undefined);
+}, { urls: ["http://*/*", "https://*/*"], types: ["main_frame", "sub_frame"] });
+chrome.tabs.onRemoved.addListener(tabId => forget(tabId));
+chrome.tabs.onUpdated.addListener((tabId, change) => { if (change.url) forget(tabId); });
 
-chrome.webRequest.onSendHeaders.addListener(remember, { urls: ["http://*/*", "https://*/*"] }, ["requestHeaders", "extraHeaders"]);
-chrome.webRequest.onHeadersReceived.addListener(typed, { urls: ["http://*/*", "https://*/*"] }, ["responseHeaders"]);
-chrome.webRequest.onBeforeRequest.addListener((d) => forget(d.tabId), { urls: ["http://*/*", "https://*/*"], types: ["main_frame"] });
-chrome.tabs.onRemoved.addListener(forget);
-
-function known(url) {
-  try {
-    return KNOWN.test(new URL(url).hostname);
-  } catch {
-    return false;
-  }
+function native(request) {
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = result => { if (!settled) { settled = true; clearTimeout(timer); resolve(result); } };
+    const timer = setTimeout(() => finish({ ok: false, text: "DeskWidgets yanıtı gecikti. İndirici penceresindeki işleri kontrol et." }), 15000);
+    try {
+      chrome.runtime.sendNativeMessage(HOST, request, reply => {
+        const error = chrome.runtime.lastError;
+        finish(error ? { ok: false, text: "DeskWidgets'a bağlanılamadı. Uygulamayı aç; gerekirse İndirici'den eklentiyi yeniden kur." } : reply || { ok: false, text: "DeskWidgets boş yanıt verdi." });
+      });
+    } catch { finish({ ok: false, text: "DeskWidgets bağlantısı açılamadı." }); }
+  });
 }
-
-// Hangi adres indirilecek: bilinen sitede sayfanın kendisi, diğerlerinde yakalanan akış.
-function pick(frameUrl, tabUrl, frameId, list, page) {
-  // Akış ya da liste sayfasında sayfanın adresi listeyi indirir; videonun kendi bağlantısı önce gelir.
-  if (page && known(frameUrl) && known(page)) return { url: page };
-  if (known(frameUrl)) return { url: frameUrl };
-  if (known(tabUrl)) return { url: tabUrl };
-  const own = list.filter((x) => x.frameId === frameId);
-  const pool = own.length ? own : list;
-  const found = pool.find((x) => x.stream && /master|index|playlist/i.test(x.url)) || pool.find((x) => x.stream) || pool[pool.length - 1];
-  return found ? { url: found.url, referer: found.referer || frameUrl } : { url: frameUrl };
-}
-
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (message.action !== "download" || !sender.tab) return;
+  if (!["download", "inspect"].includes(message?.action) || !sender.tab) return;
+  const answer = result => respond({ ...result, protocol: PROTOCOL });
   (async () => {
     await queue;
-    const name = key(sender.tab.id);
-    const list = (await chrome.storage.session.get(name))[name] || [];
-    const tabUrl = sender.tab.url || sender.url;
-    const choice = pick(sender.url, tabUrl, sender.frameId, list, message.page);
-    const request = {
-      url: choice.url,
-      format: message.format,
-      subtitles: message.subtitles === true,
-      referer: choice.referer,
-      userAgent: choice.referer ? navigator.userAgent : undefined,
-      // Bilinen sitelerde başlığı yt-dlp daha doğru bilir; akışlarda sayfa başlığı kullanılır.
-      title: choice.referer ? sender.tab.title : undefined,
-    };
-    chrome.runtime.sendNativeMessage(HOST, request, (reply) => {
-      const error = chrome.runtime.lastError;
-      respond(error ? { ok: false, text: "DeskWidgets'a bağlanılamadı. İndirici'den eklentiyi yeniden kur." } : reply);
-    });
-  })().catch((e) => respond({ ok: false, text: String(e) }));
+    const cached = (await chrome.storage.session.get(key(sender.tab.id)))[key(sender.tab.id)] || [];
+    const list = cached.filter(item => Number.isFinite(item.at) && Date.now() - item.at < 600000 &&
+      (!item.documentId || !sender.documentId || item.documentId === sender.documentId));
+    const tab = await chrome.tabs.get(sender.tab.id).catch(() => sender.tab);
+    const origin = links.web(sender.url), fresh = links.web(message.framePage);
+    const live = origin && fresh && origin.origin === fresh.origin ? fresh.href : sender.url;
+    const options = links.candidates(live, sender.frameId, list, message.page);
+    let choice = message.page === null && links.known(live) ? null :
+      links.pick(sender.url, tab.url || sender.tab.url || sender.url, sender.frameId, list, message.page, message.framePage, message.media);
+    if (choice && !options.some(item => item.url === choice.url)) options.unshift({ url: choice.url, label: choice.referer ? "Seçilen video" : "Video sayfası", kind: choice.referer ? "file" : "page" });
+    if (message.selectedUrl) {
+      const selected = options.find(item => item.url === message.selectedUrl);
+      if (!selected) { answer({ ok: false, text: "Video değişti veya bağlantının süresi doldu. Bağlantıyı yeniden kontrol et." }); return; }
+      const captured = list.find(item => item.url === selected.url);
+      choice = { url: selected.url, referer: selected.kind === "page" ? undefined : captured?.referer || live };
+    }
+    if (!choice) {
+      answer({ ok: false, text: options.length ? "Birden fazla video bağlantısı bulundu. Kullanmak istediğini seç." :
+        "Videonun tam bağlantısı bulunamadı. Videonun kendi sayfasını açıp tekrar dene.", candidates: options }); return;
+    }
+    if (message.action === "inspect") { answer({ ok: true, resolved: choice, candidates: options, text: "Bağlantı doğrulandı." }); return; }
+    const request = { url: choice.url, format: message.format, subtitles: message.subtitles === true,
+      referer: choice.referer, userAgent: choice.referer ? navigator.userAgent : undefined,
+      title: choice.referer ? tab.title || sender.tab.title : undefined };
+    const identity = [sender.tab.id, request.url, request.format, request.subtitles].join("|");
+    if (inflight.has(identity)) { answer({ ok: false, text: "Bu istek zaten DeskWidgets'a gönderiliyor." }); return; }
+    inflight.add(identity);
+    try { answer({ ...await native(request), resolved: choice }); }
+    finally { inflight.delete(identity); }
+  })().catch(() => answer({ ok: false, text: "Bağlantı okunamadı. Sayfayı yenileyip tekrar dene." }));
   return true;
 });

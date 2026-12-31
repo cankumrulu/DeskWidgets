@@ -66,7 +66,7 @@ public static class FileIndex
 
     private static IReadOnlyList<FileEntry> Scan()
     {
-        var entries = new List<FileEntry>();
+        var entries = new Catalog();
         var roots = new[]
         {
             Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.MyPictures,
@@ -78,7 +78,7 @@ public static class FileIndex
         {
             try
             {
-                Walk(root, 0, entries);
+                Walk(root, 0, entries, entries.Folder(root));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -88,17 +88,128 @@ public static class FileIndex
         return entries;
     }
 
-    private static void Walk(string folder, int depth, List<FileEntry> entries)
+    // Store names in contiguous blocks. Only search hits need public FileEntry objects.
+    internal sealed class Catalog : IReadOnlyList<FileEntry>
+    {
+        private readonly record struct Row(int Offset, int Length, int FoldLength, int Folder, DateTime Modified);
+        private const int Block = 2048;
+        private const int Page = 32768;
+        private readonly List<Row[]> _rows = new();
+        private readonly List<char[]> _names = new();
+        private readonly List<string> _roots = new();
+        private int _next;
+        public int Count { get; private set; }
+
+        internal int Folder(string path)
+        {
+            _roots.Add(path);
+            return MaxEntries + _roots.Count - 1;
+        }
+
+        internal void Add(int folder, ReadOnlySpan<char> name, bool directory, DateTime modified)
+        {
+            // Most names are ASCII. Avoid temporary strings and normalization buffers for them.
+            Span<char> lower = stackalloc char[Math.Min(256, name.Length)];
+            if (name.Length <= lower.Length && System.Text.Ascii.IsValid(name))
+            {
+                System.Text.Ascii.ToLower(name, lower, out _);
+                Append(folder, name, lower, directory, modified);
+            }
+            else Append(folder, name, Fold(name.ToString()), directory, modified);
+        }
+
+        private void Append(int folder, ReadOnlySpan<char> name, ReadOnlySpan<char> folded, bool directory, DateTime modified)
+        {
+            bool same = name.SequenceEqual(folded);
+            int length = name.Length + (same ? 0 : folded.Length);
+            if (_names.Count == 0 || _next + length > Page)
+            {
+                _names.Add(new char[Page]);
+                _next = 0;
+            }
+            name.CopyTo(_names[^1].AsSpan(_next));
+            if (!same) folded.CopyTo(_names[^1].AsSpan(_next + name.Length));
+            if (Count % Block == 0) _rows.Add(new Row[Block]);
+            _rows[^1][Count % Block] = new Row((_names.Count - 1) * Page + _next, name.Length,
+                same ? -1 : folded.Length, directory ? ~folder : folder, modified);
+            _next += length;
+            Count++;
+        }
+
+        private ref readonly Row At(int index) => ref _rows[index / Block][index % Block];
+
+        // Directory rows precede their children. Only roots need absolute paths.
+        private string ParentPath(int folder)
+        {
+            if (folder >= MaxEntries) return _roots[folder - MaxEntries];
+            ref readonly var row = ref At(folder);
+            return Path.Join(ParentPath(~row.Folder), _names[row.Offset / Page].AsSpan(row.Offset % Page, row.Length));
+        }
+
+        public FileEntry this[int index]
+        {
+            get
+            {
+                if ((uint)index >= Count) throw new ArgumentOutOfRangeException(nameof(index));
+                ref readonly var item = ref At(index);
+                var name = new string(_names[item.Offset / Page], item.Offset % Page, item.Length);
+                return FileEntry.In(ParentPath(item.Folder < 0 ? ~item.Folder : item.Folder), name, item.Folder < 0, item.Modified);
+            }
+        }
+
+        public IEnumerator<FileEntry> GetEnumerator()
+        {
+            for (int i = 0; i < Count; i++) yield return this[i];
+        }
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+
+        internal IReadOnlyList<FileEntry> Find(string[] words, int take)
+        {
+            // Same stable ordering as Search, without sorting or allocating every match.
+            var best = new List<(int Index, int Rank, DateTime Modified)>(take);
+            for (int i = 0; i < Count; i++)
+            {
+                ref readonly var item = ref At(i);
+                ReadOnlySpan<char> name = _names[item.Offset / Page].AsSpan(item.Offset % Page +
+                    (item.FoldLength < 0 ? 0 : item.Length), item.FoldLength < 0 ? item.Length : item.FoldLength);
+                bool match = true;
+                foreach (var word in words)
+                    if (!name.Contains(word, StringComparison.Ordinal)) { match = false; break; }
+                if (!match) continue;
+                int rank = (name.StartsWith(words[0], StringComparison.Ordinal) ? 0 : 2) + (name.Length > 40 ? 1 : 0);
+                int pos = best.Count;
+                while (pos > 0)
+                {
+                    var previous = best[pos - 1];
+                    if (previous.Rank < rank || previous.Rank == rank && previous.Modified >= item.Modified) break;
+                    pos--;
+                }
+                if (pos == take) continue;
+                if (best.Count == take) best.RemoveAt(take - 1);
+                best.Insert(pos, (i, rank, item.Modified));
+            }
+            return best.Select(item => this[item.Index]).ToArray();
+        }
+    }
+
+    private static void Walk(string folder, int depth, Catalog entries, int parent)
     {
         if (entries.Count >= MaxEntries) return;
         var options = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System };
-        foreach (var info in new DirectoryInfo(folder).EnumerateFileSystemInfos("*", options))
+        var children = new System.IO.Enumeration.FileSystemEnumerable<string?>(folder,
+            (ref System.IO.Enumeration.FileSystemEntry info) =>
+            {
+                if (entries.Count >= MaxEntries) return null;
+                bool directory = info.IsDirectory;
+                if (directory && ((info.Attributes & FileAttributes.ReparsePoint) != 0 || SkippedFolders.Contains(info.FileName.ToString())))
+                    return null;
+                entries.Add(parent, info.FileName, directory, info.LastWriteTimeUtc.LocalDateTime);
+                return directory && depth < MaxDepth ? info.ToFullPath() : null;
+            }, options);
+        foreach (var child in children)
         {
-            if (entries.Count >= MaxEntries) return;
-            var isFolder = info.Attributes.HasFlag(FileAttributes.Directory);
-            if (isFolder && (SkippedFolders.Contains(info.Name) || info.Attributes.HasFlag(FileAttributes.ReparsePoint))) continue;
-            entries.Add(FileEntry.In(folder, info.Name, isFolder, info.LastWriteTime));
-            if (isFolder && depth < MaxDepth) Walk(info.FullName, depth + 1, entries);
+            if (entries.Count >= MaxEntries) break;
+            if (child != null) Walk(child, depth + 1, entries, entries.Count - 1);
         }
     }
 
@@ -109,7 +220,8 @@ public static class FileIndex
     public static IReadOnlyList<FileEntry> Search(IEnumerable<FileEntry> entries, string query, int take)
     {
         var words = Fold(query).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length == 0) return Array.Empty<FileEntry>();
+        if (words.Length == 0 || take <= 0) return Array.Empty<FileEntry>();
+        if (entries is Catalog catalog && take <= 100) return catalog.Find(words, take);
 
         return entries
             .Select(e => (Entry: e, Name: e.Folded))

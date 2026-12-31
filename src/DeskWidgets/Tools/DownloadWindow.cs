@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -68,7 +68,7 @@ public sealed class DownloadWindow : Window
     private DownloadWindow(WidgetManager manager)
     {
         _manager = manager;
-        Title = "DeskWidgets İndirici";
+        Title = L.T("DeskWidgets İndirici");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
@@ -79,10 +79,10 @@ public sealed class DownloadWindow : Window
         var head = new DockPanel();
         var close = Flat("\uE8BB", Close);
         close.FontFamily = (FontFamily)Application.Current.FindResource("IconFont");
-        close.ToolTip = "Kapat";
+        close.ToolTip = L.T("Kapat");
         DockPanel.SetDock(close, Dock.Right);
         head.Children.Add(close);
-        head.Children.Add(new TextBlock { Text = "İndirici", FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+        head.Children.Add(new TextBlock { Text = L.T("İndirici"), FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
 
         _url = new TextBox { Style = (Style)Application.Current.FindResource("CardTextBox"), FontSize = 13.5, MaxLength = 2000, Height = 38, Padding = new Thickness(10, 0, 10, 0) };
         _url.KeyDown += (_, e) =>
@@ -90,14 +90,14 @@ public sealed class DownloadWindow : Window
             if (e.Key == Key.Enter) _ = StartAsync();
         };
 
-        var placeholder = new TextBlock { Text = "Video ya da ses bağlantısını yapıştır", Opacity = 0.45, FontSize = 13, Margin = new Thickness(13, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+        var placeholder = new TextBlock { Text = L.T("Video ya da ses bağlantısını yapıştır"), Opacity = 0.45, FontSize = 13, Margin = new Thickness(13, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
         _url.TextChanged += (_, _) => placeholder.Visibility = _url.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         var input = new Grid { Margin = new Thickness(0, 12, 0, 0) };
         input.Children.Add(_url);
         input.Children.Add(placeholder);
 
         var folderRow = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-        var change = Flat("Klasörü değiştir", ChooseFolder);
+        var change = Flat(L.T("Klasörü değiştir"), ChooseFolder);
         DockPanel.SetDock(change, Dock.Right);
         folderRow.Children.Add(change);
         folderRow.Children.Add(_folder);
@@ -108,9 +108,9 @@ public sealed class DownloadWindow : Window
         _start.SetResourceReference(BackgroundProperty, "Accent");
         _start.SetResourceReference(ForegroundProperty, "OnAccent");
 
-        var update = Flat("yt-dlp'yi güncelle", () => _ = UpdateAsync());
+        var update = Flat(L.T("yt-dlp'yi güncelle"), () => _ = UpdateAsync());
         update.Opacity = 0.7;
-        var extension = Flat("Eklenti kur (isteğe bağlı)", InstallExtension);
+        var extension = Flat(L.T("Eklenti kur (isteğe bağlı)"), InstallExtension);
         extension.Opacity = 0.7;
         var bottom = new DockPanel();
         DockPanel.SetDock(update, Dock.Right);
@@ -169,13 +169,13 @@ public sealed class DownloadWindow : Window
         {
             BrowserBridge.Install();
             Clipboard.SetText(BrowserBridge.ExtensionFolder);
-            _note.Text = "Hazır. Tarayıcında chrome://extensions (Opera'da opera://extensions, Edge'de edge://extensions) sayfasını aç, " +
-                         "\"Geliştirici modu\"nu aç, \"Paketlenmemiş öğe yükle\"ye tıkla ve şu klasörü seç (yolu panoya kopyalandı):\n" + BrowserBridge.ExtensionFolder;
+            _note.Text = L.T("Hazır. Tarayıcında chrome://extensions (Opera'da opera://extensions, Edge'de edge://extensions) sayfasını aç, ") +
+                         L.T("\"Geliştirici modu\"nu aç, \"Paketlenmemiş öğe yükle\"ye tıkla ve şu klasörü seç (yolu panoya kopyalandı):\n") + BrowserBridge.ExtensionFolder;
         }
         catch (Exception ex)
         {
             Logger.Error("Tarayıcı eklentisi kurulamadı", ex);
-            _note.Text = "Eklenti hazırlanamadı: " + ex.Message;
+            _note.Text = L.T("Eklenti hazırlanamadı: ") + ex.Message;
         }
     }
 
@@ -199,14 +199,14 @@ public sealed class DownloadWindow : Window
             }
             _formats.Children.Add(chip);
         }
-        var subtitles = Flat("Altyazı (TR/EN)", () =>
+        var subtitles = Flat(L.T("Altyazı (TR/EN)"), () =>
         {
             _manager.Settings.DownloadSubtitles = !_manager.Settings.DownloadSubtitles;
             _manager.Save();
             ShowFormats();
         });
         subtitles.Margin = new Thickness(0, 0, 6, 4);
-        subtitles.ToolTip = "Varsa altyazıyı videoya gömer ve yanına .srt olarak da kaydeder";
+        subtitles.ToolTip = L.T("Varsa altyazıyı videoya gömer ve yanına .srt olarak da kaydeder");
         subtitles.IsEnabled = (DownloadFormat)_manager.Settings.DownloadFormat is not (DownloadFormat.Mp3 or DownloadFormat.M4a);
         if (_manager.Settings.DownloadSubtitles)
         {
@@ -218,16 +218,16 @@ public sealed class DownloadWindow : Window
 
     private void ShowState()
     {
-        _folder.Text = "Kaydedilecek yer: " + Folder;
-        _start.Content = Downloader.ToolsReady ? "İndir" : "Araçları kur ve indir";
+        _folder.Text = L.T("Kaydedilecek yer: ") + Folder;
+        _start.Content = Downloader.ToolsReady ? L.T("İndir") : L.T("Araçları kur ve indir");
         _note.Text = Downloader.ToolsReady
-            ? "Yalnızca indirme hakkın olan içerikleri indir. DRM korumalı yayınlar (Netflix, Spotify…) indirilemez."
-            : "İlk kullanımda yt-dlp, FFmpeg ve Deno resmi GitHub sürümlerinden indirilir (yaklaşık 250 MB, bir kez).";
+            ? L.T("Yalnızca indirme hakkın olan içerikleri indir. DRM korumalı yayınlar (Netflix, Spotify…) indirilemez.")
+            : L.T("İlk kullanımda yt-dlp, FFmpeg ve Deno resmi GitHub sürümlerinden indirilir (yaklaşık 250 MB, bir kez).");
     }
 
     private void ChooseFolder()
     {
-        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "İndirilenlerin kaydedileceği klasör", InitialDirectory = Folder };
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = L.T("İndirilenlerin kaydedileceği klasör"), InitialDirectory = Folder };
         if (dialog.ShowDialog(this) != true) return;
         _manager.Settings.DownloadFolder = dialog.FolderName;
         _manager.Save();
@@ -240,7 +240,12 @@ public sealed class DownloadWindow : Window
         if (!_start.IsEnabled) return;
         if (!Downloader.IsWebUrl(url))
         {
-            _note.Text = "Geçerli bir bağlantı yapıştır (http ya da https ile başlayan).";
+            _note.Text = L.T("Geçerli bir bağlantı yapıştır (http ya da https ile başlayan).");
+            return;
+        }
+        if (VideoLinks.IsIncompleteVideoAddress(url))
+        {
+            _note.Text = L.T("Tam video bağlantısı gerekli. Ana sayfa yerine videonun kendi bağlantısını kullan.");
             return;
         }
         var format = (DownloadFormat)Math.Clamp(_manager.Settings.DownloadFormat, 0, (int)DownloadFormat.P1440);
@@ -249,13 +254,13 @@ public sealed class DownloadWindow : Window
             _start.IsEnabled = false;
             try
             {
-                var progress = new Progress<(string Text, double Percent)>(p => _note.Text = $"{p.Text}  %{p.Percent:0}");
+                var progress = new Progress<(string Text, double Percent)>(p => _note.Text = L.F($"{p.Text}  %{p.Percent:0}"));
                 await Downloader.InstallAsync(progress, CancellationToken.None);
             }
             catch (Exception ex)
             {
                 Logger.Error("İndirme araçları kurulamadı", ex);
-                _note.Text = "Araçlar kurulamadı: " + ex.Message;
+                _note.Text = L.T("Araçlar kurulamadı: ") + ex.Message;
                 return;
             }
             finally
@@ -266,6 +271,12 @@ public sealed class DownloadWindow : Window
         }
 
         var job = new DownloadJob { Url = url, Format = format, Folder = Folder, Title = url, Subtitles = _manager.Settings.DownloadSubtitles };
+        if (Downloader.FindActive(job) is not null)
+        {
+            job.Cancel.Dispose();
+            _note.Text = L.T("Bu indirme zaten devam ediyor. İndirici penceresinden takip edebilirsin.");
+            return;
+        }
         _url.Clear();
         await Downloader.StartAsync(job);
     }
@@ -279,7 +290,13 @@ public sealed class DownloadWindow : Window
         {
             if (!job.Finished) job.Cancel.Cancel();
             else if (job.File is { } file && System.IO.File.Exists(file)) Process.Start("explorer.exe", $"/select,\"{file}\"");
-            else _url.Text = job.Url; // Başarısız indirme yeniden denenebilir.
+            else
+            {
+                _url.Text = job.Url;
+                _url.Focus();
+                _url.SelectAll();
+                _note.Text = L.T("Bağlantıyı düzelt veya videodan yeniden kopyala, ardından İndir'e bas.");
+            }
         });
         DockPanel.SetDock(action, Dock.Right);
         var text = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
@@ -296,7 +313,7 @@ public sealed class DownloadWindow : Window
             status.Text = job.Status;
             bar.Value = job.Percent;
             bar.Visibility = job.Finished ? Visibility.Collapsed : Visibility.Visible;
-            action.Content = !job.Finished ? "İptal" : job.Failed ? "Yeniden" : "Klasörde göster";
+            action.Content = !job.Finished ? L.T("İptal") : job.Failed ? L.T("Bağlantıyı düzenle") : L.T("Klasörde göster");
         }
         // İlerleme başka iş parçacığından gelir.
         void Handler() => Dispatcher.BeginInvoke(Show);
@@ -311,10 +328,10 @@ public sealed class DownloadWindow : Window
     {
         if (!Downloader.ToolsReady || Downloader.Jobs.Any(j => !j.Finished))
         {
-            _note.Text = Downloader.ToolsReady ? "İndirme sürerken güncellenemez." : "Araçlar henüz kurulmadı.";
+            _note.Text = Downloader.ToolsReady ? L.T("İndirme sürerken güncellenemez.") : L.T("Araçlar henüz kurulmadı.");
             return;
         }
-        _note.Text = "Güncelleme denetleniyor…";
+        _note.Text = L.T("Güncelleme denetleniyor…");
         try
         {
             _note.Text = await Downloader.UpdateAsync();
@@ -322,7 +339,7 @@ public sealed class DownloadWindow : Window
         catch (Exception ex)
         {
             Logger.Error("yt-dlp güncellenemedi", ex);
-            _note.Text = "Güncellenemedi: " + ex.Message;
+            _note.Text = L.T("Güncellenemedi: ") + ex.Message;
         }
     }
 }

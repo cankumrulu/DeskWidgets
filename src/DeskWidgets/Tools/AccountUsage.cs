@@ -76,7 +76,7 @@ public static class AccountUsage
             if (!response.IsSuccessStatusCode)
             {
                 Issue = (int)response.StatusCode is 401 or 403 ? UsageIssue.LoginRequired : UsageIssue.Rejected;
-                Problem = Issue == UsageIssue.LoginRequired ? "Claude Code'da yeniden giriş yap." : $"Kullanım sorgusu reddedildi ({(int)response.StatusCode}).";
+                Problem = Issue == UsageIssue.LoginRequired ? "Claude Code'da yeniden giriş yap." : L.F($"Kullanım sorgusu reddedildi ({(int)response.StatusCode}).");
                 return null;
             }
             var body = await response.Content.ReadAsStringAsync();

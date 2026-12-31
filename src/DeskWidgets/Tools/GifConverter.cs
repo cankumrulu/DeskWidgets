@@ -54,15 +54,15 @@ public static class GifConverter
         var made = new List<string>();
         if (!File.Exists(FfmpegPath))
         {
-            ToastWindow.Show("GIF için ffmpeg gerekiyor", "İndirici'yi açıp \"araçları kur\" adımını tamamla.");
+            ToastWindow.Show(L.T("GIF için ffmpeg gerekiyor"), L.T("İndirici'yi açıp \"araçları kur\" adımını tamamla."));
             return made;
         }
-        ToastWindow.Show("GIF hazırlanıyor", "Videonun uzunluğuna göre biraz sürebilir.");
+        ToastWindow.Show(L.T("GIF hazırlanıyor"), L.T("Videonun uzunluğuna göre biraz sürebilir."));
         foreach (var video in videos)
             if (await ToGifAsync(video) is { } gif) made.Add(gif);
-        ToastWindow.Show(made.Count > 0 ? "GIF hazır" : "GIF yapılamadı",
-            made.Count == 1 ? $"{Path.GetFileName(made[0])} videonun yanında oluşturuldu."
-            : made.Count > 1 ? $"{made.Count} GIF oluşturuldu." : "Video okunamadı ya da yeni dosya yazılamadı.");
+        ToastWindow.Show(made.Count > 0 ? L.T("GIF hazır") : L.T("GIF yapılamadı"),
+            made.Count == 1 ? L.F($"{Path.GetFileName(made[0])} videonun yanında oluşturuldu.")
+            : made.Count > 1 ? L.F($"{made.Count} GIF oluşturuldu.") : L.T("Video okunamadı ya da yeni dosya yazılamadı."));
         return made;
     }
 }

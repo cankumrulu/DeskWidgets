@@ -17,7 +17,7 @@ internal sealed class OnboardingTooltip : Window
 
     public OnboardingTooltip(Action previous, Action next, Action skip, Action close)
     {
-        Title = "DeskWidgets turu";
+        Title = L.T("DeskWidgets turu");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         ResizeMode = ResizeMode.NoResize;
@@ -37,7 +37,7 @@ internal sealed class OnboardingTooltip : Window
         var column = new StackPanel();
         var header = new DockPanel();
         var exit = ActionButton("×", close);
-        exit.ToolTip = "Turu kapat (Esc)";
+        exit.ToolTip = L.T("Turu kapat (Esc)");
         System.Windows.Automation.AutomationProperties.SetName(exit, "Turu kapat");
         DockPanel.SetDock(exit, Dock.Right);
         header.Children.Add(exit);
@@ -71,7 +71,7 @@ internal sealed class OnboardingTooltip : Window
     public void Render(OnboardingState state, FrameworkElement? practice, params Button[] actions)
     {
         var step = state.Step;
-        _step.Text = $"DeskWidgets  /  {state.Index + 1:00} — {OnboardingStep.All.Count:00}";
+        _step.Text = L.F($"DeskWidgets  /  {state.Index + 1:00} — {OnboardingStep.All.Count:00}");
         if (OnboardingAnimations.Enabled)
             _fill.BeginAnimation(ScaleTransform.ScaleXProperty,
                 new DoubleAnimation(_fill.ScaleX, state.Progress, OnboardingAnimations.Duration(280)) { EasingFunction = OnboardingAnimations.Ease() });
@@ -102,13 +102,13 @@ internal sealed class OnboardingTooltip : Window
         }
 
         var footer = new WrapPanel { Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Right };
-        if (state.IsFirst) footer.Children.Add(ActionButton("Şimdilik atla", CloseTour));
+        if (state.IsFirst) footer.Children.Add(ActionButton(L.T("Şimdilik atla"), CloseTour));
         else
         {
-            footer.Children.Add(ActionButton("Geri", Previous));
-            if (!state.IsLast) footer.Children.Add(ActionButton("Adımı atla", Skip));
+            footer.Children.Add(ActionButton(L.T("Geri"), Previous));
+            if (!state.IsLast) footer.Children.Add(ActionButton(L.T("Adımı atla"), Skip));
         }
-        footer.Children.Add(ActionButton(state.IsFirst ? "Turu başlat" : state.IsLast ? "DeskWidgets’i kullanmaya başla" : "İleri", Next, true));
+        footer.Children.Add(ActionButton(state.IsFirst ? L.T("Turu başlat") : state.IsLast ? L.T("DeskWidgets’i kullanmaya başla") : L.T("İleri"), Next, true));
         _body.Children.Add(footer);
         OnboardingAnimations.Enter(_body);
     }
@@ -153,7 +153,7 @@ internal sealed class OnboardingTooltip : Window
 
     internal static TextBlock Label(string text, double size) => new()
     {
-        Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap
+        Text = L.T(text), FontSize = size, TextWrapping = TextWrapping.Wrap
     };
 
     internal static FrameworkElement Feature(string glyph, string title)
@@ -173,7 +173,7 @@ internal sealed class OnboardingTooltip : Window
 
     internal static Button ActionButton(string text, Action run, bool primary = false)
     {
-        var button = new Button { Content = text, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 2, 4, 2),
+        var button = new Button { Content = L.T(text), Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 2, 4, 2),
             Style = (Style)Application.Current.FindResource("PanelButton"), Tag = primary ? "selected" : null };
         button.Click += (_, _) => run();
         return button;

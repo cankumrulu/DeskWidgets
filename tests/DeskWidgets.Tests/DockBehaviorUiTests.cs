@@ -57,10 +57,22 @@ internal static class DockBehaviorUiTests
             Check(Descendants(dock).OfType<FrameworkElement>().Any(item => item.LayoutTransform is ScaleTransform scale && scale.ScaleX > 1), "Büyütme artırıldığında gerçek simgeler büyür");
             Click("Görünme gecikmesi · 300 ms"); Click("Gizlenme gecikmesi · 1 sn");
             Check(settings.DockShowDelayMs == 300 && settings.DockHideDelayMs == 1000, "Görünme ve gizlenme gecikmeleri ayrı kaydedilir");
+            void WaitForScan()
+            {
+                var watch = Stopwatch.StartNew();
+                while ((bool)typeof(DockWindow).GetField("_scanning", Private)!.GetValue(dock)!)
+                {
+                    if (watch.ElapsedMilliseconds > 5000) throw new TimeoutException();
+                    Pump(10);
+                }
+            }
+            WaitForScan();
             var tracker = (DockAppTracker)typeof(DockWindow).GetField("_applications", Private)!.GetValue(dock)!;
             string exe = Path.Combine(AppContext.BaseDirectory, "DeskWidgets.Tests.exe");
             var background = new RunningApp(exe, exe, "Dock test background", Array.Empty<IntPtr>());
             tracker.Merge(Array.Empty<RunningApp>(), new[] { background }, new[] { new DockProcess(exe, null) });
+            Call(dock, "Refresh");
+            WaitForScan();
             bool HasTestEntry() => ((System.Collections.IEnumerable)Call(dock, "Entries")!).Cast<object>().Any(entry =>
                 entry.GetType().GetProperty("Running")!.GetValue(entry) is RunningApp running && running.ExePath.Equals(exe, StringComparison.OrdinalIgnoreCase));
             Check(HasTestEntry(), "Penceresiz test uygulaması Dock tarafından tanınır");
@@ -85,7 +97,28 @@ internal static class DockBehaviorUiTests
             buttons.Single(button => Equals(button.Content, "Dock davranışını sıfırla")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(settings.DockMagnification == .45 && settings.DockBottomGap == 6 && settings.DockShowDelayMs == 0 && settings.DockHideDelayMs == 0 && settings.DockShowBackgroundApps, "Sıfırlama yalnızca Dock davranış tercihlerini geri alır");
             Check(changes >= 9, "Ayar değişiklikleri anında bildirilir");
+            Call(dock, "SetHidden", true);
+            Call(dock, "SetHidden", false);
+            Check(((TranslateTransform)root.RenderTransform).Y == 0 && !root.RenderTransform.HasAnimatedProperties, "0 ms seçiminde Dock animasyon beklemez");
             dockTimer.Start();
+            using var assistant = new AssistantService(manager);
+            settings.StartLook.Glass = 2;
+            StartPanel.Configure(manager, new CommandEngine(manager, assistant, () => { }));
+            for (int i = 0; i < 3; i++)
+            {
+                Pump(400);
+                var ready = app.Windows.OfType<StartPanel>().Single();
+                Check(!ready.IsVisible, "Başlat gizli hazırlandı");
+                var clock = Stopwatch.StartNew();
+                StartPanel.Toggle();
+                double elapsed = clock.Elapsed.TotalMilliseconds;
+                Check(ready.IsVisible && ((FrameworkElement)ready.Content).Opacity == 1, $"Başlat beklemeden açıldı ({elapsed:F2} ms, Toggle)");
+                Check(ready.IsKeyboardFocusWithin, "Başlat klavye odağını aldı");
+                Pump(180);
+                Check(Descendants(ready).OfType<Image>().Any(image => image.Stretch == Stretch.Fill && image.Source != null), "Cam efekti hazır");
+                StartPanel.Toggle();
+                Check(!ready.IsVisible, "Başlat kapandı");
+            }
         }
         finally
         {

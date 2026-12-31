@@ -23,7 +23,9 @@
 
   <!-- Uygulama ve sistem ses düzeyi (Windows Core Audio) -->
   <ItemGroup>
+    <EmbeddedResource Include="Localization\en.json" LogicalName="DeskWidgets.Localization.en.json" />
     <ProjectReference Include="..\ThirdParty\GuideLine\GuideLine.csproj" />
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
     <InternalsVisibleTo Include="DeskWidgets.Tests" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
@@ -43,6 +45,7 @@
     <Using Remove="System.Drawing" />
     <!-- WPF projelerinde System.IO örtük olarak eklenmiyor -->
     <Using Include="System.IO" />
+    <Using Include="DeskWidgets.Core.Localization" Alias="L" />
   </ItemGroup>
 
 </Project>

@@ -32,16 +32,16 @@ public sealed partial class PanelWindow
 
     private void BuildShortcuts()
     {
-        _body.Children.Add(Text("Bir kısayola tıkla, sonra yeni tuşlara birlikte bas. Esc vazgeçer, Backspace ya da Delete kısayolu kapatır. Bastığın tuşlara tepki gelmiyorsa onları başka bir program kullanıyordur.", 12, faded: true));
+        _body.Children.Add(Text(L.T("Bir kısayola tıkla, sonra yeni tuşlara birlikte bas. Esc vazgeçer, Backspace ya da Delete kısayolu kapatır. Bastığın tuşlara tepki gelmiyorsa onları başka bir program kullanıyordur."), 12, faded: true));
         if (_shortcutNote.Length > 0) _body.Children.Add(Text(_shortcutNote, 12));
 
         foreach (var info in Shortcuts.All)
         {
             var id = info.Id;
-            var chord = Button(Shortcuts.Text(id) is { Length: > 0 } text ? text : "Kapalı", () => { });
+            var chord = Button(Shortcuts.Text(id) is { Length: > 0 } text ? text : L.T("Kapalı"), () => { });
             chord.MinWidth = 170;
             chord.Click += (_, _) => StartCapture(id, chord);
-            var reset = Button("Varsayılan", () => Assign(id, info.Default));
+            var reset = Button(L.T("Varsayılan"), () => Assign(id, info.Default));
             reset.IsEnabled = Shortcuts.Get(id) != info.Default;
             reset.Opacity = reset.IsEnabled ? 1 : 0.4;
             reset.Margin = new Thickness(8, 0, 0, 0);
@@ -55,12 +55,12 @@ public sealed partial class PanelWindow
             row.Children.Add(actions);
             var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             texts.Children.Add(Text(info.Name, 14));
-            if (Shortcuts.IsBlocked(id)) texts.Children.Add(Text("Başka bir uygulama kullanıyor; başka tuş seç.", 11, faded: true));
+            if (Shortcuts.IsBlocked(id)) texts.Children.Add(Text(L.T("Başka bir uygulama kullanıyor; başka tuş seç."), 11, faded: true));
             row.Children.Add(texts);
             _body.Children.Add(Card(row, new Thickness(0, 0, 8, 8)));
         }
 
-        _body.Children.Add(Wrap(Button("Hepsini varsayılana döndür", () =>
+        _body.Children.Add(Wrap(Button(L.T("Hepsini varsayılana döndür"), () =>
         {
             Shortcuts.Reset();
             _shortcutNote = "Bütün kısayollar varsayılana döndü.";
@@ -72,7 +72,7 @@ public sealed partial class PanelWindow
     {
         if (_capturing is not null) return;
         _capturing = id;
-        button.Content = "Tuşlara bas…";
+        button.Content = L.T("Tuşlara bas…");
         button.Focus();
         Shortcuts.Suspend(true);
     }
@@ -125,12 +125,12 @@ public sealed partial class PanelWindow
         var error = Shortcuts.Set(id, chord);
         var name = Shortcuts.All.First(s => s.Id == id).Name;
         if (error is not null) _shortcutNote = error;
-        else if (chord.Length == 0) _shortcutNote = $"“{name}” kısayolu kapatıldı.";
+        else if (chord.Length == 0) _shortcutNote = L.F($"“{name}” kısayolu kapatıldı.");
         else
         {
-            _shortcutNote = $"“{name}” artık {Shortcuts.Text(id)}.";
+            _shortcutNote = L.F($"“{name}” artık {Shortcuts.Text(id)}.");
             if (Shortcuts.TypedCharacter(chord) is { } typed)
-                _shortcutNote += $" Dikkat: bu tuşlar klavyende “{typed}” yazar; kısayol açıkken o karakteri yazamazsın.";
+                _shortcutNote += L.F($" Dikkat: bu tuşlar klavyende “{typed}” yazar; kısayol açıkken o karakteri yazamazsın.");
         }
         Build();
     }

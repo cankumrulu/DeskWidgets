@@ -53,15 +53,15 @@ internal sealed class ShelfTransferSession
             Changed?.Invoke();
             timer.Start();
             var result = await ShelfTransfer.RunAsync(settings.Shelf.ToArray(), destination, move, progress, cancellation.Token);
-            Message = (result.Cancelled ? "İptal edildi. " : "") + $"{result.Completed} öğe tamamlandı." +
-                (result.Failed > 0 ? $" {result.Failed} sorun oluştu." : "");
+            Message = (result.Cancelled ? L.T("İptal edildi. ") : "") + L.F($"{result.Completed} öğe tamamlandı.") +
+                (result.Failed > 0 ? L.F($" {result.Failed} sorun oluştu.") : "");
             Errors = result.Errors;
-            if (result.Cancelled) Message += " Tamamlanan aktarımlar hedefte kaldı.";
+            if (result.Cancelled) Message += L.T(" Tamamlanan aktarımlar hedefte kaldı.");
         }
         catch (Exception ex)
         {
             Logger.Error("Raf aktarımı tamamlanamadı", ex);
-            Message = "Aktarım tamamlanamadı.";
+            Message = L.T("Aktarım tamamlanamadı.");
             Errors = new[] { ex.Message };
         }
         finally

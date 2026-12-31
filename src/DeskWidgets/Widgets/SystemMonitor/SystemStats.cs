@@ -95,28 +95,18 @@ public sealed class SystemStats
         var times = new Dictionary<int, TimeSpan>();
         var apps = new Dictionary<string, ProcessUsage>();
 
-        foreach (var process in Process.GetProcesses())
+        foreach (var process in Core.ProcessSnapshot.Read().Items)
         {
-            using (process)
-            {
-                try
-                {
-                    if (process.Id == 0) continue; // Boşta işlemi.
-                    var cpuTime = process.TotalProcessorTime;
-                    times[process.Id] = cpuTime;
-                    double cpu = _processTimes.TryGetValue(process.Id, out var before) && elapsed > 0
-                        ? Math.Max(0, (cpuTime - before).TotalMilliseconds) / elapsed * 100
-                        : 0;
+            if (process.Id == 0) continue; // Boşta işlemi.
+            var cpuTime = process.Cpu;
+            times[process.Id] = cpuTime;
+            double cpu = _processTimes.TryGetValue(process.Id, out var before) && elapsed > 0
+                ? Math.Max(0, (cpuTime - before).TotalMilliseconds) / elapsed * 100
+                : 0;
 
-                    var name = process.ProcessName;
-                    var sum = apps.GetValueOrDefault(name) ?? new ProcessUsage(name, 0, 0);
-                    apps[name] = sum with { Cpu = sum.Cpu + cpu, Memory = sum.Memory + process.WorkingSet64 };
-                }
-                catch
-                {
-                    // Korumalı ya da bu arada kapanan süreç.
-                }
-            }
+            var name = process.Name;
+            var sum = apps.GetValueOrDefault(name) ?? new ProcessUsage(name, 0, 0);
+            apps[name] = sum with { Cpu = sum.Cpu + cpu, Memory = sum.Memory + process.Memory };
         }
 
         _processTimes = times;

@@ -29,7 +29,7 @@ public sealed partial class TopBarWindow
                 _title.MaxWidth = compact ? 160 : 320;
                 _song.MaxWidth = compact ? 140 : 230;
                 _clock.Content = DateTime.Now.ToString(compact ? "HH:mm" : "d MMM ddd   HH:mm", Tr);
-                _clock.ToolTip = DateTime.Now.ToString("d MMMM yyyy dddd HH:mm", Tr) + " · Takvim ve hatırlatıcılar";
+                _clock.ToolTip = DateTime.Now.ToString("d MMMM yyyy dddd HH:mm", Tr) + L.T(" · Takvim ve hatırlatıcılar");
                 RenderUsage();
             }
             static double WidthOf(FrameworkElement element)
@@ -60,7 +60,7 @@ public sealed partial class TopBarWindow
                 holder.Visibility = active.Contains(key) && !hidden.Contains(key) ? Visibility.Visible : Visibility.Collapsed;
             _overflow.Width = 32;
             _overflow.Visibility = hidden.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            _overflow.ToolTip = "Diğer öğeler · " + hidden.Count + " öğe";
+            _overflow.ToolTip = L.T("Diğer öğeler · ") + hidden.Count + L.T(" öğe");
             foreach (var row in _overflowRows) row.Text.Text = OverflowSummary(row.Key);
         }
         finally { _layingOut = false; }

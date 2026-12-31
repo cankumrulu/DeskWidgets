@@ -82,10 +82,10 @@ public sealed class CommandWindow : Window
         var panel = new StackPanel();
         panel.Children.Add(_input);
         var header = new DockPanel { Margin = new Thickness(0, 7, 0, 0) };
-        var manage = new Button { Content = "Komutlarım", Style = (Style)Application.Current.FindResource("PanelButton"), IsEnabled = !practice };
+        var manage = new Button { Content = L.T("Komutlarım"), Style = (Style)Application.Current.FindResource("PanelButton"), IsEnabled = !practice };
         manage.Click += (_, _) => { Dismiss(); _engine.OpenLibrary(); };
         DockPanel.SetDock(manage, Dock.Right); header.Children.Add(manage);
-        var hint = new TextBlock { Text = "↑ ↓ seç  ·  Enter aç  ·  Ctrl+D favori", FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
+        var hint = new TextBlock { Text = L.T("↑ ↓ seç  ·  Enter aç  ·  Ctrl+D favori"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
         hint.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary"); header.Children.Add(hint);
         panel.Children.Add(header);
         panel.Children.Add(new ScrollViewer { Content = _list,
@@ -150,7 +150,7 @@ public sealed class CommandWindow : Window
             var row = new DockPanel();
             var favorite = new Button { Content = command.Reference is { } reference && _engine.Library.IsFavorite(reference) ? "★" : "☆",
                 Visibility = command.Reference is null ? Visibility.Collapsed : Visibility.Visible,
-                IsEnabled = !_practice && command.Reference is not null, ToolTip = command.Reference is null ? "Bu sonuç geçmişe veya favorilere kaydedilmez" : "Favoriyi değiştir · Ctrl+D",
+                IsEnabled = !_practice && command.Reference is not null, ToolTip = command.Reference is null ? L.T("Bu sonuç geçmişe veya favorilere kaydedilmez") : L.T("Favoriyi değiştir · Ctrl+D"),
                 Style = (Style)Application.Current.FindResource("PanelButton"), Padding = new Thickness(7, 2, 7, 2), VerticalAlignment = VerticalAlignment.Center };
             System.Windows.Automation.AutomationProperties.SetName(favorite, "Favori · " + command.Title);
             favorite.Click += (_, e) => { e.Handled = true; ToggleFavorite(command); };
@@ -177,7 +177,7 @@ public sealed class CommandWindow : Window
             item.MouseLeftButtonUp += (_, _) => Run(index);
             if (!_practice && command.Target is { } target)
             {
-                var menu = new ContextMenu(); var alias = new MenuItem { Header = "Takma ad / birlikte açma komutu oluştur…" };
+                var menu = new ContextMenu(); var alias = new MenuItem { Header = L.T("Takma ad / birlikte açma komutu oluştur…") };
                 alias.Click += (_, _) => { Dismiss(); _engine.OpenLibrary(new CommandLink(command.Title, target)); };
                 menu.Items.Add(alias); item.ContextMenu = menu;
             }
@@ -233,6 +233,6 @@ public sealed class CommandWindow : Window
     {
         if (command.Reference is not { } reference) return;
         try { _engine.Library.ToggleFavorite(reference); }
-        catch (InvalidDataException ex) { ToastWindow.Show("Favoriler", ex.Message); }
+        catch (InvalidDataException ex) { ToastWindow.Show(L.T("Favoriler"), ex.Message); }
     }
 }

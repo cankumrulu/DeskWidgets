@@ -20,7 +20,7 @@ internal static class ClipboardProtection
             bool ok = protect ? CryptProtectData(ref input, null, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 1, out output)
                 : CryptUnprotectData(ref input, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 1, out output);
             if (!ok) throw new Win32Exception(Marshal.GetLastWin32Error());
-            if (output.Length is < 0 or > ClipboardPinStore.MaximumFileBytes) throw new InvalidDataException("Pano dosyası çok büyük.");
+            if (output.Length is < 0 or > ClipboardPinStore.MaximumFileBytes) throw new InvalidDataException(L.T("Pano dosyası çok büyük."));
             var bytes = new byte[output.Length]; Marshal.Copy(output.Data, bytes, 0, bytes.Length); return bytes;
         }
         finally

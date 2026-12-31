@@ -26,6 +26,10 @@ Free and open source · Windows 10/11 · .NET included in the download<br>
 
 </div>
 
+The current source also supports **Turkish / English** in **Widget panel → General → Interface language**. Apply and restart to use the selected language throughout the app. The published 0.3.0 ZIP above remains Turkish; this improvement is [not released yet](CHANGELOG.md#unreleased--henüz-yayımlanmadı).
+
+Also in the current source: **application workspaces** that save window displays, positions and sizes. Open **Widget panel → Layouts → Manage workspaces**. [How workspaces work and their limits](docs/WORKSPACES.md). Not yet included in the published ZIP.
+
 > **New in 0.3.0:** command favorites and launch groups, Shelf progress and cancellation, settings backups, a more flexible Dock and clipboard privacy controls. **All included in the Windows download.** [Read the release notes →](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.3.0)
 
 ## Take a look

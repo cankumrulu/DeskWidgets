@@ -80,7 +80,7 @@ public sealed class DockWindow : Window
     {
         _manager = manager;
 
-        Title = "DeskWidgets Dock";
+        Title = L.T("DeskWidgets Dock");
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;
@@ -131,14 +131,25 @@ public sealed class DockWindow : Window
         Loaded += async (_, _) =>
         {
             if (_manager.Settings.DockItems is null) await CreateDefaultsAsync();
+            if (_closed) return;
             Refresh();
             _timer.Start();
+        };
+        _edge.Tick += (_, _) =>
+        {
+            if (_hidden && IsVisible && DockBehavior.ShowDelay(_manager.Settings) == 0 && IsMouseNear())
+            {
+                _visibilityDelay.Reset();
+                SetHidden(false);
+            }
         };
         _timer.Tick += (_, _) => Tick();
         DpiChanged += (_, _) => Dispatcher.BeginInvoke(Place);
         _manager.Changed += Refresh;
         Closed += (_, _) =>
         {
+            _closed = true;
+            _edge.Stop();
             _timer.Stop();
             ClosePreview();
             _manager.Changed -= Refresh;
@@ -169,7 +180,7 @@ public sealed class DockWindow : Window
 
     private List<Entry> Entries()
     {
-        var running = _applications.Read(_manager.Settings.DockItems ?? new(), TargetPath);
+        var running = _running.ToList();
         var entries = new List<Entry>();
         foreach (var item in _manager.Settings.DockItems ?? new())
         {
@@ -213,7 +224,48 @@ public sealed class DockWindow : Window
         (item.Id.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && app.ExePath.Length > 0 &&
          Path.GetFileName(item.Id).Equals(Path.GetFileName(app.ExePath), StringComparison.OrdinalIgnoreCase));
 
+    private readonly DispatcherTimer _edge = new(System.Windows.Threading.DispatcherPriority.Input)
+        { Interval = TimeSpan.FromMilliseconds(16) };
+    private List<RunningApp> _running = new();
+    private bool _scanning, _rescan, _closed;
+
     private void Refresh()
+    {
+        ApplyEntries();
+        Scan();
+    }
+
+    private async void Scan()
+    {
+        if (_closed) return;
+        if (_scanning) { _rescan = true; return; }
+        _scanning = true;
+        try
+        {
+            var pins = (_manager.Settings.DockItems ?? new()).ToArray();
+            var paths = pins.Select(p => p.Id).Distinct().ToDictionary(id => id,
+                id => Path.IsPathFullyQualified(id) ? id : TargetPath(id));
+            var result = await Task.Run(() => (_applications.Read(pins, id => paths[id]), TrashCount()));
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (_closed || _rescan) return;
+                _running = result.Item1;
+                if (!_dragging && Mouse.LeftButton != MouseButtonState.Pressed) ApplyEntries();
+                UpdateTrash(result.Item2 > 0);
+            }, System.Windows.Threading.DispatcherPriority.Background);
+        }
+        catch (Exception ex) { Logger.Error("Dock uygulama taraması", ex); }
+        finally
+        {
+            if (!Dispatcher.HasShutdownStarted) _ = Dispatcher.InvokeAsync(() =>
+            {
+                _scanning = false;
+                if (_rescan) { _rescan = false; Scan(); }
+            });
+        }
+    }
+
+    private void ApplyEntries()
     {
         if (_dragging) return;
         ((FrameworkElement)_root.Children[0]).Margin = new Thickness(0, 0, 0, BottomGap);
@@ -224,7 +276,6 @@ public sealed class DockWindow : Window
         if (signature == _signature)
         {
             for (int i = 0; i < entries.Count; i++) Update(_slots[i], entries[i], active);
-            UpdateTrash();
             return;
         }
         _signature = signature;
@@ -277,6 +328,9 @@ public sealed class DockWindow : Window
         ToolTipService.SetInitialShowDelay(holder, 150);
 
         var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom };
+        holder.PreviewMouseLeftButtonDown += (_, _) => stack.Opacity = .72;
+        holder.PreviewMouseLeftButtonUp += (_, _) => stack.Opacity = 1;
+        holder.MouseLeave += (_, _) => stack.Opacity = 1;
         stack.Children.Add(art);
         stack.Children.Add(dot);
         holder.Children.Add(stack);
@@ -300,9 +354,10 @@ public sealed class DockWindow : Window
             logo.Children.Add(tile);
         }
         var art = new Border { Width = IconSize, Height = IconSize, Padding = new Thickness(IconSize * 0.13), Child = logo };
-        var holder = Holder(art, Dot(), "Başlat");
-        holder.MouseLeftButtonUp += (_, _) =>
+        var holder = Holder(art, Dot(), L.T("Başlat"));
+        holder.MouseLeftButtonDown += (_, e) =>
         {
+            e.Handled = true;
             // Windows tuşu panele bağlandıysa Dock düğmesi de onu açar.
             if (_manager.Settings.StartWinKey)
             {
@@ -321,20 +376,19 @@ public sealed class DockWindow : Window
 
     private FrameworkElement TrashButton()
     {
-        _trashFull = TrashCount() > 0;
         _trash = new Image { Source = Art(ShellIcon.Get(RecycleBin, fresh: true)), Width = IconSize, Height = IconSize };
-        var holder = Holder(_trash, Dot(), "Geri Dönüşüm Kutusu");
+        var holder = Holder(_trash, Dot(), L.T("Geri Dönüşüm Kutusu"));
         holder.MouseLeftButtonUp += (_, _) => OpenTrash();
         holder.MouseRightButtonUp += (_, e) =>
         {
             e.Handled = true;
             var menu = Menu(holder);
-            Add(menu, "Aç", OpenTrash);
+            Add(menu, L.T("Aç"), OpenTrash);
             // Windows kendi onay penceresini gösterir.
-            Add(menu, "Boşalt…", () =>
+            Add(menu, L.T("Boşalt…"), () =>
             {
                 SHEmptyRecycleBin(IntPtr.Zero, null, 0);
-                UpdateTrash();
+                Scan();
             });
             Open(menu, holder);
         };
@@ -343,9 +397,8 @@ public sealed class DockWindow : Window
 
     private static void OpenTrash() => Process.Start(new ProcessStartInfo("explorer.exe", "shell:RecycleBinFolder") { UseShellExecute = true });
 
-    private void UpdateTrash()
+    private void UpdateTrash(bool full)
     {
-        bool full = TrashCount() > 0;
         if (_trash is null || full == _trashFull) return;
         _trashFull = full;
         _trash.Source = Art(ShellIcon.Get(RecycleBin, fresh: true));
@@ -418,7 +471,7 @@ public sealed class DockWindow : Window
         else if (active) slot.Dot.SetResourceReference(Border.BackgroundProperty, "Accent");
         else slot.Dot.Background = ThemeService.Tone("#B0FFFFFF");
         // Açık uygulamada ad yerine pencere önizlemesi çıkıyor.
-        slot.Holder.ToolTip = background ? $"{entry.Name} · Arka planda çalışıyor" : entry.Running is null ? entry.Name : null;
+        slot.Holder.ToolTip = background ? L.F($"{entry.Name} · Arka planda çalışıyor") : entry.Running is null ? entry.Name : null;
         if (entry.Running is not null && slot.Bouncing)
         {
             slot.Bouncing = false;
@@ -592,31 +645,31 @@ public sealed class DockWindow : Window
         menu.Items.Add(new MenuItem { Header = entry.Name, IsEnabled = false });
         if (entry.Pinned is { } pinned)
         {
-            Add(menu, "Dock'tan çıkar", () => Change(items => items.Remove(pinned)));
-            Add(menu, "Sola taşı", () => Move(pinned, -1));
-            Add(menu, "Sağa taşı", () => Move(pinned, 1));
+            Add(menu, L.T("Dock'tan çıkar"), () => Change(items => items.Remove(pinned)));
+            Add(menu, L.T("Sola taşı"), () => Move(pinned, -1));
+            Add(menu, L.T("Sağa taşı"), () => Move(pinned, 1));
         }
         else if (PinnedItem(entry.Running!) is { } item)
         {
-            Add(menu, "Dock'a sabitle", () => Change(items => items.Add(item)));
+            Add(menu, L.T("Dock'a sabitle"), () => Change(items => items.Add(item)));
         }
         if (entry.Running is { } running)
         {
             bool background = running.Windows.Count == 0;
-            if (background) menu.Items.Add(new MenuItem { Header = "Arka planda çalışıyor", IsEnabled = false });
-            Add(menu, background ? "Aç / Öne getir" : "Yeni pencere / tekrar aç", () => Launch(LaunchId(entry)));
-            if (!background) Add(menu, "Pencereyi kapat", () =>
+            if (background) menu.Items.Add(new MenuItem { Header = L.T("Arka planda çalışıyor"), IsEnabled = false });
+            Add(menu, background ? L.T("Aç / Öne getir") : L.T("Yeni pencere / tekrar aç"), () => Launch(LaunchId(entry)));
+            if (!background) Add(menu, L.T("Pencereyi kapat"), () =>
             {
                 foreach (var window in running.Windows) WindowArranger.Close(window);
             });
             if (DockAppLifetime.CanExit(running))
             {
-                var exit = Add(menu, "Uygulamadan tamamen çık", () => ExitApplication(running, entry.Name));
+                var exit = Add(menu, L.T("Uygulamadan tamamen çık"), () => ExitApplication(running, entry.Name));
                 exit.IsEnabled = !_exitingApps.Contains(running.ExePath);
             }
         }
         menu.Items.Add(new Separator());
-        var size = new MenuItem { Header = "İkon boyutu" };
+        var size = new MenuItem { Header = L.T("İkon boyutu") };
         foreach (var (name, value) in new[] { ("Küçük", 36), ("Orta", 46), ("Büyük", 56) })
         {
             var option = Add(size, name, () =>
@@ -628,7 +681,7 @@ public sealed class DockWindow : Window
             option.IsChecked = _manager.Settings.DockIconSize == value;
         }
         menu.Items.Add(size);
-        Add(menu, "Dock ayarları…", () => PanelWindow.OpenDockSettings(_manager));
+        Add(menu, L.T("Dock ayarları…"), () => PanelWindow.OpenDockSettings(_manager));
         Open(menu, anchor);
     }
 
@@ -639,9 +692,9 @@ public sealed class DockWindow : Window
         {
             var remaining = await DockAppLifetime.RequestCloseAsync(app);
             if (!_timer.IsEnabled || remaining.Count == 0) return;
-            if (!Dialogs.Confirm(null, "Uygulamadan tamamen çık",
-                    $"{name} hâlâ çalışıyor. Tüm süreçleri ve alt süreçleri sonlandırılsın mı?\nKaydedilmemiş işler kaybolabilir.",
-                    "Tamamen çık", "Vazgeç", dangerous: true)) return;
+            if (!Dialogs.Confirm(null, L.T("Uygulamadan tamamen çık"),
+                    L.F($"{name} hâlâ çalışıyor. Tüm süreçleri ve alt süreçleri sonlandırılsın mı?\nKaydedilmemiş işler kaybolabilir."),
+                    L.T("Tamamen çık"), "Vazgeç", dangerous: true)) return;
 
             bool completed = await Task.Run(() =>
             {
@@ -652,12 +705,12 @@ public sealed class DockWindow : Window
             });
             var stillRunning = await Task.Run(() => DockAppLifetime.Find(app));
             if (_timer.IsEnabled && (!completed || stillRunning.Count > 0))
-                ToastWindow.Show("Uygulama tamamen kapatılamadı", $"{name} için bazı süreçler kapanmadı veya yeniden başladı.");
+                ToastWindow.Show(L.T("Uygulama tamamen kapatılamadı"), L.F($"{name} için bazı süreçler kapanmadı veya yeniden başladı."));
         }
         catch (Exception ex)
         {
             Logger.Error("Dock uygulamadan çıkış başarısız", ex);
-            ToastWindow.Show("Uygulama kapatılamadı", name);
+            ToastWindow.Show(L.T("Uygulama kapatılamadı"), name);
         }
         finally
         {
@@ -705,6 +758,7 @@ public sealed class DockWindow : Window
         if (Visibility != visibility) Visibility = visibility;
         if (fullscreen)
         {
+            _edge.Stop();
             _visibilityDelay.Reset();
             ClosePreview();
             return;
@@ -716,7 +770,8 @@ public sealed class DockWindow : Window
         GetWindowThreadProcessId(active, out var processId);
         if (processId != Environment.ProcessId) _lastActive = active;
 
-        if (_ticks++ % 8 == 0) Refresh();
+        if (_ticks++ % 8 == 0 && !_scanning) Scan();
+        _edge.IsEnabled = _hidden && DockBehavior.ShowDelay(_manager.Settings) == 0;
 
         bool menuOpen = _icons.Children.OfType<FrameworkElement>().Any(c => c.ContextMenu?.IsOpen == true);
         if (!_manager.Settings.DockAutoHide || _peek || menuOpen || _dragging || _preview is not null)
@@ -776,6 +831,15 @@ public sealed class DockWindow : Window
     {
         if (hidden == _hidden) return;
         _hidden = hidden;
+        bool instant = DockBehavior.ShowDelay(_manager.Settings) == 0;
+        _edge.IsEnabled = hidden && instant && IsVisible;
+        if (!hidden && instant)
+        {
+            var transform = (TranslateTransform)_root.RenderTransform;
+            transform.BeginAnimation(TranslateTransform.YProperty, null);
+            transform.Y = 0;
+            return;
+        }
         ((TranslateTransform)_root.RenderTransform).BeginAnimation(TranslateTransform.YProperty,
             new DoubleAnimation(hidden ? Height + 20 : 0, TimeSpan.FromMilliseconds(180))
             {

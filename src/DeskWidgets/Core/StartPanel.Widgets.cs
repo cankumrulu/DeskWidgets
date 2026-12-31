@@ -29,10 +29,10 @@ public sealed partial class StartPanel
 
     public static string Greeting(int hour) => hour switch
     {
-        >= 5 and < 12 => "Günaydın",
-        >= 12 and < 18 => "İyi günler",
-        >= 18 and < 23 => "İyi akşamlar",
-        _ => "İyi geceler",
+        >= 5 and < 12 => L.T("Günaydın"),
+        >= 12 and < 18 => L.T("İyi günler"),
+        >= 18 and < 23 => L.T("İyi akşamlar"),
+        _ => L.T("İyi geceler"),
     };
 
     /// <summary>Ayın takvim ızgarası: pazartesiyle başlayan 6 hafta.</summary>
@@ -48,15 +48,42 @@ public sealed partial class StartPanel
     // ---- Zemin ----
 
     /// <summary>Panel açılmadan önce ekranın kopyasını alır; buzlu cam bundan üretilir, hiçbir yere kaydedilmez.</summary>
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")]
+    private static extern bool StretchBlt(IntPtr dest, int x, int y, int width, int height,
+        IntPtr source, int sx, int sy, int sw, int sh, uint operation);
+
     private static BitmapSource? CaptureScreen()
     {
         try
         {
-            var full = ScreenTools.Grab(Forms.Screen.PrimaryScreen!.Bounds);
-            var small = new TransformedBitmap(full, new ScaleTransform(0.125, 0.125));
-            var copy = new WriteableBitmap(small); // Küçük kopya tutulur, tam boy görüntü bırakılır.
-            copy.Freeze();
-            return copy;
+            // Küçültmeyi ekran kopyası sırasında yap. Tam çözünürlükte bitmap oluşturma.
+            var bounds = Forms.Screen.PrimaryScreen!.Bounds;
+            int w = Math.Max(1, bounds.Width / 8), h = Math.Max(1, bounds.Height / 8);
+            using var small = new System.Drawing.Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+            using var desktop = System.Drawing.Graphics.FromHwnd(IntPtr.Zero);
+            using (var graphics = System.Drawing.Graphics.FromImage(small))
+            {
+                var src = desktop.GetHdc();
+                try
+                {
+                    var dst = graphics.GetHdc();
+                    try
+                    {
+                        if (!StretchBlt(dst, 0, 0, w, h, src, 0, 0, bounds.Width, bounds.Height, 0x00CC0020)) return null;
+                    }
+                    finally { graphics.ReleaseHdc(dst); }
+                }
+                finally { desktop.ReleaseHdc(src); }
+            }
+            var bits = small.LockBits(new System.Drawing.Rectangle(0, 0, w, h),
+                System.Drawing.Imaging.ImageLockMode.ReadOnly, small.PixelFormat);
+            try
+            {
+                var copy = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, bits.Scan0, h * bits.Stride, bits.Stride);
+                copy.Freeze();
+                return copy;
+            }
+            finally { small.UnlockBits(bits); }
         }
         catch (Exception ex)
         {
@@ -66,15 +93,38 @@ public sealed partial class StartPanel
     }
 
     /// <summary>Panelin arkasına düşen parçayı yerleştirir.</summary>
-    private void PlaceBackdrop()
+    private async void LoadBackdrop()
     {
+        // SRCCOPY (CAPTUREBLT olmadan) katmanlı Başlat penceresini dışarıda bırakır.
+        var screen = await Task.Run(CaptureScreen);
+        await Dispatcher.InvokeAsync(() =>
+        {
+            if (_closing || Look.Glass == 0) return;
+            _screen = screen;
+            PlaceBackdrop();
+        });
+    }
+
+    private int _backdropVersion;
+    private async void PlaceBackdrop()
+    {
+        int version = ++_backdropVersion;
         _backdrop.Source = null;
         if (_screen is null || Look.Glass == 0) return;
         double sx = _screen.PixelWidth / SystemParameters.PrimaryScreenWidth, sy = _screen.PixelHeight / SystemParameters.PrimaryScreenHeight;
         // Kartın pencere içindeki 12 birimlik gölge payı düşülür.
         int x = Math.Clamp((int)((Left + 12) * sx), 0, _screen.PixelWidth - 1), y = Math.Clamp((int)((Top + 12) * sy), 0, _screen.PixelHeight - 1);
         int w = Math.Clamp((int)((Width - 24) * sx), 1, _screen.PixelWidth - x), h = Math.Clamp((int)((Height - 24) * sy), 1, _screen.PixelHeight - y);
-        _backdrop.Source = Blur(new CroppedBitmap(_screen, new Int32Rect(x, y, w, h)));
+        var screen = _screen;
+        try
+        {
+            var blurred = await Task.Run(() => Blur(new CroppedBitmap(screen, new Int32Rect(x, y, w, h))));
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (!_closing && version == _backdropVersion) _backdrop.Source = blurred;
+            });
+        }
+        catch (Exception ex) { Logger.Error("Başlat cam efekti", ex); }
     }
 
     /// <summary>Küçük zemin kopyasını bir kez bulanıklaştırır; canlı BlurEffect her karede yeniden hesaplanırdı.</summary>
@@ -246,7 +296,7 @@ public sealed partial class StartPanel
         (_ram, _ramBar) = Meter("Bellek");
         var power = Forms.SystemInformation.PowerStatus;
         if (!power.BatteryChargeStatus.HasFlag(Forms.BatteryChargeStatus.NoSystemBattery) && power.BatteryLifePercent <= 1)
-            panel.Children.Add(new TextBlock { Text = $"Pil %{power.BatteryLifePercent * 100:0}" + (power.PowerLineStatus == Forms.PowerLineStatus.Online ? "  ·  şarjda" : ""), FontSize = 11.5, Opacity = 0.7 });
+            panel.Children.Add(new TextBlock { Text = L.F($"Pil %{power.BatteryLifePercent * 100:0}") + (power.PowerLineStatus == Forms.PowerLineStatus.Online ? L.T("  ·  şarjda") : ""), FontSize = 11.5, Opacity = 0.7 });
         return panel;
     }
 
@@ -267,7 +317,7 @@ public sealed partial class StartPanel
         panel.Children.Add(header);
 
         var grid = new UniformGrid { Columns = 7, Margin = new Thickness(0, 6, 0, 0) };
-        foreach (var name in new[] { "Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz" })
+        foreach (var name in L.Language == "en" ? new[] { "Mo", "Tu", "We", "Th", "Fr", "Sa", "Su" } : new[] { "Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz" })
             grid.Children.Add(new TextBlock { Text = name, FontSize = 10, Opacity = 0.45, TextAlignment = TextAlignment.Center });
 
         var busy = _manager!.Settings.Reminders.Select(r => r.When.Date).ToHashSet();
@@ -300,11 +350,11 @@ public sealed partial class StartPanel
         bool today = day == now.Date;
         var panel = new StackPanel();
         var header = new DockPanel();
-        var open = Link("Aç  ›", () => Run(() => IslandWindow.Toggle("calendar")));
-        open.ToolTip = "Takvimi aç";
+        var open = Link(L.T("Aç  ›"), () => Run(() => IslandWindow.Toggle("calendar")));
+        open.ToolTip = L.T("Takvimi aç");
         DockPanel.SetDock(open, Dock.Right);
         header.Children.Add(open);
-        header.Children.Add(Heading(today ? "Ajanda" : day.ToString("d MMMM, dddd", Tr)));
+        header.Children.Add(Heading(today ? L.T("Ajanda") : day.ToString("d MMMM, dddd", Tr)));
         panel.Children.Add(header);
 
         var lines = CalendarFeed.On(day)
@@ -319,7 +369,7 @@ public sealed partial class StartPanel
             panel.Children.Add(new TextBlock { Text = line.Time, FontSize = 11, Opacity = 0.6, Margin = new Thickness(0, 5, 0, 0) });
             panel.Children.Add(new TextBlock { Text = line.Title, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis });
         }
-        if (lines.Count == 0) panel.Children.Add(Hint(today ? "Bugün için bir şey yok." : "Bu günde bir şey yok."));
+        if (lines.Count == 0) panel.Children.Add(Hint(today ? L.T("Bugün için bir şey yok.") : L.T("Bu günde bir şey yok.")));
         return panel;
     }
 
@@ -339,13 +389,13 @@ public sealed partial class StartPanel
             button.Click += (_, _) => Run(() => After(TimeSpan.FromMilliseconds(220), action));
             row.Children.Add(button);
         }
-        Tool("\uE722", "Görüntü al", () => _ = ScreenTools.CaptureAsync());
-        Tool("\uE8D2", "Yazı oku", () => _ = ScreenTools.ReadTextAsync());
-        Tool("\uEF3C", "Renk seç", () => _ = ScreenTools.PickColorAsync());
-        Tool("\uE77F", "Pano", () => IslandWindow.Toggle("clipboard"));
-        Tool("\uE896", "İndirici", () => DownloadWindow.Open(_manager!));
-        Tool("\uE8F1", "Raf", () => ShelfWindow.Toggle(_manager!));
-        Tool("\uE9E9", "Denetim", () => IslandWindow.Toggle("control"));
+        Tool("\uE722", L.T("Görüntü al"), () => _ = ScreenTools.CaptureAsync());
+        Tool("\uE8D2", L.T("Yazı oku"), () => _ = ScreenTools.ReadTextAsync());
+        Tool("\uEF3C", L.T("Renk seç"), () => _ = ScreenTools.PickColorAsync());
+        Tool("\uE77F", L.T("Pano"), () => IslandWindow.Toggle("clipboard"));
+        Tool("\uE896", L.T("İndirici"), () => DownloadWindow.Open(_manager!));
+        Tool("\uE8F1", L.T("Raf"), () => ShelfWindow.Toggle(_manager!));
+        Tool("\uE9E9", L.T("Denetim"), () => IslandWindow.Toggle("control"));
         return row;
     }
 

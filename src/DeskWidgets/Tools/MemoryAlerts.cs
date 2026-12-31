@@ -56,9 +56,8 @@ public sealed class MemoryAlerts
     private static bool AnyOver(long limit)
     {
         var totals = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-        foreach (var process in Process.GetProcesses())
-            using (process)
-                totals[process.ProcessName] = totals.GetValueOrDefault(process.ProcessName) + process.WorkingSet64;
+        foreach (var process in ProcessSnapshot.Read().Items)
+            totals[process.Name] = totals.GetValueOrDefault(process.Name) + process.Memory;
         return totals.Values.Any(total => total > limit);
     }
 

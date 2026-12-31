@@ -41,7 +41,7 @@ public sealed class ToastWindow : Window
             var button = new Button { Content = label, Style = (Style)Application.Current.FindResource("PanelButton"), Margin = new Thickness(0, 0, 6, 0), MinWidth = 70 };
             button.Click += (_, _) =>
             {
-                if (confirm && !"Eminim".Equals(button.Content)) { button.Content = "Eminim"; return; }
+                if (confirm && !"Eminim".Equals(button.Content)) { button.Content = L.T("Eminim"); return; }
                 toast.Close();
                 run();
             };
@@ -91,7 +91,7 @@ public sealed class ToastWindow : Window
         var texts = new StackPanel();
         texts.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold });
         texts.Children.Add(new TextBlock { Text = message, FontSize = 13, Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap });
-        texts.Children.Add(new TextBlock { Text = "Kapatmak için tıkla", FontSize = 10, Opacity = 0.5, Margin = new Thickness(0, 8, 0, 0) });
+        texts.Children.Add(new TextBlock { Text = L.T("Kapatmak için tıkla"), FontSize = 10, Opacity = 0.5, Margin = new Thickness(0, 8, 0, 0) });
 
         var card = new Border { Style = (Style)Application.Current.FindResource("WidgetCard"), Width = 300, Child = texts };
         card.SetResourceReference(Border.BorderBrushProperty, "Accent");

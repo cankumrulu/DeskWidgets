@@ -19,7 +19,7 @@ public sealed partial class PanelWindow
         var host = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
         var label = new StackPanel { Orientation = Orientation.Horizontal };
         if (selectedHex is not null) label.Children.Add(Swatch(selectedHex));
-        label.Children.Add(Text("Özel…", 12));
+        label.Children.Add(Text(L.T("Özel…"), 12));
 
         var toggle = Button(label, null, selectedHex is not null);
         void CloseEditor()
@@ -106,7 +106,7 @@ public sealed partial class PanelWindow
         };
         System.Windows.Automation.AutomationProperties.SetName(hex, "HEX");
         var hexRow = new DockPanel { Margin = new Thickness(0, 5, 0, 0) };
-        var hexLabel = Text("HEX", 12);
+        var hexLabel = Text(L.T("HEX"), 12);
         hexLabel.Margin = new Thickness(0, 0, 10, 0);
         hexLabel.VerticalAlignment = VerticalAlignment.Center;
         hexRow.Children.Add(hexLabel);
@@ -140,13 +140,13 @@ public sealed partial class PanelWindow
             Padding = new Thickness(6), CornerRadius = new CornerRadius(10), Child = preview,
             Background = new LinearGradientBrush(Color.FromRgb(70, 57, 86), Color.FromRgb(31, 65, 75), 0)
         };
-        var previewLabel = Text("Canlı önizleme", 12, faded: true);
+        var previewLabel = Text(L.T("Canlı önizleme"), 12, faded: true);
         previewLabel.Margin = new Thickness(0, 11, 0, 5);
         panel.Children.Add(previewLabel);
         panel.Children.Add(backdrop);
 
-        var confirm = Button("Uygula", () => apply(allowOpacity ? draft.ToString() : RgbHex(draft)), selected: true);
-        var actions = Wrap(Button("İptal", cancel), confirm);
+        var confirm = Button(L.T("Uygula"), () => apply(allowOpacity ? draft.ToString() : RgbHex(draft)), selected: true);
+        var actions = Wrap(Button(L.T("İptal"), cancel), confirm);
         actions.HorizontalAlignment = HorizontalAlignment.Right;
         actions.Margin = new Thickness(0, 10, 0, 0);
         panel.Children.Add(actions);
@@ -182,7 +182,7 @@ public sealed partial class PanelWindow
             error.Visibility = Visibility.Collapsed;
             confirm.IsEnabled = true;
             gradient.Background = new SolidColorBrush(FromHsv(hue, 1, 1, 255));
-            opacityLabel.Text = $"Opaklık %{opacity.Value:0}";
+            opacityLabel.Text = L.F($"Opaklık %{opacity.Value:0}");
             var solid = Color.FromRgb(draft.R, draft.G, draft.B);
             opacity.Background = new LinearGradientBrush(Color.FromArgb(0, draft.R, draft.G, draft.B), solid, 0);
             preview.Background = target == ColorTarget.Accent

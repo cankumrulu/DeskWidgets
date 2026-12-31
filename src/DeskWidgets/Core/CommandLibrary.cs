@@ -22,7 +22,7 @@ internal sealed class CommandLibrary
     private static readonly HashSet<string> Reserved = new(StringComparer.Ordinal)
     { "hatırlat", "h", "not", "n", "yap", "y", "bul", "dosya", "d", "çevir", "ara", "g", "indir" };
     private static readonly HashSet<string> BuiltIns = new(StringComparer.Ordinal)
-    { "settings", "shortcuts", "start", "wallpaper", "island", "shelf", "screens", "screens-folder" };
+    { "settings", "shortcuts", "start", "wallpaper", "island", "shelf", "screens", "screens-folder", "workspaces" };
     private readonly AppSettings _settings;
     private readonly Action _save;
     private readonly Action<CommandLink> _launch;
@@ -40,16 +40,16 @@ internal sealed class CommandLibrary
          Regex.IsMatch(target, @"^[\p{L}\p{N}_.!{}-]+$"));
     internal static bool ValidReference(CommandReference? reference) => reference is not null && reference.Title is { Length: > 0 and <= 200 } &&
         (reference.Kind switch { "target" => ValidTarget(reference.Value), "builtin" => BuiltIns.Contains(reference.Value),
-            "personal" => Guid.TryParseExact(reference.Value, "N", out _), _ => false });
+            "personal" or "workspace" => Guid.TryParseExact(reference.Value, "N", out _), _ => false });
 
     internal bool IsFavorite(CommandReference reference) => _settings.CommandFavorites.Any(item => Identity(item) == Identity(reference));
     internal void ToggleFavorite(CommandReference reference)
     {
-        if (!ValidReference(reference)) throw new InvalidDataException("Bu sonuç favorilere eklenemez.");
+        if (!ValidReference(reference)) throw new InvalidDataException(L.T("Bu sonuç favorilere eklenemez."));
         if (IsFavorite(reference)) _settings.CommandFavorites.RemoveAll(item => Identity(item) == Identity(reference));
         else
         {
-            if (_settings.CommandFavorites.Count >= FavoriteLimit) throw new InvalidDataException("En fazla 12 favori saklayabilirsin.");
+            if (_settings.CommandFavorites.Count >= FavoriteLimit) throw new InvalidDataException(L.T("En fazla 12 favori saklayabilirsin."));
             _settings.CommandFavorites.Add(reference);
         }
         Commit();
@@ -73,12 +73,12 @@ internal sealed class CommandLibrary
         var draft = new PersonalCommand { Id = id ?? Guid.NewGuid().ToString("N"), Name = name, Targets = targets.ToList() };
         ValidatePersonal(draft);
         if (_settings.PersonalCommands.Any(item => item.Id != draft.Id && Normalize(item.Name) == Normalize(name)))
-            throw new InvalidDataException("Bu takma ad zaten kullanılıyor.");
+            throw new InvalidDataException(L.T("Bu takma ad zaten kullanılıyor."));
         var old = _settings.PersonalCommands.FindIndex(item => item.Id == draft.Id);
         if (old >= 0) _settings.PersonalCommands[old] = draft;
         else
         {
-            if (_settings.PersonalCommands.Count >= PersonalLimit) throw new InvalidDataException("En fazla 50 kişisel komut saklayabilirsin.");
+            if (_settings.PersonalCommands.Count >= PersonalLimit) throw new InvalidDataException(L.T("En fazla 50 kişisel komut saklayabilirsin."));
             _settings.PersonalCommands.Add(draft);
         }
         // Ad değişince listeler de güncel adı kullanır.
@@ -120,18 +120,18 @@ internal sealed class CommandLibrary
             item.Targets is not { Count: > 0 and <= TargetLimit } ||
             item.Targets.Any(target => target is null || target.Name is not { Length: > 0 and <= 200 } || !ValidTarget(target.Target)) ||
             item.Targets.Select(target => target.Target).Distinct(StringComparer.OrdinalIgnoreCase).Count() != item.Targets.Count)
-            throw new InvalidDataException("Komuta farklı bir ad ve 1–12 farklı uygulama/klasör ekle. Yerleşik komut adlarını kullanma.");
+            throw new InvalidDataException(L.T("Komuta farklı bir ad ve 1–12 farklı uygulama/klasör ekle. Yerleşik komut adlarını kullanma."));
     }
     internal static void ValidateSettings(AppSettings settings)
     {
         if (settings.PersonalCommands is null || settings.CommandFavorites is null || settings.CommandRecents is null ||
             settings.PersonalCommands.Count > PersonalLimit || settings.CommandFavorites.Count > FavoriteLimit || settings.CommandRecents.Count > RecentLimit)
-            throw new InvalidDataException("Komut kayıtları geçersiz.");
+            throw new InvalidDataException(L.T("Komut kayıtları geçersiz."));
         foreach (var item in settings.PersonalCommands) ValidatePersonal(item);
         if (settings.PersonalCommands.Select(item => Normalize(item.Name)).Distinct().Count() != settings.PersonalCommands.Count ||
             settings.PersonalCommands.Select(item => item.Id).Distinct().Count() != settings.PersonalCommands.Count ||
             settings.CommandFavorites.Concat(settings.CommandRecents).Any(item => !ValidReference(item)))
-            throw new InvalidDataException("Komut kayıtlarında geçersiz veya yinelenen alan var.");
+            throw new InvalidDataException(L.T("Komut kayıtlarında geçersiz veya yinelenen alan var."));
     }
     private void Commit() { _save(); Changed?.Invoke(); }
     private static void Launch(CommandLink target)

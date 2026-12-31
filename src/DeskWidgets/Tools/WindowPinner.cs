@@ -24,9 +24,9 @@ public static class WindowPinner
 
         // Yönetici olarak çalışan pencereleri Windows değiştirmeye izin vermez.
         if (!SetWindowPos(window, new IntPtr(pin ? -1 : -2), 0, 0, 0, 0, SwpNoSizeNoMoveNoActivate))
-            ToastWindow.Show("Sabitlenemedi", "Bu pencere yönetici olarak çalışıyor olabilir.");
+            ToastWindow.Show(L.T("Sabitlenemedi"), L.T("Bu pencere yönetici olarak çalışıyor olabilir."));
         else
-            ToastWindow.Show(pin ? "📌 Pencere üstte sabitlendi" : "Sabitleme kaldırıldı", title.ToString());
+            ToastWindow.Show(pin ? L.T("📌 Pencere üstte sabitlendi") : L.T("Sabitleme kaldırıldı"), title.ToString());
     }
 
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();

@@ -23,7 +23,7 @@ public sealed class ClipboardPreferences
     {
         if (MaxTextItems is < 1 or > 100 || MaxImages is < 0 or > 10 || MaxPins is < 1 or > 50 || RetentionMinutes is < 0 or > 10080 ||
             ExcludedApps is null || ExcludedApps.Count > 50 || ExcludedApps.Any(app => !ValidApp(app)))
-            throw new InvalidDataException("Pano sınırları veya hariç tutulan uygulamalar geçersiz.");
+            throw new InvalidDataException(L.T("Pano sınırları veya hariç tutulan uygulamalar geçersiz."));
     }
     internal static bool ValidApp(string? name) => name is { Length: > 0 and <= 100 } &&
         name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && !name.Any(char.IsControl) && AppKey(name) is not ("" or "." or "..");

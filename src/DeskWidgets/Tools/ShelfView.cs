@@ -52,7 +52,7 @@ public sealed class ShelfView : UserControl
         AllowDrop = true;
         Width = 520;
 
-        var close = new Button { Content = "", Style = (Style)Application.Current.FindResource("IconButton"), Width = 28, Height = 28, FontSize = 12, ToolTip = "Kapat" };
+        var close = new Button { Content = "", Style = (Style)Application.Current.FindResource("IconButton"), Width = 28, Height = 28, FontSize = 12, ToolTip = L.T("Kapat") };
         close.Click += (_, _) => CloseRequested?.Invoke();
         close.Visibility = showClose ? Visibility.Visible : Visibility.Collapsed;
 
@@ -73,12 +73,12 @@ public sealed class ShelfView : UserControl
         _progress.Style = (Style)Application.Current.FindResource("SlimProgress");
         _transferPanel.Children.Add(_progress);
         _transferPanel.Children.Add(_progressText);
-        _cancel = ActionButton("", "İptal", "Süren aktarımı durdur", _transfer.Cancel);
+        _cancel = ActionButton("", L.T("İptal"), L.T("Süren aktarımı durdur"), _transfer.Cancel);
         _cancel.HorizontalAlignment = HorizontalAlignment.Right;
         _transferPanel.Children.Add(_cancel);
         panel.Children.Add(_transferPanel);
         panel.Children.Add(_status);
-        _details = ActionButton("", "Ayrıntılar", "Aktarılamayan öğeleri göster", ShowTransferDetails);
+        _details = ActionButton("", L.T("Ayrıntılar"), L.T("Aktarılamayan öğeleri göster"), ShowTransferDetails);
         _details.Visibility = Visibility.Collapsed;
         panel.Children.Add(_details);
         Content = panel;
@@ -95,7 +95,7 @@ public sealed class ShelfView : UserControl
             AddTo(_settings, paths);
             _save();
             Refresh();
-            _status.Text = $"{paths.Length} öğe rafa eklendi.";
+            _status.Text = L.F($"{paths.Length} öğe rafa eklendi.");
         };
         Loaded += (_, _) =>
         {
@@ -124,7 +124,7 @@ public sealed class ShelfView : UserControl
         if (_settings.Shelf.RemoveAll(p => !File.Exists(p) && !Directory.Exists(p)) > 0) _save();
 
         var items = _settings.Shelf;
-        _title.Text = items.Count == 0 ? "Raf" : $"Raf  ·  {items.Count} öğe";
+        _title.Text = items.Count == 0 ? L.T("Raf") : L.F($"Raf  ·  {items.Count} öğe");
         _tiles.Children.Clear();
         _actions.Children.Clear();
         _actions.IsEnabled = !_transfer.Busy;
@@ -138,19 +138,19 @@ public sealed class ShelfView : UserControl
         {
             _tiles.Children.Add(new TextBlock
             {
-                Text = "Dosyaları buraya bırak. Dosyalar yerinde kalır; raf yalnızca yolunu tutar.",
+                Text = L.T("Dosyaları buraya bırak. Dosyalar yerinde kalır; raf yalnızca yolunu tutar."),
                 Opacity = 0.6, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 14, 4, 14), MaxWidth = 500,
             });
             return;
         }
 
-        _actions.Children.Add(ActionButton("", "Kopyala…", "Hepsini bir klasöre kopyala", () => Transfer(move: false)));
-        _actions.Children.Add(ActionButton("", "Taşı…", "Hepsini bir klasöre taşı", () => Transfer(move: true)));
+        _actions.Children.Add(ActionButton("", L.T("Kopyala…"), L.T("Hepsini bir klasöre kopyala"), () => Transfer(move: false)));
+        _actions.Children.Add(ActionButton("", L.T("Taşı…"), L.T("Hepsini bir klasöre taşı"), () => Transfer(move: true)));
         _actions.Children.Add(DragAllChip());
         var images = items.Where(FileConverter.IsImage).ToList();
         if (images.Count > 0)
         {
-            var convert = ActionButton("\uE91B", "Resimleri dönüştür", $"Raftaki {images.Count} resim için: çevir, küçült, PDF yap (yeni dosya olur)", () => { });
+            var convert = ActionButton("\uE91B", L.T("Resimleri dönüştür"), L.F($"Raftaki {images.Count} resim için: çevir, küçült, PDF yap (yeni dosya olur)"), () => { });
             convert.Click += (_, _) =>
             {
                 var menu = ConvertMenu(images);
@@ -161,9 +161,9 @@ public sealed class ShelfView : UserControl
         }
         var pdfs = items.Where(PdfTools.IsPdf).ToList();
         if (pdfs.Count > 1)
-            _actions.Children.Add(ActionButton("\uE8A5", "PDF'leri birleştir", $"Raftaki {pdfs.Count} PDF raftaki sırayla tek dosya olur",
+            _actions.Children.Add(ActionButton("\uE8A5", L.T("PDF'leri birleştir"), L.F($"Raftaki {pdfs.Count} PDF raftaki sırayla tek dosya olur"),
                 async () => AddResults(await PdfTools.MergeWithToastAsync(pdfs))));
-        _actions.Children.Add(ActionButton("", "Temizle", "Rafı boşalt (dosyalar silinmez)", Clear));
+        _actions.Children.Add(ActionButton("", L.T("Temizle"), L.T("Rafı boşalt (dosyalar silinmez)"), Clear));
 
         foreach (var path in items.ToList()) _tiles.Children.Add(Tile(path));
     }
@@ -182,7 +182,7 @@ public sealed class ShelfView : UserControl
         var remove = new Button
         {
             Content = "", Style = (Style)Application.Current.FindResource("IconButton"), Width = 20, Height = 20, FontSize = 9,
-            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ToolTip = "Raftan çıkar",
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ToolTip = L.T("Raftan çıkar"),
             Visibility = Visibility.Hidden,
         };
         remove.Click += (_, _) =>
@@ -236,7 +236,7 @@ public sealed class ShelfView : UserControl
     private ContextMenu GifMenu(string video)
     {
         var menu = new ContextMenu();
-        var item = new MenuItem { Header = $"GIF yap (ilk {GifConverter.Seconds} saniye)" };
+        var item = new MenuItem { Header = L.F($"GIF yap (ilk {GifConverter.Seconds} saniye)") };
         item.Click += async (_, _) => AddResults(await GifConverter.ConvertWithToastAsync(new[] { video }));
         menu.Items.Add(item);
         return menu;
@@ -245,10 +245,10 @@ public sealed class ShelfView : UserControl
     private ContextMenu PdfMenu(string pdf)
     {
         var menu = new ContextMenu();
-        var split = new MenuItem { Header = "Sayfalara böl" };
+        var split = new MenuItem { Header = L.T("Sayfalara böl") };
         split.Click += async (_, _) => AddResults(await PdfTools.SplitWithToastAsync(pdf));
         menu.Items.Add(split);
-        var merge = new MenuItem { Header = "Raftaki PDF'leri birleştir" };
+        var merge = new MenuItem { Header = L.T("Raftaki PDF'leri birleştir") };
         merge.Click += async (_, _) => AddResults(await PdfTools.MergeWithToastAsync(_settings.Shelf.Where(PdfTools.IsPdf).ToList()));
         menu.Items.Add(merge);
         menu.Opened += (_, _) => merge.IsEnabled = _settings.Shelf.Count(PdfTools.IsPdf) > 1;
@@ -275,13 +275,13 @@ public sealed class ShelfView : UserControl
                 var made = await Task.Run(work);
                 if (made.Count == 0)
                 {
-                    ToastWindow.Show("Dönüştürülemedi", "Resim okunamadı ya da yeni dosya yazılamadı.");
+                    ToastWindow.Show(L.T("Dönüştürülemedi"), L.T("Resim okunamadı ya da yeni dosya yazılamadı."));
                     return;
                 }
                 AddTo(_settings, made);
                 _save();
                 Refresh();
-                ToastWindow.Show("Dönüştürüldü", made.Count == 1 ? $"{Path.GetFileName(made[0])} oluşturuldu (kaynak değişmedi)." : $"{made.Count} yeni dosya oluşturuldu, rafa eklendi.");
+                ToastWindow.Show(L.T("Dönüştürüldü"), made.Count == 1 ? L.F($"{Path.GetFileName(made[0])} oluşturuldu (kaynak değişmedi).") : L.F($"{made.Count} yeni dosya oluşturuldu, rafa eklendi."));
             };
             (into ?? menu).Items.Add(item);
         }
@@ -289,14 +289,14 @@ public sealed class ShelfView : UserControl
         List<string> Each(ImageKind kind, int maxSide) => images.Select(p => FileConverter.ConvertImage(p, kind, maxSide, _settings.ConvertQuality)).OfType<string>().ToList();
         Add("PNG'ye çevir", () => Each(ImageKind.Png, 0));
         Add("JPG'ye çevir", () => Each(ImageKind.Jpg, 0));
-        var shrink = new MenuItem { Header = "Küçült (JPG)" };
+        var shrink = new MenuItem { Header = L.T("Küçült (JPG)") };
         foreach (var side in new[] { 3840, 1920, 1280, 640 })
             Add($"Uzun kenar en çok {side} px", () => Each(ImageKind.Jpg, side), shrink);
         menu.Items.Add(shrink);
         menu.Items.Add(new Separator());
         Add(images.Count > 1 ? "Hepsini tek PDF yap" : "PDF yap", () => FileConverter.ToPdf(images, quality: _settings.ConvertQuality) is { } pdf ? new List<string> { pdf } : new List<string>());
 
-        var quality = new MenuItem { Header = "JPG kalitesi" };
+        var quality = new MenuItem { Header = L.T("JPG kalitesi") };
         foreach (var (label, value) in new[] { ("En yüksek (büyük dosya)", 97), ("Normal", 90), ("Küçük dosya", 75) })
         {
             var choice = new MenuItem { Header = label, IsCheckable = true, IsChecked = _settings.ConvertQuality == value, StaysOpenOnClick = true };
@@ -355,7 +355,7 @@ public sealed class ShelfView : UserControl
     /// <summary>Tutulup bir yere bırakıldığında rafın tamamını taşıyan düğme.</summary>
     private FrameworkElement DragAllChip()
     {
-        var chip = ActionButton("", "Hepsini sürükle", "Basılı tutup bir klasöre ya da uygulamaya bırak", () => { });
+        var chip = ActionButton("", L.T("Hepsini sürükle"), L.T("Basılı tutup bir klasöre ya da uygulamaya bırak"), () => { });
         chip.Cursor = Cursors.SizeAll;
         chip.PreviewMouseLeftButtonDown += (_, e) => _pressed = e.GetPosition(this);
         chip.PreviewMouseMove += (_, e) =>
@@ -371,13 +371,13 @@ public sealed class ShelfView : UserControl
         _settings.Shelf.Clear();
         _save();
         Refresh();
-        _status.Text = "Raf boşaltıldı. Dosyalara dokunulmadı.";
+        _status.Text = L.T("Raf boşaltıldı. Dosyalara dokunulmadı.");
     }
 
     private async void Transfer(bool move)
     {
         if (_transfer.Busy) return;
-        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = move ? "Rafı nereye taşıyayım?" : "Rafı nereye kopyalayayım?" };
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = move ? L.T("Rafı nereye taşıyayım?") : L.T("Rafı nereye kopyalayayım?") };
         if (PopupGuard.Hold(() => dialog.ShowDialog(Window.GetWindow(this))) != true) return;
 
         await _transfer.StartAsync(_settings, _save, dialog.FolderName, move);
@@ -397,8 +397,8 @@ public sealed class ShelfView : UserControl
             MaxHeight = 280, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Style = (Style)Application.Current.FindResource("CardTextBox")
         };
-        PopupGuard.Hold(() => Dialogs.Create(Window.GetWindow(this), "Aktarım ayrıntıları",
-            $"{_transfer.Errors.Count} hata kaydı", text, "Tamam", null, defaultIsCancel: false).ShowDialog());
+        PopupGuard.Hold(() => Dialogs.Create(Window.GetWindow(this), L.T("Aktarım ayrıntıları"),
+            L.F($"{_transfer.Errors.Count} hata kaydı"), text, "Tamam", null, defaultIsCancel: false).ShowDialog());
     }
 
     private void UpdateTransfer()
@@ -406,7 +406,7 @@ public sealed class ShelfView : UserControl
         _transferPanel.Visibility = _transfer.Busy ? Visibility.Visible : Visibility.Collapsed;
         _details.Visibility = !_transfer.Busy && _transfer.Errors.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _cancel.IsEnabled = !_transfer.Cancelling;
-        _cancel.ToolTip = "Tamamlananlar hedefte kalır; yarım kalan dosya temizlenir.";
+        _cancel.ToolTip = L.T("Tamamlananlar hedefte kalır; yarım kalan dosya temizlenir.");
         if (!_transfer.Busy)
         {
             if (_transfer.Message.Length > 0) _status.Text = _transfer.Message;
@@ -417,16 +417,16 @@ public sealed class ShelfView : UserControl
         _progress.Value = progress?.Percent ?? 0;
         _progressText.ToolTip = progress?.Current;
         _progressText.Text = progress?.Preparing == true
-            ? (progress.Current.Length == 0 ? "Dosyalar hazırlanıyor…" : $"Hazırlanıyor · {progress.Current}") :
-            $"%{progress?.Percent:0} · {progress?.Processed}/{progress?.Total} öğe · {progress?.Current}";
+            ? (progress.Current.Length == 0 ? L.T("Dosyalar hazırlanıyor…") : L.F($"Hazırlanıyor · {progress.Current}")) :
+            L.F($"%{progress?.Percent:0} · {progress?.Processed}/{progress?.Total} öğe · {progress?.Current}");
         if (progress?.Remaining is { } remaining)
-            _progressText.Text += " · yaklaşık " + Remaining(remaining);
-        _status.Text = _transfer.Cancelling ? "Durduruluyor… Tamamlanan aktarımlar korunuyor." :
-            "Bu pencereyi kapatıp açabilirsin; aktarım devam eder.";
+            _progressText.Text += L.T(" · yaklaşık ") + Remaining(remaining);
+        _status.Text = _transfer.Cancelling ? L.T("Durduruluyor… Tamamlanan aktarımlar korunuyor.") :
+            L.T("Bu pencereyi kapatıp açabilirsin; aktarım devam eder.");
     }
 
     private static string Remaining(TimeSpan time) => time.TotalMinutes < 1
-        ? $"{Math.Max(1, (int)time.TotalSeconds)} sn kaldı"
-        : time.TotalHours < 1 ? $"{(int)time.TotalMinutes} dk {time.Seconds} sn kaldı"
-        : $"{(int)time.TotalHours} sa {time.Minutes} dk kaldı";
+        ? L.F($"{Math.Max(1, (int)time.TotalSeconds)} sn kaldı")
+        : time.TotalHours < 1 ? L.F($"{(int)time.TotalMinutes} dk {time.Seconds} sn kaldı")
+        : L.F($"{(int)time.TotalHours} sa {time.Minutes} dk kaldı");
 }

@@ -24,8 +24,8 @@ public static class StatusLineSetup
         string? error = Apply();
         if (!quiet)
         {
-            if (error is null) ToastWindow.Show("Bağlandı", "Claude Code bir sonraki cevabında limit yüzdelerini göndermeye başlar.");
-            else ToastWindow.Show("Bağlanamadı", error);
+            if (error is null) ToastWindow.Show(L.T("Bağlandı"), L.T("Claude Code bir sonraki cevabında limit yüzdelerini göndermeye başlar."));
+            else ToastWindow.Show(L.T("Bağlanamadı"), error);
         }
         return error;
     }

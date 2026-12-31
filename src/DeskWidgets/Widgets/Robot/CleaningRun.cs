@@ -136,7 +136,7 @@ public sealed class CleaningRun
             Content = content, Left = corner.X, Top = corner.Y, SizeToContent = SizeToContent.WidthAndHeight,
             WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true,
             Background = Brushes.Transparent, ShowInTaskbar = false, ShowActivated = false, Topmost = true,
-            Title = "DeskWidgets Robot",
+            Title = L.T("DeskWidgets Robot"),
         };
         window.SourceInitialized += (_, _) =>
         {

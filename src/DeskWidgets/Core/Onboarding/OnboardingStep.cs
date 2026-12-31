@@ -6,11 +6,16 @@ internal enum OnboardingStage
     Download, Wallpaper, Screen, Appearance, Tray, Complete
 }
 
-internal sealed record OnboardingTarget(string Key, string Label);
+internal sealed record OnboardingTarget(string Key, string LabelText)
+{
+    public string Label => L.T(LabelText);
+}
 
-internal sealed record OnboardingStep(OnboardingStage Stage, string Icon, string Title, string Description,
+internal sealed record OnboardingStep(OnboardingStage Stage, string Icon, string TitleText, string DescriptionText,
     string? Shortcut = null, OnboardingTarget[]? Targets = null)
 {
+    public string Title => L.T(TitleText);
+    public string Description => L.T(DescriptionText);
     internal static readonly IReadOnlyList<OnboardingStep> All = Array.AsReadOnly(new OnboardingStep[]
     {
         new(OnboardingStage.Welcome, "\uE80F", "DeskWidgets’a hoş geldin",

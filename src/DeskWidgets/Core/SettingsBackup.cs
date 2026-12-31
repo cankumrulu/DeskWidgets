@@ -26,8 +26,8 @@ internal static class SettingsBackup
     internal static readonly JsonSerializerOptions Json = new() { WriteIndented = true, MaxDepth = 32 };
     private static readonly string[] OptionalDockKeys = { "DockMagnification", "DockShowDelayMs", "DockHideDelayMs", "DockBottomGap", "DockShowBackgroundApps" };
     private static readonly string[] DockKeys = new[] { "Dock", "DockAutoHide", "DockIconSize", "DockMonitor", "DockItems", "StartPins", "StartLook", "StartWinKey", "HideTaskbar" }.Concat(OptionalDockKeys).ToArray();
-    private static readonly string[] WidgetKeys = { "Widgets", "Removed", "Profiles", "Locked", "HideOnFullscreen" };
-    private static readonly string[] LookKeys = { "Accent", "CardColor", "BarColor", "Scale", "CardRadius", "FontName", "TopBar", "TopBarMonitor", "HiddenBarItems", "ProfileLooks" };
+    private static readonly string[] WidgetKeys = { "Widgets", "Removed", "Profiles", "Locked", "HideOnFullscreen", "Workspaces" };
+    private static readonly string[] LookKeys = { "Language", "Accent", "CardColor", "BarColor", "Scale", "CardRadius", "FontName", "TopBar", "TopBarMonitor", "HiddenBarItems", "ProfileLooks" };
     private static readonly string[] CalendarKeys = { "CalendarUrls", "CalendarUrl", "CalendarAlerts" };
     private static readonly string[] OptionalPersonalKeys = { "CommandFavorites", "PersonalCommands" };
     private static readonly string[] PersonalKeys = new[] { "Shelf", "Reminders" }.Concat(OptionalPersonalKeys).ToArray();
@@ -49,7 +49,7 @@ internal static class SettingsBackup
     internal static SettingsBackupDocument Create(AppSettings settings, BackupSelection selection)
     {
         if (!selection.Any || selection.Personal && !selection.Widgets)
-            throw new InvalidDataException("En az bir bölüm seç; kişisel içerikler için widget bölümünü de seç.");
+            throw new InvalidDataException(L.T("En az bir bölüm seç; kişisel içerikler için widget bölümünü de seç."));
         var clone = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings, Json), Json)!;
         if (!selection.Personal)
             foreach (var widget in clone.Widgets.Concat(clone.Removed))
@@ -62,8 +62,8 @@ internal static class SettingsBackup
     internal static SettingsBackupDocument Read(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (stream.Length > MaxBytes) throw new InvalidDataException("Yedek dosyası çok büyük (en fazla 8 MB).");
-        var document = JsonSerializer.Deserialize<SettingsBackupDocument>(stream, Json) ?? throw new InvalidDataException("Yedek boş.");
+        if (stream.Length > MaxBytes) throw new InvalidDataException(L.T("Yedek dosyası çok büyük (en fazla 8 MB)."));
+        var document = JsonSerializer.Deserialize<SettingsBackupDocument>(stream, Json) ?? throw new InvalidDataException(L.T("Yedek boş."));
         CheckDocument(document);
         // Eksik/null koleksiyonlar veya geçersiz değerler dosya seçilir seçilmez reddedilir.
         Merge(new AppSettings(), document, document.Selection);
@@ -74,13 +74,13 @@ internal static class SettingsBackup
     {
         if (document.Format != "DeskWidgets.SettingsBackup" || document.Version != 1 || document.Selection is null ||
             document.Values is null || !document.Selection.Any || document.Selection.Personal && !document.Selection.Widgets)
-            throw new InvalidDataException("Bu dosya desteklenen bir DeskWidgets ayar yedeği değil.");
+            throw new InvalidDataException(L.T("Bu dosya desteklenen bir DeskWidgets ayar yedeği değil."));
         var keys = Keys(document.Selection).ToHashSet(StringComparer.Ordinal);
-        if (!keys.IsSupersetOf(document.Values.Keys) || !keys.Except(OptionalDockKeys).Except(OptionalPersonalKeys).All(document.Values.ContainsKey))
-            throw new InvalidDataException("Yedekte eksik veya desteklenmeyen ayarlar var.");
+        if (!keys.IsSupersetOf(document.Values.Keys) || !keys.Except(OptionalDockKeys).Except(OptionalPersonalKeys).Except(new[] { "Language", "Workspaces" }).All(document.Values.ContainsKey))
+            throw new InvalidDataException(L.T("Yedekte eksik veya desteklenmeyen ayarlar var."));
         foreach (var (key, value) in document.Values)
             if (value.ValueKind == JsonValueKind.Null && key is not ("DockItems" or "StartPins"))
-                throw new InvalidDataException("Yedekte boş bir ayar var.");
+                throw new InvalidDataException(L.T("Yedekte boş bir ayar var."));
     }
 
     internal static BackupSelection Available(BackupSelection requested, BackupSelection stored) => new(
@@ -92,11 +92,11 @@ internal static class SettingsBackup
     {
         CheckDocument(document);
         var selection = Available(requested, document.Selection);
-        if (!selection.Any) throw new InvalidDataException("Bu yedekte seçtiğin bölümler yok.");
+        if (!selection.Any) throw new InvalidDataException(L.T("Bu yedekte seçtiğin bölümler yok."));
         var node = JsonSerializer.SerializeToNode(current, Json)!.AsObject();
         foreach (var key in Keys(selection))
             if (document.Values.TryGetValue(key, out var value)) node[key] = JsonNode.Parse(value.GetRawText());
-        var merged = node.Deserialize<AppSettings>(Json) ?? throw new InvalidDataException("Ayarlar okunamadı.");
+        var merged = node.Deserialize<AppSettings>(Json) ?? throw new InvalidDataException(L.T("Ayarlar okunamadı."));
         Validate(merged);
         if (selection.Widgets)
         {
@@ -104,7 +104,7 @@ internal static class SettingsBackup
             foreach (var widget in merged.Widgets.Concat(merged.Removed))
             {
                 if (existing.TryGetValue(widget.Id, out var sameId) && sameId.Type != widget.Type)
-                    throw new InvalidDataException("Yedekteki widget kimliği mevcut bir başka widget türüyle çakışıyor.");
+                    throw new InvalidDataException(L.T("Yedekteki widget kimliği mevcut bir başka widget türüyle çakışıyor."));
                 // Dosya kişisel içerik içeriyor olsa bile kullanıcı seçmedikçe içe alınmaz.
                 if (!selection.Personal)
                 {
@@ -125,8 +125,10 @@ internal static class SettingsBackup
     private static void Validate(AppSettings settings)
     {
         CommandLibrary.ValidateSettings(settings);
+        WorkspaceService.ValidateProfiles(settings);
+        if (settings.Language is not ("tr" or "en")) throw new InvalidDataException(L.T("Desteklenmeyen arayüz dili."));
         static void Require([System.Diagnostics.CodeAnalysis.DoesNotReturnIf(false)] bool valid)
-        { if (!valid) throw new InvalidDataException("Yedekte geçersiz ayar değerleri var."); }
+        { if (!valid) throw new InvalidDataException(L.T("Yedekte geçersiz ayar değerleri var.")); }
         Require(settings.Scale is >= .6 and <= 1.6 && settings.CardRadius is >= 0 and <= 64 && settings.DockIconSize is >= 16 and <= 128);
         Require(settings.DockMagnification is >= 0 and <= .8 && settings.DockShowDelayMs is >= 0 and <= 1500 &&
             settings.DockHideDelayMs is >= 0 and <= 3000 && settings.DockBottomGap is >= 0 and <= 48);
@@ -177,7 +179,7 @@ internal static class SettingsBackup
         CheckDocument(document);
         var text = JsonSerializer.Serialize(document, Json);
         if (System.Text.Encoding.UTF8.GetByteCount(text) > MaxBytes)
-            throw new InvalidDataException("Yedek dosyası çok büyük (en fazla 8 MB). Kişisel içerikleri hariç tutmayı deneyebilirsin.");
+            throw new InvalidDataException(L.T("Yedek dosyası çok büyük (en fazla 8 MB). Kişisel içerikleri hariç tutmayı deneyebilirsin."));
         AtomicWrite(path, text, overwrite);
     }
 

@@ -24,6 +24,23 @@ public sealed record Command(string Icon, string Title, string Detail, Action Ru
 public sealed partial class CommandEngine
 {
     private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
+    private static readonly IReadOnlyDictionary<string, string> EnglishCommands = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["remind"] = "hatırlat", ["note"] = "not", ["task"] = "yap", ["find"] = "bul",
+        ["search"] = "ara", ["download"] = "indir", ["convert"] = "çevir"
+    };
+    private static readonly IReadOnlyDictionary<string, string> EnglishDays = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["today"] = "bugün", ["tomorrow"] = "yarın", ["monday"] = "pazartesi", ["tuesday"] = "salı",
+        ["wednesday"] = "çarşamba", ["thursday"] = "perşembe", ["friday"] = "cuma", ["saturday"] = "cumartesi", ["sunday"] = "pazar"
+    };
+    private static string EnglishPrefix(string text, IReadOnlyDictionary<string, string> aliases, bool requireArgument = false)
+    {
+        int space = text.IndexOf(' ');
+        if (requireArgument && space < 0) return text;
+        string word = space < 0 ? text : text[..space];
+        return aliases.TryGetValue(word, out var canonical) ? canonical + (space < 0 ? "" : text[space..]) : text;
+    }
     private readonly WidgetManager _manager;
     private readonly AssistantService _assistant;
 
@@ -35,7 +52,7 @@ public sealed partial class CommandEngine
         _manager = manager;
         _assistant = assistant;
         Library = new CommandLibrary(manager.Settings, save, launch);
-        _notify = notify ?? (message => ToastWindow.Show("Komut kutusu", message));
+        _notify = notify ?? (message => ToastWindow.Show(L.T("Komut kutusu"), message));
     }
 
     /// <summary>Komut kutusu açılırken Explorer'da ya da masaüstünde seçili olan dosyalar.</summary>
@@ -44,8 +61,10 @@ public sealed partial class CommandEngine
 
     private IEnumerable<Command> Conversions(string argument)
     {
+        argument = EnglishPrefix(argument, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            { ["resize"] = "küçült", ["split"] = "böl", ["merge"] = "birleştir" });
         // Seçim okunmadan "en son resim" önerilirse hızlı bir Enter yanlış dosyayı çevirir.
-        if (Selection is null) return new[] { new Command("\uE91B", "Seçili dosya okunuyor…", "Bir an bekle", () => { }) };
+        if (Selection is null) return new[] { new Command("\uE91B", L.T("Seçili dosya okunuyor…"), L.T("Bir an bekle"), () => { }) };
         var images = Selection.Where(FileConverter.IsImage).ToList();
         var videos = Selection.Where(GifConverter.IsVideo).ToList();
         var pdfs = Selection.Where(PdfTools.IsPdf).ToList();
@@ -62,12 +81,12 @@ public sealed partial class CommandEngine
             source = $"En son resim  ·  {Path.GetFileName(Path.GetDirectoryName(latest))}";
         }
         return ConvertCommand.Options(argument, images, _manager.Settings.ConvertQuality)
-            .Select(option => new Command("\uE91B", option.Title, $"{source}  ·  yeni dosya olur", async () =>
+            .Select(option => new Command("\uE91B", option.Title, L.F($"{source}  ·  yeni dosya olur"), async () =>
             {
                 var made = await Task.Run(option.Run);
-                ToastWindow.Show(made.Count > 0 ? "Dönüştürüldü" : "Dönüştürülemedi",
-                    made.Count == 1 ? $"{Path.GetFileName(made[0])} kaynağın yanında oluşturuldu."
-                    : made.Count > 1 ? $"{made.Count} yeni dosya oluşturuldu." : "Resim okunamadı ya da yeni dosya yazılamadı.");
+                ToastWindow.Show(made.Count > 0 ? L.T("Dönüştürüldü") : L.T("Dönüştürülemedi"),
+                    made.Count == 1 ? L.F($"{Path.GetFileName(made[0])} kaynağın yanında oluşturuldu.")
+                    : made.Count > 1 ? L.F($"{made.Count} yeni dosya oluşturuldu.") : L.T("Resim okunamadı ya da yeni dosya yazılamadı."));
             }));
     }
 
@@ -83,13 +102,13 @@ public sealed partial class CommandEngine
             source = $"En son PDF  ·  {Path.GetFileName(Path.GetDirectoryName(latest))}";
         }
         if (pdfs.Count == 1 && (argument.Length == 0 || IsStartOf(argument, "böl")))
-            yield return new Command("\uE8A5", $"Sayfalara böl: {Path.GetFileName(pdfs[0])}", $"{source}  ·  yeni klasör olur",
+            yield return new Command("\uE8A5", L.F($"Sayfalara böl: {Path.GetFileName(pdfs[0])}"), L.F($"{source}  ·  yeni klasör olur"),
                 () => _ = PdfTools.SplitWithToastAsync(pdfs[0]));
         if (pdfs.Count > 1 && (argument.Length == 0 || IsStartOf(argument, "birleştir")))
         {
             // Explorer seçim sırasını korumaz; ada göre birleştirilir.
             var ordered = pdfs.OrderBy(Path.GetFileName, StringComparer.CurrentCultureIgnoreCase).ToList();
-            yield return new Command("\uE8A5", $"{ordered.Count} PDF'i birleştir", $"Ada göre sırayla, {Path.GetFileName(ordered[0])} ilk  ·  yeni dosya olur",
+            yield return new Command("\uE8A5", L.F($"{ordered.Count} PDF'i birleştir"), L.F($"Ada göre sırayla, {Path.GetFileName(ordered[0])} ilk  ·  yeni dosya olur"),
                 () => _ = PdfTools.MergeWithToastAsync(ordered));
         }
     }
@@ -104,13 +123,13 @@ public sealed partial class CommandEngine
         }
         if (videos.Count == 0) yield break;
         var what = videos.Count == 1 ? Path.GetFileName(videos[0]) : $"{videos.Count} video";
-        yield return new Command("\uE714", $"GIF yap: {what}", $"{source}  ·  ilk {GifConverter.Seconds} saniye  ·  yeni dosya olur",
+        yield return new Command("\uE714", L.F($"GIF yap: {what}"), L.F($"{source}  ·  ilk {GifConverter.Seconds} saniye  ·  yeni dosya olur"),
             () => _ = GifConverter.ConvertWithToastAsync(videos));
     }
 
     private IReadOnlyList<Command> QueryCore(string input, IReadOnlyList<InstalledApp> apps, int limit)
     {
-        var text = input.Trim();
+        var text = EnglishPrefix(input.Trim(), EnglishCommands, requireArgument: true);
         if (text.Length == 0) return Examples();
 
         var results = new List<Command>();
@@ -118,7 +137,7 @@ public sealed partial class CommandEngine
         if (Calculator.Evaluate(text) is { } value)
         {
             var formatted = value.ToString("#,0.##########", Tr);
-            results.Add(new Command("", $"= {formatted}", "Enter: sonucu kopyala",
+            results.Add(new Command("", L.F($"= {formatted}"), L.T("Enter: sonucu kopyala"),
                 () => Clipboard.SetDataObject(value.ToString("0.##########", Tr), true)));
         }
 
@@ -126,28 +145,28 @@ public sealed partial class CommandEngine
         switch (word)
         {
             case "hatırlat" or "h" when ParseDated(rest, DateTime.Now) is var (when, message):
-                var day = when.Date == DateTime.Today ? "" : when.Date == DateTime.Today.AddDays(1) ? "yarın " : $"{when.ToString("d MMM", Tr)} ";
-                results.Add(new Command("", $"Hatırlat: {message}", $"{day}saat {when:HH:mm}",
+                var day = when.Date == DateTime.Today ? "" : when.Date == DateTime.Today.AddDays(1) ? L.T("yarın ") : $"{when.ToString("d MMM", L.Culture)} ";
+                results.Add(new Command("", L.F($"Hatırlat: {message}"), L.F($"{day}saat {when:HH:mm}"),
                     () => _assistant.AddReminder(when, message)));
                 break;
             case "not" or "n" when rest.Length > 0:
-                results.Add(new Command("", $"Nota ekle: {rest}", "Not widget'ı", () => Widget<NoteWidget>("note")?.Append(rest)));
+                results.Add(new Command("", L.F($"Nota ekle: {rest}"), L.T("Not widget'ı"), () => Widget<NoteWidget>("note")?.Append(rest)));
                 break;
             case "yap" or "y" when rest.Length > 0:
-                results.Add(new Command("", $"Görev ekle: {rest}", "Yapılacaklar widget'ı", () => Widget<TodoWidget>("todo")?.AddItem(rest)));
+                results.Add(new Command("", L.F($"Görev ekle: {rest}"), L.T("Yapılacaklar widget'ı"), () => Widget<TodoWidget>("todo")?.AddItem(rest)));
                 break;
             case "bul" or "dosya" or "d" when rest.Length > 0:
                 // Dosya modu: yalnızca dosya sonuçları, daha fazla.
                 var found = FileIndex.Search(FileIndex.Ready, rest, 8);
                 results.AddRange(found.Select(FileCommand));
                 if (found.Count == 0)
-                    results.Add(new Command("\uE721", FileIndex.Ready.Count == 0 ? "Dosyalar taranıyor…" : $"\"{rest}\" bulunamadı",
-                        "Masaüstü, Belgeler, İndirilenler, Resimler, Videolar, Müzik", () => { }));
+                    results.Add(new Command("\uE721", FileIndex.Ready.Count == 0 ? L.T("Dosyalar taranıyor…") : L.F($"\"{rest}\" bulunamadı"),
+                        L.T("Masaüstü, Belgeler, İndirilenler, Resimler, Videolar, Müzik"), () => { }));
                 return results;
             case "çevir":
                 results.AddRange(Conversions(rest));
                 if (results.Count == 0)
-                    results.Add(new Command("\uE91B", "Dönüştürülecek dosya bulunamadı", "png · jpg · pdf · küçült 1280 · gif (video) · böl, birleştir (PDF)", () => { }));
+                    results.Add(new Command("\uE91B", L.T("Dönüştürülecek dosya bulunamadı"), L.T("png · jpg · pdf · küçült 1280 · gif (video) · böl, birleştir (PDF)"), () => { }));
                 return results;
             case "ara" or "g" when rest.Length > 0:
                 results.Add(Search(rest));
@@ -157,7 +176,7 @@ public sealed partial class CommandEngine
         // Bağlantı yapıştırılınca ya da "indir <bağlantı>" yazılınca indirici önerilir.
         var link = word == "indir" ? rest : text;
         if (Downloader.IsWebUrl(link))
-            results.Add(new Command("\uE896", "Bu bağlantıyı indir", "İndirici: video ya da ses", () => DownloadWindow.Open(_manager, link.Trim())));
+            results.Add(new Command("\uE896", L.T("Bu bağlantıyı indir"), L.T("İndirici: video ya da ses"), () => DownloadWindow.Open(_manager, link.Trim())));
         AddBuiltIns(results, text);
         AddClipboardTools(results, text);
 
@@ -166,7 +185,7 @@ public sealed partial class CommandEngine
             .OrderByDescending(a => a.Name.StartsWith(text, true, Tr))
             .ThenBy(a => a.Name.Length)
             .Take(6)
-            .Select(a => new Command("", a.Name, "Uygulamayı aç",
+            .Select(a => new Command("", a.Name, L.T("Uygulamayı aç"),
                 () => Start("explorer.exe", $"shell:AppsFolder\\{a.Id}")) { Target = a.Id }));
 
         // Windows ayar sayfaları.
@@ -175,11 +194,11 @@ public sealed partial class CommandEngine
                 .Where(p => Contains(p.Name, text) || (text.Length >= 3 && Contains(p.Words, text)))
                 .OrderByDescending(p => p.Name.StartsWith(text, true, Tr))
                 .Take(3)
-                .Select(p => new Command("\uE713", p.Name, "Windows ayarı", () => Start(p.Uri))));
+                .Select(p => new Command("\uE713", p.Name, L.T("Windows ayarı"), () => Start(p.Uri))));
 
         // Çalıştır penceresi gibi: tam yol ya da program adı (regedit, cmd, services.msc).
         if (Runnable(text) is { } program)
-            results.Add(new Command("\uE756", $"Çalıştır: {text}", program, () => Start(program)) { Target = program });
+            results.Add(new Command("\uE756", L.F($"Çalıştır: {text}"), program, () => Start(program)) { Target = program });
 
         // Dosya adıyla da eşleşenler (en fazla 3), uygulamalardan sonra ve web aramasından önce.
         if (text.Length >= 3)
@@ -205,7 +224,7 @@ public sealed partial class CommandEngine
     {
         var parent = Path.GetDirectoryName(file.Path) ?? "";
         var where = Path.GetFileName(parent) is { Length: > 0 } leaf ? leaf : parent;
-        return new Command(file.IsFolder ? "\uE8B7" : "\uE8A5", file.Name, $"{(file.IsFolder ? "Klasör" : "Dosya")}  ·  {where}  ·  {file.Modified:d MMM yyyy}",
+        return new Command(file.IsFolder ? "\uE8B7" : "\uE8A5", file.Name, L.F($"{(file.IsFolder ? "Klasör" : "Dosya")}  ·  {where}  ·  {file.Modified:d MMM yyyy}"),
             () => Start(file.Path)) { Target = file.Path };
     }
 
@@ -213,32 +232,32 @@ public sealed partial class CommandEngine
     {
         var builtIns = new List<Command>
         {
-            new("", "Widget'ları gizle / göster", Shortcuts.Text(Shortcuts.Hide), () => _manager.SetHidden(!_manager.Hidden)),
-            new("", "Paneli aç", "Widget, görünüm ve ayarlar", () => PanelWindow.Open(_manager)),
-            new("\uE765", "Kısayollar", "Klavye kısayollarını kendine göre değiştir", () => PanelWindow.OpenShortcuts(_manager)),
-            new("", "Widget'ları hizala", "Sütunlar halinde diz", _manager.Arrange),
-            new("", _assistant.KeepAwake ? "Uyanık tutmayı kapat" : "Uyanık tut",
-                "Ekran kapanmasın, bilgisayar uyumasın", () =>
+            new("", L.T("Widget'ları gizle / göster"), Shortcuts.Text(Shortcuts.Hide), () => _manager.SetHidden(!_manager.Hidden)),
+            new("", L.T("Paneli aç"), L.T("Widget, görünüm ve ayarlar"), () => PanelWindow.Open(_manager)),
+            new("\uE765", L.T("Kısayollar"), L.T("Klavye kısayollarını kendine göre değiştir"), () => PanelWindow.OpenShortcuts(_manager)),
+            new("", L.T("Widget'ları hizala"), L.T("Sütunlar halinde diz"), _manager.Arrange),
+            new("", _assistant.KeepAwake ? L.T("Uyanık tutmayı kapat") : L.T("Uyanık tut"),
+                L.T("Ekran kapanmasın, bilgisayar uyumasın"), () =>
                 {
-                    _assistant.SetKeepAwake(!_assistant.KeepAwake);
-                    ToastWindow.Show("Uyanık tut", _assistant.KeepAwake ? "Açık: ekran kapanmayacak." : "Kapalı.");
+                    if (!_assistant.SetKeepAwake(!_assistant.KeepAwake)) return;
+                    ToastWindow.Show(L.T("Uyanık tut"), _assistant.KeepAwake ? L.T("Açık: ekran kapanmayacak, ekran koruyucu başlamayacak.") : L.T("Kapalı."));
                 }),
-            new("\uE80F", "Başlat paneli", Shortcuts.Lead(Shortcuts.Start) + "sabitlenenler, tüm uygulamalar, güç düğmeleri", StartPanel.Toggle),
-            new("\uE91B", "Duvar kâğıdı", "Resim, GIF ya da video duvar kâğıdı", () => WallpaperWindow.Open(_manager)),
-            new("\uE71D", "Üst panel", Shortcuts.Lead(Shortcuts.Panel) + "müzik, takvim, pano, raf, ekran görüntüleri, denetim", () => IslandWindow.Toggle()),
-            new("\uE8F1", "Raf", Shortcuts.Lead(Shortcuts.Shelf) + "dosyaları geçici olarak bırak, sürükle, kopyala, taşı", () => ShelfWindow.Toggle(_manager)),
-            new("\uE7C8", "Ekran görüntüleri paneli", "Son görüntüler; kopyala, aç, JPG'ye çevir, rafa ekle", () => ScreenPanel.Toggle(_manager)),
-            new("\uE722", "Ekran görüntüsü al", Shortcuts.Lead(Shortcuts.Capture) + "panoya ve Resimler klasörüne", () => _ = ScreenTools.CaptureAsync()),
-            new("\uE8D2", "Ekrandaki yazıyı oku (OCR)", Shortcuts.Lead(Shortcuts.Ocr) + "seçilen bölgenin metnini kopyala", () => _ = ScreenTools.ReadTextAsync()),
-            new("\uEF3C", "Renk seç", "Ekrandaki bir noktanın renk kodunu kopyala", () => _ = ScreenTools.PickColorAsync()),
-            new("\uE718", "Ekran parçasını iğnele", "Seçtiğin bölge üstte asılı kalsın", () => _ = ScreenTools.PinAsync()),
-            new("\uE838", "Ekran görüntüleri klasörü", "Resimler\\DeskWidgets", ScreenTools.OpenFolder),
-            new("\uE72E", "Bilgisayarı kilitle", "Kilit ekranına geç", () => LockWorkStation()),
-            new("\uE737", _manager.Settings.HideTaskbar ? "Görev çubuğunu göster" : "Görev çubuğunu gizle", "Windows görev çubuğu",
+            new("\uE80F", L.T("Başlat paneli"), Shortcuts.Lead(Shortcuts.Start) + L.T("sabitlenenler, tüm uygulamalar, güç düğmeleri"), StartPanel.Toggle),
+            new("\uE91B", L.T("Duvar kâğıdı"), L.T("Resim, GIF ya da video duvar kâğıdı"), () => WallpaperWindow.Open(_manager)),
+            new("\uE71D", L.T("Üst panel"), Shortcuts.Lead(Shortcuts.Panel) + L.T("müzik, takvim, pano, raf, ekran görüntüleri, denetim"), () => IslandWindow.Toggle()),
+            new("\uE8F1", L.T("Raf"), Shortcuts.Lead(Shortcuts.Shelf) + L.T("dosyaları geçici olarak bırak, sürükle, kopyala, taşı"), () => ShelfWindow.Toggle(_manager)),
+            new("\uE7C8", L.T("Ekran görüntüleri paneli"), L.T("Son görüntüler; kopyala, aç, JPG'ye çevir, rafa ekle"), () => ScreenPanel.Toggle(_manager)),
+            new("\uE722", L.T("Ekran görüntüsü al"), Shortcuts.Lead(Shortcuts.Capture) + L.T("panoya ve Resimler klasörüne"), () => _ = ScreenTools.CaptureAsync()),
+            new("\uE8D2", L.T("Ekrandaki yazıyı oku (OCR)"), Shortcuts.Lead(Shortcuts.Ocr) + L.T("seçilen bölgenin metnini kopyala"), () => _ = ScreenTools.ReadTextAsync()),
+            new("\uEF3C", L.T("Renk seç"), L.T("Ekrandaki bir noktanın renk kodunu kopyala"), () => _ = ScreenTools.PickColorAsync()),
+            new("\uE718", L.T("Ekran parçasını iğnele"), L.T("Seçtiğin bölge üstte asılı kalsın"), () => _ = ScreenTools.PinAsync()),
+            new("\uE838", L.T("Ekran görüntüleri klasörü"), L.T("Resimler\\DeskWidgets"), ScreenTools.OpenFolder),
+            new("\uE72E", L.T("Bilgisayarı kilitle"), L.T("Kilit ekranına geç"), () => LockWorkStation()),
+            new("\uE737", _manager.Settings.HideTaskbar ? L.T("Görev çubuğunu göster") : L.T("Görev çubuğunu gizle"), L.T("Windows görev çubuğu"),
                 () => _manager.SetHideTaskbar(!_manager.Settings.HideTaskbar)),
-            new("\uE894", "Masaüstünü topla", "Temizlik robotu dosyaları klasörlere ayırır", () => Widget<RobotWidget>("robot")?.Ask()),
-            new("\uE7E8", "DeskWidgets'tan çık", "Uygulamayı kapat", () => _manager.Exit()),
-            new("\uE80F", _manager.Settings.TopBar ? "Üst çubuğu gizle" : "Üst çubuğu göster", "Ekranın üstündeki çubuk",
+            new("\uE894", L.T("Masaüstünü topla"), L.T("Temizlik robotu dosyaları klasörlere ayırır"), () => Widget<RobotWidget>("robot")?.Ask()),
+            new("\uE7E8", L.T("DeskWidgets'tan çık"), L.T("Uygulamayı kapat"), () => _manager.Exit()),
+            new("\uE80F", _manager.Settings.TopBar ? L.T("Üst çubuğu gizle") : L.T("Üst çubuğu göster"), L.T("Ekranın üstündeki çubuk"),
                 () => _manager.SetTopBar(!_manager.Settings.TopBar)),
         };
         var ids = new[] { "toggle-widgets", "settings", "shortcuts", "arrange", "awake", "start", "wallpaper", "island", "shelf", "screens", "capture", "ocr", "color", "pin", "screens-folder", "lock", "taskbar", "tidy", "exit", "topbar" };
@@ -247,11 +266,13 @@ public sealed partial class CommandEngine
             var reference = new CommandReference("builtin", ids[i], builtIns[i].Title);
             if (CommandLibrary.ValidReference(reference)) builtIns[i] = builtIns[i] with { Reference = reference };
         }
-        builtIns.Add(new Command("\uE713", "Komutlarım", "Takma adlar, birlikte açma komutları, favoriler ve geçmiş", () => OpenLibrary()));
+        builtIns.Add(new Command("\uE713", L.T("Komutlarım"), L.T("Takma adlar, birlikte açma komutları, favoriler ve geçmiş"), () => OpenLibrary()));
+        builtIns.Add(new Command("\uE737", L.T("Çalışma alanları"), L.T("Pencere konumlarını ve ekranlarını kaydet veya geri yükle"), () => WorkspaceWindow.Open(_manager))
+            { Reference = new CommandReference("builtin", "workspaces", L.T("Çalışma alanları")) });
         builtIns.AddRange(_manager.Settings.Profiles.Keys.Select(name =>
-            new Command("", $"Düzen: {name}", "Bu düzene geç", () => _manager.ApplyProfile(name))));
+            new Command("", L.F($"Düzen: {name}"), L.T("Bu düzene geç"), () => _manager.ApplyProfile(name))));
         builtIns.AddRange(_manager.Settings.Reminders.OrderBy(r => r.When).Select(r =>
-            new Command("", $"Hatırlatıcıyı sil: {r.Text}", $"{r.When:d MMM HH:mm}", () => _assistant.RemoveReminder(r))));
+            new Command("", L.F($"Hatırlatıcıyı sil: {r.Text}"), L.F($"{r.When:d MMM HH:mm}"), () => _assistant.RemoveReminder(r))));
 
         results.AddRange(builtIns.Where(c => Contains(c.Title, text)));
     }
@@ -259,17 +280,17 @@ public sealed partial class CommandEngine
     /// <summary>Panodaki metin üzerinde çalışan komutlar.</summary>
     private static void AddClipboardTools(List<Command> results, string text)
     {
-        var names = new[] { "Panoyu BÜYÜK HARF yap", "Panoyu küçük harf yap", "Panoyu tek satır yap", "Panodaki metni say" };
+        var names = new[] { L.T("Panoyu BÜYÜK HARF yap"), L.T("Panoyu küçük harf yap"), L.T("Panoyu tek satır yap"), L.T("Panodaki metni say") };
         if (!names.Any(n => Contains(n, text)) || !Clipboard.ContainsText()) return;
         var content = Clipboard.GetText();
 
         void Add(string name, Func<string> transform)
         {
             if (!Contains(name, text)) return;
-            results.Add(new Command("\uE8C8", name, "Sonuç panoya yazılır", () =>
+            results.Add(new Command("\uE8C8", name, L.T("Sonuç panoya yazılır"), () =>
             {
                 Clipboard.SetDataObject(transform(), true);
-                ToastWindow.Show("Pano güncellendi", name);
+                ToastWindow.Show(L.T("Pano güncellendi"), name);
             }));
         }
 
@@ -280,21 +301,21 @@ public sealed partial class CommandEngine
         if (Contains(names[3], text))
         {
             var words = content.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
-            results.Add(new Command("\uE8EF", names[3], $"{words} kelime, {content.Length} karakter", () => { }));
+            results.Add(new Command("\uE8EF", names[3], L.F($"{words} kelime, {content.Length} karakter"), () => { }));
         }
     }
 
     private static IReadOnlyList<Command> Examples() => new[]
     {
-        new Command("", "spotify", "Uygulama adı yazıp aç", () => { }),
-        new Command("", "250*18%", "Hesap makinesi", () => { }),
-        new Command("", "hatırlat 10 çayı al", "10 dakika sonra bildirim (ya da: hatırlat 18:30 spor, hatırlat yarın 09:00 toplantı)", () => { }),
-        new Command("", "not … / yap …", "Nota ya da görev listesine ekle", () => { }),
-        new Command("\uE721", "ara …", "Web'de ara", () => { }),
-        new Command("\uE896", "indir <bağlantı>", "Video ya da ses indir (bağlantıyı yapıştırman da yeter)", () => { }),
-        new Command("\uE8A5", "bul …", "Masaüstü, Belgeler, İndirilenler ve Resimler'de dosya ara (ya da doğrudan dosya adını yaz)", () => { }),
-        new Command("\uE91B", "çevir png", "Seçili ya da en son resmi çevir (jpg, pdf, küçült 1280; videodan gif; PDF için böl, birleştir)", () => { }),
-        new Command("\uE722", "ekran · renk · pano", "Ekran araçları ve pano metni komutları", () => { }),
+        new Command("", L.T("spotify"), L.T("Uygulama adı yazıp aç"), () => { }),
+        new Command("", "250*18%", L.T("Hesap makinesi"), () => { }),
+        new Command("", L.T("hatırlat 10 çayı al"), L.T("10 dakika sonra bildirim (ya da: hatırlat 18:30 spor, hatırlat yarın 09:00 toplantı)"), () => { }),
+        new Command("", L.T("not … / yap …"), L.T("Nota ya da görev listesine ekle"), () => { }),
+        new Command("\uE721", L.T("ara …"), L.T("Web'de ara"), () => { }),
+        new Command("\uE896", L.T("indir <bağlantı>"), L.T("Video ya da ses indir (bağlantıyı yapıştırman da yeter)"), () => { }),
+        new Command("\uE8A5", L.T("bul …"), L.T("Masaüstü, Belgeler, İndirilenler ve Resimler'de dosya ara (ya da doğrudan dosya adını yaz)"), () => { }),
+        new Command("\uE91B", L.T("çevir png"), L.T("Seçili ya da en son resmi çevir (jpg, pdf, küçült 1280; videodan gif; PDF için böl, birleştir)"), () => { }),
+        new Command("\uE722", L.T("ekran · renk · pano"), L.T("Ekran araçları ve pano metni komutları"), () => { }),
     };
 
     private static readonly (string[] Names, DayOfWeek Day)[] Weekdays =
@@ -312,6 +333,7 @@ public sealed partial class CommandEngine
     public static (DateTime When, string Message)? ParseDated(string text, DateTime now, DateTime? selectedDay = null)
     {
         text = text.Trim();
+        text = EnglishPrefix(text, EnglishDays);
         var first = text.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         var rest = first.Length > 1 ? first[1] : "";
         var word = first.Length > 0 ? first[0].ToLower(Tr) : "";
@@ -364,7 +386,7 @@ public sealed partial class CommandEngine
     /// <summary>"10 çay", "10dk çay", "2sa toplantı" ya da "18:30 spor".</summary>
     public static (DateTime When, string Message)? ParseReminder(string text, DateTime now)
     {
-        var match = Regex.Match(text, @"^(?:(\d{1,2})[:.](\d{2})|(\d{1,4})\s*(sa|saat|dk|dakika)?)(?:\s+(.*))?$",
+        var match = Regex.Match(text, @"^(?:(\d{1,2})[:.](\d{2})|(\d{1,4})\s*(sa|saat|dk|dakika|h|hours?|min|mins|minutes?)?)(?:\s+(.*))?$",
             RegexOptions.IgnoreCase);
         if (!match.Success) return null;
 
@@ -380,7 +402,7 @@ public sealed partial class CommandEngine
         {
             int amount = int.Parse(match.Groups[3].Value);
             if (amount == 0) return null;
-            when = match.Groups[4].Value.StartsWith("sa", StringComparison.OrdinalIgnoreCase)
+            when = (match.Groups[4].Value.StartsWith("sa", StringComparison.OrdinalIgnoreCase) || match.Groups[4].Value.StartsWith("h", StringComparison.OrdinalIgnoreCase))
                 ? now.AddHours(amount)
                 : now.AddMinutes(amount);
         }
@@ -408,7 +430,7 @@ public sealed partial class CommandEngine
     }
 
     private static Command Search(string query) =>
-        new("", $"Web'de ara: {query}", "Tarayıcıda Google araması",
+        new("", L.F($"Web'de ara: {query}"), L.T("Tarayıcıda Google araması"),
             () => Start("https://www.google.com/search?q=" + Uri.EscapeDataString(query)));
 
     private static void Start(string file, string arguments = "")

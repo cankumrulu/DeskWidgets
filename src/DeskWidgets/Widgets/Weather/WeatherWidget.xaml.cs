@@ -8,7 +8,7 @@ namespace DeskWidgets.Widgets.Weather;
 
 public partial class WeatherWidget : WidgetBase
 {
-    private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
+    private static CultureInfo Tr => L.Culture;
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMinutes(15) };
@@ -94,7 +94,7 @@ public partial class WeatherWidget : WidgetBase
         IconText.Text = icon;
         TempText.Text = Degrees(data.Temperature);
         DescText.Text = text;
-        DetailText.Text = $"Hissedilen {Degrees(data.FeelsLike)} · Nem %{data.Humidity} · Rüzgâr {Math.Round(data.WindSpeed)} km/sa";
+        DetailText.Text = L.F($"Hissedilen {Degrees(data.FeelsLike)} · Nem %{data.Humidity} · Rüzgâr {Math.Round(data.WindSpeed)} km/sa");
 
         ForecastGrid.Children.Clear();
         foreach (var (day, index) in data.Daily.Skip(1).Take(3).Select((d, i) => (d, i)))
@@ -103,7 +103,7 @@ public partial class WeatherWidget : WidgetBase
             var cell = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
             cell.Children.Add(new TextBlock
             {
-                Text = index == 0 ? "Yarın" : day.Date.ToString("dddd", Tr),
+                Text = index == 0 ? L.T("Yarın") : day.Date.ToString("dddd", Tr),
                 FontSize = 12,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Foreground = (System.Windows.Media.Brush)FindResource("TextSecondary"),
@@ -118,7 +118,7 @@ public partial class WeatherWidget : WidgetBase
             });
             cell.Children.Add(new TextBlock
             {
-                Text = $"{Degrees(day.Max)} / {Degrees(day.Min)}",
+                Text = L.F($"{Degrees(day.Max)} / {Degrees(day.Min)}"),
                 FontSize = 12,
                 HorizontalAlignment = HorizontalAlignment.Center,
             });
@@ -138,18 +138,18 @@ public partial class WeatherWidget : WidgetBase
 
     public override IEnumerable<MenuItem> GetMenuItems()
     {
-        var changeCity = new MenuItem { Header = "Şehri değiştir…" };
+        var changeCity = new MenuItem { Header = L.T("Şehri değiştir…") };
         changeCity.Click += (_, _) =>
         {
-            var input = InputDialog.Show(Window.GetWindow(this), "Hava Durumu",
-                "Hangi şehrin hava durumu gösterilsin?", City);
+            var input = InputDialog.Show(Window.GetWindow(this), L.T("Hava Durumu"),
+                L.T("Hangi şehrin hava durumu gösterilsin?"), City);
             if (string.IsNullOrWhiteSpace(input)) return;
             SetSetting("city", input.Trim());
             _ = RefreshAsync();
         };
         yield return changeCity;
 
-        var refresh = new MenuItem { Header = "Şimdi yenile" };
+        var refresh = new MenuItem { Header = L.T("Şimdi yenile") };
         refresh.Click += (_, _) => _ = RefreshAsync();
         yield return refresh;
     }

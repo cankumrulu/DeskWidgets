@@ -28,7 +28,7 @@ public sealed class DockPreview : Window
     {
         _anchor = anchor;
 
-        Title = "DeskWidgets Önizleme";
+        Title = L.T("DeskWidgets Önizleme");
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
@@ -77,7 +77,7 @@ public sealed class DockPreview : Window
         {
             Text = "", FontFamily = (FontFamily)Application.Current.FindResource("IconFont"), FontSize = 10,
             Width = 22, Height = 20, Padding = new Thickness(0, 5, 0, 0), TextAlignment = TextAlignment.Center,
-            Background = Brushes.Transparent, ToolTip = "Pencereyi kapat",
+            Background = Brushes.Transparent, ToolTip = L.T("Pencereyi kapat"),
         };
         var header = new DockPanel();
         DockPanel.SetDock(close, System.Windows.Controls.Dock.Right);

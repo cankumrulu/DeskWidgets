@@ -36,16 +36,16 @@ internal static class OnboardingDemos
 
     public static FrameworkElement Clipboard(Action close)
     {
-        var response = OnboardingTooltip.Label("Ara veya bir örneği sabitle.", 12);
+        var response = OnboardingTooltip.Label(L.T("Ara veya bir örneği sabitle."), 12);
         var history = new List<ClipItem>
         {
-            new() { Kind = ClipKind.Text, Text = "Toplantı notları" },
-            new() { Kind = ClipKind.Link, Text = "https://example.com/rehber" },
-            new() { Kind = ClipKind.Text, Text = "Alışveriş listesi" },
+            new() { Kind = ClipKind.Text, Text = L.T("Toplantı notları") },
+            new() { Kind = ClipKind.Link, Text = L.T("https://example.com/rehber") },
+            new() { Kind = ClipKind.Text, Text = L.T("Alışveriş listesi") },
         };
         var view = new ClipboardView(history, _ =>
         {
-            response.Text = "✓ Örnek seçildi";
+            response.Text = L.T("✓ Örnek seçildi");
             OnboardingAnimations.Enter(response, 4);
         }, close);
         var panel = new StackPanel();
@@ -56,14 +56,14 @@ internal static class OnboardingDemos
 
     public static FrameworkElement Shelf()
     {
-        var sample = OnboardingTooltip.ActionButton("▤  örnek-plan.txt", () => { });
-        var status = OnboardingTooltip.Label("Örnek dosyayı buraya bırak", 13);
+        var sample = OnboardingTooltip.ActionButton(L.T("▤  örnek-plan.txt"), () => { });
+        var status = OnboardingTooltip.Label(L.T("Örnek dosyayı buraya bırak"), 13);
         var drop = Surface(status);
         drop.AllowDrop = true;
         drop.Padding = new Thickness(14, 18, 14, 18);
         void AddExample()
         {
-            status.Text = "✓ örnek-plan.txt rafa eklendi";
+            status.Text = L.T("✓ örnek-plan.txt rafa eklendi");
             OnboardingAnimations.Enter(status, 5);
         }
         sample.PreviewMouseMove += (_, e) =>
@@ -84,7 +84,7 @@ internal static class OnboardingDemos
         var area = new StackPanel();
         area.Children.Add(sample);
         area.Children.Add(drop);
-        area.Children.Add(OnboardingTooltip.ActionButton("Örneği rafa ekle", AddExample));
+        area.Children.Add(OnboardingTooltip.ActionButton(L.T("Örneği rafa ekle"), AddExample));
         return area;
     }
 
@@ -92,7 +92,7 @@ internal static class OnboardingDemos
     {
         var canvas = new Canvas { Height = 74, ClipToBounds = true };
         canvas.SetResourceReference(Panel.BackgroundProperty, "SubtleFill");
-        var sample = Surface(OnboardingTooltip.Label("◷  Örnek saat widget’ı", 12));
+        var sample = Surface(OnboardingTooltip.Label(L.T("◷  Örnek saat widget’ı"), 12));
         sample.Width = 150;
         sample.Cursor = Cursors.SizeAll;
         Canvas.SetLeft(sample, 8);

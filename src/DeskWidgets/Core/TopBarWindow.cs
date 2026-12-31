@@ -23,20 +23,20 @@ public sealed partial class TopBarWindow : Window
     /// <summary>Panelden açılıp kapatılabilen öğeler.</summary>
     public static readonly (string Key, string Name, string Description)[] Items =
     {
-        ("title", "Pencere başlığı", "Uygulama adının yanındaki başlık."),
-        ("media", "Çalan şarkı", "Şarkı adı ve oynatma düğmeleri."),
-        ("reminder", "Sıradaki hatırlatıcı", "Kalan süre; yalnızca hatırlatıcı varken."),
-        ("weather", "Hava durumu", "Hava widget'ındaki şehir."),
-        ("load", "CPU / RAM", "İşlemci ve bellek kullanımı."),
-        ("screen", "Ekran süresi", "Bugün ekran başında geçen süre; tıklayınca ayrıntılar."),
-        ("claude", "Claude Code kullanımı", "Hesap limitleri ve sıfırlanma saatleri."),
-        ("codex", "Codex kullanımı", "ChatGPT hesabının Codex limitleri ve sıfırlanma saatleri."),
-        ("volume", "Ses", "Ses düzeyi; tekerlekle ayarlanır."),
-        ("battery", "Pil", "Pil yüzdesi."),
-        ("download", "İndirici düğmesi", "Video ya da ses indirme penceresini açar."),
-        ("tools", "Araç düğmeleri", "Ekran görüntüsü, yazı kopyalama, sabitleme, uyanık tutma."),
+        ("title", L.T("Pencere başlığı"), L.T("Uygulama adının yanındaki başlık.")),
+        ("media", L.T("Çalan şarkı"), L.T("Şarkı adı ve oynatma düğmeleri.")),
+        ("reminder", L.T("Sıradaki hatırlatıcı"), L.T("Kalan süre; yalnızca hatırlatıcı varken.")),
+        ("weather", L.T("Hava durumu"), L.T("Hava widget'ındaki şehir.")),
+        ("load", L.T("CPU / RAM"), L.T("İşlemci ve bellek kullanımı.")),
+        ("screen", L.T("Ekran süresi"), L.T("Bugün ekran başında geçen süre; tıklayınca ayrıntılar.")),
+        ("claude", L.T("Claude Code kullanımı"), L.T("Hesap limitleri ve sıfırlanma saatleri.")),
+        ("codex", L.T("Codex kullanımı"), L.T("ChatGPT hesabının Codex limitleri ve sıfırlanma saatleri.")),
+        ("volume", L.T("Ses"), L.T("Ses düzeyi; tekerlekle ayarlanır.")),
+        ("battery", L.T("Pil"), L.T("Pil yüzdesi.")),
+        ("download", L.T("İndirici düğmesi"), L.T("Video ya da ses indirme penceresini açar.")),
+        ("tools", L.T("Araç düğmeleri"), L.T("Ekran görüntüsü, yazı kopyalama, sabitleme, uyanık tutma.")),
     };
-    private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
+    private static CultureInfo Tr => L.Culture;
 
     private readonly WidgetManager _manager;
     private readonly AssistantService _assistant;
@@ -78,7 +78,7 @@ public sealed partial class TopBarWindow : Window
         _assistant = assistant;
         _showCommands = showCommands;
 
-        Title = "DeskWidgets üst çubuk";
+        Title = L.T("DeskWidgets üst çubuk");
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;
@@ -96,12 +96,12 @@ public sealed partial class TopBarWindow : Window
 
         // Sol: menü, açık uygulama, pencere başlığı.
         var left = new DockPanel { Margin = new Thickness(6, 0, 0, 0) };
-        var menu = BarButton(Glyph(""), "DeskWidgets menüsü", null);
+        var menu = BarButton(Glyph(""), L.T("DeskWidgets menüsü"), null);
         menu.Click += (_, _) => ShowMenu(menu);
         DockPanel.SetDock(menu, Dock.Left);
         _app.Margin = new Thickness(0);
         _app.TextTrimming = TextTrimming.CharacterEllipsis;
-        var app = BarButton(_app, "Pencereyi yerleştir", null);
+        var app = BarButton(_app, L.T("Pencereyi yerleştir"), null);
         app.Click += (_, _) => ShowWindowMenu(app);
         app.Margin = new Thickness(2, 2, 6, 2);
         DockPanel.SetDock(app, Dock.Left);
@@ -111,10 +111,10 @@ public sealed partial class TopBarWindow : Window
         left.Children.Add(Item("title", _title));
 
         // Orta: çalan şarkı.
-        _play = BarButton(Glyph(""), "Oynat / duraklat", () => _ = _media.TogglePlayPauseAsync());
-        _mediaPanel.Children.Add(BarButton(Glyph(""), "Önceki", () => _ = _media.PreviousAsync()));
+        _play = BarButton(Glyph(""), L.T("Oynat / duraklat"), () => _ = _media.TogglePlayPauseAsync());
+        _mediaPanel.Children.Add(BarButton(Glyph(""), L.T("Önceki"), () => _ = _media.PreviousAsync()));
         _mediaPanel.Children.Add(_play);
-        _mediaPanel.Children.Add(BarButton(Glyph(""), "Sonraki", () => _ = _media.NextAsync()));
+        _mediaPanel.Children.Add(BarButton(Glyph(""), L.T("Sonraki"), () => _ = _media.NextAsync()));
         _song.VerticalAlignment = VerticalAlignment.Center;
         _song.Margin = new Thickness(6, 0, 0, 0);
         _mediaPanel.Children.Add(_song);
@@ -123,10 +123,10 @@ public sealed partial class TopBarWindow : Window
 
         // Sağ: araçlar, sistem, ses, pil, saat.
         var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 6, 0) };
-        _reminder = BarButton("", "Sıradaki hatırlatıcı", null);
+        _reminder = BarButton("", L.T("Sıradaki hatırlatıcı"), null);
         _reminder.Click += (_, _) => ShowCalendar(_reminder);
         right.Children.Add(Item("reminder", _reminder));
-        _weather = BarButton("", "Hava durumu", null);
+        _weather = BarButton("", L.T("Hava durumu"), null);
         _weather.Visibility = Visibility.Collapsed;
         right.Children.Add(Item("weather", _weather));
         var tools = new StackPanel { Orientation = Orientation.Horizontal };
@@ -135,12 +135,12 @@ public sealed partial class TopBarWindow : Window
         var command = BarButton(Glyph("\uE721"), null, showCommands);
         right.Children.Add(Item("panel", island));
         right.Children.Add(Item("command", command));
-        var download = BarButton(Glyph("\uE896"), "İndirici: video ya da ses indir", () => DownloadWindow.Open(_manager));
+        var download = BarButton(Glyph("\uE896"), L.T("İndirici: video ya da ses indir"), () => DownloadWindow.Open(_manager));
         right.Children.Add(Item("download", download));
         _spots["download"] = download;
         _spots["panel"] = island;
         _spots["command"] = command;
-        var center = BarButton(Glyph("\uE9E9"), "Denetim merkezi", null);
+        var center = BarButton(Glyph("\uE9E9"), L.T("Denetim merkezi"), null);
         center.Click += (_, _) => ShowControlCenter(center);
         right.Children.Add(Item("control", center));
         _spots["control"] = center;
@@ -154,35 +154,35 @@ public sealed partial class TopBarWindow : Window
         // Kullanıcı kısayolu değiştirince ipuçları da değişir.
         _shortcutTips = () =>
         {
-            island.ToolTip = "Üst panel: müzik, takvim, pano, raf…" + Shortcuts.Suffix(Shortcuts.Panel);
-            command.ToolTip = "Komut kutusu" + Shortcuts.Suffix(Shortcuts.Command);
-            capture.ToolTip = "Ekran görüntüsü" + Shortcuts.Suffix(Shortcuts.Capture);
-            ocr.ToolTip = "Ekrandaki yazıyı kopyala" + Shortcuts.Suffix(Shortcuts.Ocr);
-            pin.ToolTip = "Son pencereyi üstte sabitle / bırak" + Shortcuts.Suffix(Shortcuts.Pin);
+            island.ToolTip = L.T("Üst panel: müzik, takvim, pano, raf…") + Shortcuts.Suffix(Shortcuts.Panel);
+            command.ToolTip = L.T("Komut kutusu") + Shortcuts.Suffix(Shortcuts.Command);
+            capture.ToolTip = L.T("Ekran görüntüsü") + Shortcuts.Suffix(Shortcuts.Capture);
+            ocr.ToolTip = L.T("Ekrandaki yazıyı kopyala") + Shortcuts.Suffix(Shortcuts.Ocr);
+            pin.ToolTip = L.T("Son pencereyi üstte sabitle / bırak") + Shortcuts.Suffix(Shortcuts.Pin);
         };
         _shortcutTips();
         Shortcuts.Changed += _shortcutTips;
-        _awake = BarButton(Glyph(""), "Uyanık tut", () =>
+        _awake = BarButton(Glyph(""), L.T("Uyanık tut"), () =>
         {
             _assistant.SetKeepAwake(!_assistant.KeepAwake);
             UpdateAwake();
         });
         tools.Children.Add(_awake);
-        right.Children.Add(Item("load", BarButton(_load, "İşlemci ve bellek  ·  tıkla: çalışan programları göster", () => IslandWindow.Toggle("processes"))));
-        right.Children.Add(Item("screen", BarButton(_screen, "Bugünkü ekran süresi  ·  tıkla: ayrıntıları göster", () =>
+        right.Children.Add(Item("load", BarButton(_load, L.T("İşlemci ve bellek  ·  tıkla: çalışan programları göster"), () => IslandWindow.Toggle("processes"))));
+        right.Children.Add(Item("screen", BarButton(_screen, L.T("Bugünkü ekran süresi  ·  tıkla: ayrıntıları göster"), () =>
         {
             ProcessView.OpenOnScreenTime = true;
             IslandWindow.Toggle("processes");
         })));
-        var claude = BarButton(_claude, "Claude · tıkla: kullanım ve yenilenme zamanı", null);
+        var claude = BarButton(_claude, L.T("Claude · tıkla: kullanım ve yenilenme zamanı"), null);
         claude.Click += (_, _) => ShowUsageDetails(claude, codex: false);
         right.Children.Add(Item("claude", claude));
-        var codex = BarButton(_codex, "Codex · tıkla: kullanım ve yenilenme zamanı", null);
+        var codex = BarButton(_codex, L.T("Codex · tıkla: kullanım ve yenilenme zamanı"), null);
         codex.Click += (_, _) => ShowUsageDetails(codex, codex: true);
         right.Children.Add(Item("codex", codex));
         UsageService.Changed += UpdateUsage;
         UpdateUsage();
-        _volume = BarButton(Glyph(""), "Ses  ·  tıkla: sustur, tekerlek: ayarla", () =>
+        _volume = BarButton(Glyph(""), L.T("Ses  ·  tıkla: sustur, tekerlek: ayarla"), () =>
         {
             VolumeService.ToggleMute("");
             UpdateVolume();
@@ -195,7 +195,7 @@ public sealed partial class TopBarWindow : Window
         };
         right.Children.Add(Item("volume", _volume));
         right.Children.Add(Item("battery", _battery));
-        _clock = BarButton("", "Takvim ve hatırlatıcılar", null);
+        _clock = BarButton("", L.T("Takvim ve hatırlatıcılar"), null);
         _clock.Click += (_, _) => ShowCalendar(_clock);
         right.Children.Add(Item("clock", _clock));
         _spots["clock"] = _clock;
@@ -215,7 +215,7 @@ public sealed partial class TopBarWindow : Window
         grid.Children.Add(right);
         _layoutLeft = left;
         _layoutRight = right;
-        _overflow = BarButton("⋯", "Diğer öğeler · dar alanda buraya taşınır", null);
+        _overflow = BarButton("⋯", L.T("Diğer öğeler · dar alanda buraya taşınır"), null);
         _overflow.Visibility = Visibility.Collapsed;
         System.Windows.Automation.AutomationProperties.SetName(_overflow, "Diğer öğeler");
         _overflow.Click += (_, _) => ShowOverflow();
@@ -271,7 +271,7 @@ public sealed partial class TopBarWindow : Window
         if (fullscreen) { if (_openPopup is not null) _openPopup.IsOpen = false; return; }
 
         var info = _active.Read();
-        _app.Text = info?.App ?? "Masaüstü";
+        _app.Text = info?.App ?? L.T("Masaüstü");
         _title.Text = info?.Title ?? "";
         _clock.Content = DateTime.Now.ToString("d MMM ddd   HH:mm", Tr);
         UpdateReminder();
@@ -282,8 +282,8 @@ public sealed partial class TopBarWindow : Window
         var cpu = _stats.ReadCpu();
         var memory = SystemStats.ReadMemory();
         int screenSeconds = ScreenTime.Shared.Day(DateTime.Now).Active;
-        _screen.Text = "Ekran " + (screenSeconds < 60 ? "0d" : ScreenTime.Format(screenSeconds / 60 * 60));
-        _load.Text = $"CPU %{cpu ?? 0:F0}  RAM %{(memory is { } m ? 100.0 * m.Used / m.Total : 0):F0}";
+        _screen.Text = L.T("Ekran ") + (screenSeconds < 60 ? L.Language == "en" ? L.T("0m") : L.T("0d") : ScreenTime.Format(screenSeconds / 60 * 60));
+        _load.Text = L.F($"CPU %{cpu ?? 0:F0}  RAM %{(memory is { } m ? 100.0 * m.Used / m.Total : 0):F0}");
         if (DateTime.Now >= _weatherAt) _ = UpdateWeatherAsync();
         UpdateVolume();
         UpdateBattery();
@@ -338,18 +338,18 @@ public sealed partial class TopBarWindow : Window
             string title = ev.Title.Length > 22 ? ev.Title[..21] + "…" : ev.Title;
             var until = ev.Start - now;
             string when = until <= TimeSpan.Zero ? "şimdi" : until.TotalHours >= 1 ? $"{ev.Start:HH:mm}" : $"{Math.Ceiling(until.TotalMinutes):F0} dk";
-            _reminder.Content = $"📅 {when} · {title}";
-            _reminder.ToolTip = $"{ev.Title}\n{ev.Start:d MMM HH:mm}–{ev.End:HH:mm}" + (ev.JoinUrl is null ? "" : "\nKatılmak için takvimi aç.");
+            _reminder.Content = L.F($"📅 {when} · {title}");
+            _reminder.ToolTip = L.F($"{ev.Title}\n{ev.Start:d MMM HH:mm}–{ev.End:HH:mm}") + (ev.JoinUrl is null ? "" : L.T("\nKatılmak için takvimi aç."));
             _reminder.Visibility = Visibility.Visible;
             return;
         }
-        _reminder.ToolTip = "Sıradaki hatırlatıcı";
+        _reminder.ToolTip = L.T("Sıradaki hatırlatıcı");
         _reminder.Visibility = next is null ? Visibility.Collapsed : Visibility.Visible;
         if (next is null) return;
         var left = next.When - now;
-        _reminder.Content = left.TotalHours >= 1 ? $"⏰ {next.When:HH:mm}"
-            : left.TotalMinutes >= 1 ? $"⏰ {Math.Ceiling(left.TotalMinutes):F0} dk"
-            : $"⏰ {Math.Max(0, left.Seconds)} sn";
+        _reminder.Content = left.TotalHours >= 1 ? L.F($"⏰ {next.When:HH:mm}")
+            : left.TotalMinutes >= 1 ? L.F($"⏰ {Math.Ceiling(left.TotalMinutes):F0} dk")
+            : L.F($"⏰ {Math.Max(0, left.Seconds)} sn");
     }
 
     /// <summary>Hava widget'ında seçili şehrin sıcaklığı; widget kapalı olsa da.</summary>
@@ -373,8 +373,8 @@ public sealed partial class TopBarWindow : Window
             }
             var data = await WeatherService.GetForecastAsync(_place.Value.Location.Latitude, _place.Value.Location.Longitude);
             var (text, icon) = WeatherCodes.Describe(data.WeatherCode, data.IsDay);
-            _weather.Content = $"{icon} {Math.Round(data.Temperature):F0}°";
-            _weather.ToolTip = $"{_place.Value.Location.Name}: {text}, hissedilen {Math.Round(data.FeelsLike):F0}°";
+            _weather.Content = L.F($"{icon} {Math.Round(data.Temperature):F0}°");
+            _weather.ToolTip = L.F($"{_place.Value.Location.Name}: {text}, hissedilen {Math.Round(data.FeelsLike):F0}°");
             _weather.Visibility = Visibility.Visible;
         }
         catch (Exception ex)
@@ -389,7 +389,7 @@ public sealed partial class TopBarWindow : Window
         var snapshot = await _media.GetSnapshotAsync();
         _mediaPanel.Visibility = snapshot is null ? Visibility.Collapsed : Visibility.Visible;
         if (snapshot is null) return;
-        _song.Text = snapshot.Artist.Length > 0 ? $"{snapshot.Title} — {snapshot.Artist}" : snapshot.Title;
+        _song.Text = snapshot.Artist.Length > 0 ? L.F($"{snapshot.Title} — {snapshot.Artist}") : snapshot.Title;
         _play.Content = Glyph(snapshot.IsPlaying ? "" : "");
     }
 
@@ -398,7 +398,7 @@ public sealed partial class TopBarWindow : Window
         if (VolumeService.Get("") is not { } state) return;
         var content = new StackPanel { Orientation = Orientation.Horizontal };
         content.Children.Add(Glyph(state.Muted ? "" : ""));
-        content.Children.Add(new TextBlock { Text = $" %{state.Level * 100:F0}", VerticalAlignment = VerticalAlignment.Center });
+        content.Children.Add(new TextBlock { Text = L.F($" %{state.Level * 100:F0}"), VerticalAlignment = VerticalAlignment.Center });
         _volume.Content = content;
     }
 
@@ -408,7 +408,7 @@ public sealed partial class TopBarWindow : Window
         bool none = power.BatteryChargeStatus.HasFlag(Forms.BatteryChargeStatus.NoSystemBattery);
         _battery.Visibility = none ? Visibility.Collapsed : Visibility.Visible;
         var plug = power.PowerLineStatus == Forms.PowerLineStatus.Online ? " ⚡" : "";
-        _battery.Text = $"Pil %{power.BatteryLifePercent * 100:F0}{plug}";
+        _battery.Text = L.F($"Pil %{power.BatteryLifePercent * 100:F0}{plug}");
     }
 
     private void UpdateUsage()
@@ -482,6 +482,7 @@ public sealed partial class TopBarWindow : Window
 
     private void UpdateAwake()
     {
+        _awake.ToolTip = _assistant.KeepAwake ? L.T("Açık: ekran kapanmayacak, ekran koruyucu başlamayacak.") : L.T("Uyanık tut");
         if (_assistant.KeepAwake) _awake.SetResourceReference(ForegroundProperty, "Accent");
         else _awake.Foreground = ThemeService.Ink;
     }
@@ -502,29 +503,30 @@ public sealed partial class TopBarWindow : Window
         }
         void Separator() => list.Children.Add(new Border { Height = 1, Margin = new Thickness(4), Background = (Brush)FindResource("CardBorder") });
 
-        Add("Başlat paneli", StartPanel.Toggle);
-        Add("Komut kutusu", _showCommands);
-        Add("İndirici…", () => DownloadWindow.Open(_manager));
-        Add("Duvar kâğıdı…", () => WallpaperWindow.Open(_manager));
-        Add("Widget paneli…", () => PanelWindow.Open(_manager));
-        Add(_manager.Hidden ? "Widget'ları göster" : "Widget'ları gizle", () => _manager.SetHidden(!_manager.Hidden));
-        foreach (var name in _manager.Settings.Profiles.Keys) Add($"Düzen: {name}", () => _manager.ApplyProfile(name));
+        Add(L.T("Başlat paneli"), StartPanel.Toggle);
+        Add(L.T("Komut kutusu"), _showCommands);
+        Add(L.T("İndirici…"), () => DownloadWindow.Open(_manager));
+        Add(L.T("Duvar kâğıdı…"), () => WallpaperWindow.Open(_manager));
+        Add(L.T("Widget paneli…"), () => PanelWindow.Open(_manager));
+        Add(L.T("Çalışma alanları…"), () => WorkspaceWindow.Open(_manager));
+        Add(_manager.Hidden ? L.T("Widget'ları göster") : L.T("Widget'ları gizle"), () => _manager.SetHidden(!_manager.Hidden));
+        foreach (var name in _manager.Settings.Profiles.Keys) Add(L.F($"Düzen: {name}"), () => _manager.ApplyProfile(name));
         Separator();
-        Add("Renk seç", () => _ = ScreenTools.PickColorAsync());
-        Add("Ekran parçasını iğnele", () => _ = ScreenTools.PinAsync());
-        Add("Ekran görüntüleri klasörü", ScreenTools.OpenFolder);
+        Add(L.T("Renk seç"), () => _ = ScreenTools.PickColorAsync());
+        Add(L.T("Ekran parçasını iğnele"), () => _ = ScreenTools.PinAsync());
+        Add(L.T("Ekran görüntüleri klasörü"), ScreenTools.OpenFolder);
         Separator();
-        Add("Windows ayarları", () => Start("ms-settings:"));
-        Add("Görev yöneticisi", () => Start("taskmgr.exe"));
-        Add("Ekranı kilitle", () => LockWorkStation());
-        Add("Uyku", () => Forms.Application.SetSuspendState(Forms.PowerState.Suspend, false, false));
-        Add("Yeniden başlat…", () => Power("yeniden başlatılsın", "/r /t 0"));
-        Add("Bilgisayarı kapat…", () => Power("kapatılsın", "/s /t 0"));
+        Add(L.T("Windows ayarları"), () => Start("ms-settings:"));
+        Add(L.T("Görev yöneticisi"), () => Start("taskmgr.exe"));
+        Add(L.T("Ekranı kilitle"), () => LockWorkStation());
+        Add(L.T("Uyku"), () => Forms.Application.SetSuspendState(Forms.PowerState.Suspend, false, false));
+        Add(L.T("Yeniden başlat…"), () => Power("yeniden başlatılsın", "/r /t 0"));
+        Add(L.T("Bilgisayarı kapat…"), () => Power("kapatılsın", "/s /t 0"));
         Separator();
-        Add("Üst çubuğu gizle", () => _manager.SetTopBar(false));
-        Add(_manager.Settings.HideTaskbar ? "Görev çubuğunu göster" : "Görev çubuğunu gizle",
+        Add(L.T("Üst çubuğu gizle"), () => _manager.SetTopBar(false));
+        Add(_manager.Settings.HideTaskbar ? L.T("Görev çubuğunu göster") : L.T("Görev çubuğunu gizle"),
             () => _manager.SetHideTaskbar(!_manager.Settings.HideTaskbar));
-        Add("DeskWidgets'tan çık", () => _manager.Exit());
+        Add(L.T("DeskWidgets'tan çık"), () => _manager.Exit());
 
         popup = Popup(anchor, list);
         popup.IsOpen = true;
@@ -557,13 +559,13 @@ public sealed partial class TopBarWindow : Window
             list.Children.Add(button);
         }
 
-        Add("Sol yarıya yerleştir", h => WindowArranger.Place(h, WindowPlace.LeftHalf));
-        Add("Sağ yarıya yerleştir", h => WindowArranger.Place(h, WindowPlace.RightHalf));
-        Add("Ortala", h => WindowArranger.Place(h, WindowPlace.Center));
-        Add("Ekranı kapla", WindowArranger.Maximize);
-        Add("Küçült", WindowArranger.Minimize);
-        Add("Üstte sabitle / bırak", WindowPinner.Toggle);
-        Add("Pencereyi kapat", WindowArranger.Close);
+        Add(L.T("Sol yarıya yerleştir"), h => WindowArranger.Place(h, WindowPlace.LeftHalf));
+        Add(L.T("Sağ yarıya yerleştir"), h => WindowArranger.Place(h, WindowPlace.RightHalf));
+        Add(L.T("Ortala"), h => WindowArranger.Place(h, WindowPlace.Center));
+        Add(L.T("Ekranı kapla"), WindowArranger.Maximize);
+        Add(L.T("Küçült"), WindowArranger.Minimize);
+        Add(L.T("Üstte sabitle / bırak"), WindowPinner.Toggle);
+        Add(L.T("Pencereyi kapat"), WindowArranger.Close);
 
         popup = Popup(anchor, list);
         popup.IsOpen = true;
@@ -620,7 +622,7 @@ public sealed partial class TopBarWindow : Window
 
     private static void Power(string what, string arguments)
     {
-        if (Dialogs.Confirm(null, "DeskWidgets", $"Bilgisayar {what} mı? Kaydedilmemiş işlerin kaybolabilir.", "Evet", "Vazgeç", dangerous: true))
+        if (Dialogs.Confirm(null, L.T("DeskWidgets"), L.F($"Bilgisayar {what} mı? Kaydedilmemiş işlerin kaybolabilir."), L.T("Evet"), "Vazgeç", dangerous: true))
             Start("shutdown.exe", arguments);
     }
 

@@ -30,11 +30,12 @@ public sealed partial class CommandEngine
             {
                 if (!CommandLibrary.ValidReference(reference) || !seen.Add(CommandLibrary.Identity(reference))) return;
                 var command = Resolve(reference);
-                if (command is not null) home.Add(Prepare(command with { Detail = source + " · " + command.Detail }));
+                if (command is not null) home.Add(Prepare(command with { Detail = L.T(source) + " · " + command.Detail }));
             }
             foreach (var favorite in Library.Settings.CommandFavorites) Add(favorite, "Favori");
             foreach (var recent in Library.Settings.CommandRecents) Add(recent, "Son kullanılan");
             foreach (var personal in Library.Settings.PersonalCommands) Add(new("personal", personal.Id, personal.Name), "Komutlarım");
+            foreach (var workspace in _manager.Workspaces.Profiles) Add(new("workspace", workspace.Id, workspace.Name), L.T("Çalışma alanı"));
             home.AddRange(Examples().Select(command => command with { IsExample = true }));
             return home.Take(limit).ToArray();
         }
@@ -46,7 +47,12 @@ public sealed partial class CommandEngine
             .OfType<Command>();
         var saved = Library.Settings.CommandFavorites.Concat(Library.Settings.CommandRecents)
             .Where(reference => Contains(reference.Title, input.Trim())).Select(Resolve).OfType<Command>();
-        return personalResults.Concat(saved).Concat(QueryCore(input, apps, limit))
+        var workspaceSearch = input.Trim();
+        foreach (var prefix in new[] { "alan ", "workspace " })
+            if (workspaceSearch.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) { workspaceSearch = workspaceSearch[prefix.Length..].Trim(); break; }
+        var workspaces = _manager.Workspaces.Profiles.Where(profile => Contains(profile.Name, workspaceSearch))
+            .Select(profile => Resolve(new("workspace", profile.Id, profile.Name))).OfType<Command>();
+        return personalResults.Concat(saved).Concat(workspaces).Concat(QueryCore(input, apps, limit))
             .Select(Prepare).DistinctBy(command => command.Reference is { } reference
                 ? CommandLibrary.Identity(reference) : "result:" + command.Title).Take(limit).ToArray();
     }
@@ -54,12 +60,18 @@ public sealed partial class CommandEngine
     private Command? Resolve(CommandReference reference)
     {
         if (!CommandLibrary.ValidReference(reference)) return null;
-        if (reference.Kind == "target") return new Command("\uE8B7", reference.Title, "Uygulama / dosya / klasör", () => { }) { Target = reference.Value, Reference = reference };
+        if (reference.Kind == "workspace")
+        {
+            var profile = _manager.Workspaces.Profiles.FirstOrDefault(item => item.Id == reference.Value);
+            return profile is null ? null : new Command("\uE737", profile.Name, L.F($"Çalışma alanı · {profile.Windows.Count} pencere"),
+                () => _ = RestoreWorkspace(profile.Id)) { Reference = reference with { Title = profile.Name } };
+        }
+        if (reference.Kind == "target") return new Command("\uE8B7", reference.Title, L.T("Uygulama / dosya / klasör"), () => { }) { Target = reference.Value, Reference = reference };
         if (reference.Kind == "personal")
         {
             var personal = Library.Settings.PersonalCommands.FirstOrDefault(item => item.Id == reference.Value);
             return personal is null ? null : new Command(personal.Targets.Count == 1 ? "\uE71D" : "\uE8F1", personal.Name,
-                personal.Targets.Count == 1 ? "Takma ad · " + personal.Targets[0].Name : $"Birlikte aç · {personal.Targets.Count} hedef · " + string.Join(", ", personal.Targets.Select(target => target.Name)), () => { })
+                personal.Targets.Count == 1 ? L.T("Takma ad · ") + personal.Targets[0].Name : L.F($"Birlikte aç · {personal.Targets.Count} hedef · ") + string.Join(", ", personal.Targets.Select(target => target.Name)), () => { })
                 { Reference = reference with { Title = personal.Name } };
         }
         var builtIns = new List<Command>(); AddBuiltIns(builtIns, "");
@@ -89,6 +101,11 @@ public sealed partial class CommandEngine
                 if (remember) Library.Remember(rememberedReference);
             }
         };
+    }
+    private async Task RestoreWorkspace(string id)
+    {
+        try { _notify((await _manager.Workspaces.RestoreAsync(id, openMissing: true)).Summary); }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception) { _notify(ex.Message); }
     }
     private bool Launch(IEnumerable<CommandLink> targets)
     {

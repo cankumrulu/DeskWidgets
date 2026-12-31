@@ -9,7 +9,7 @@ public sealed record RunningApp(string Key, string ExePath, string Name, IReadOn
 
 public static class RunningApps
 {
-    private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase);
 
     public static List<RunningApp> Read()
     {
@@ -77,15 +77,18 @@ public static class RunningApps
         return Names[exe] = Core.AppNames.Clean(name);
     }
 
+    [ThreadStatic] private static char[]? _pathBuffer;
+    [ThreadStatic] private static char[]? _appIdBuffer;
+
     internal static string ExePath(int processId)
     {
         var process = OpenProcess(0x1000, false, processId);
         if (process == IntPtr.Zero) return "";
         try
         {
-            var path = new StringBuilder(1024);
-            int length = path.Capacity;
-            return QueryFullProcessImageName(process, 0, path, ref length) ? path.ToString() : "";
+            var path = _pathBuffer ??= new char[1024];
+            int length = path.Length;
+            return QueryFullProcessImageName(process, 0, path, ref length) ? new string(path, 0, length) : "";
         }
         finally
         {
@@ -100,8 +103,8 @@ public static class RunningApps
         try
         {
             int length = 260;
-            var id = new StringBuilder(length);
-            return GetApplicationUserModelId(process, ref length, id) == 0 ? id.ToString() : null;
+            var id = _appIdBuffer ??= new char[length];
+            return GetApplicationUserModelId(process, ref length, id) == 0 && length > 0 && length <= id.Length ? new string(id, 0, length - 1) : null;
         }
         finally
         {
@@ -164,6 +167,6 @@ public static class RunningApps
     [DllImport("ole32.dll")] private static extern int PropVariantClear(ref PropVariant value);
     [DllImport("kernel32.dll")] private static extern IntPtr OpenProcess(int access, bool inherit, int processId);
     [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder path, ref int size);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern int GetApplicationUserModelId(IntPtr process, ref int length, StringBuilder id);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern bool QueryFullProcessImageName(IntPtr process, int flags, [Out] char[] path, ref int size);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern int GetApplicationUserModelId(IntPtr process, ref int length, [Out] char[] id);
 }

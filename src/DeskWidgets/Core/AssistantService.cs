@@ -17,6 +17,7 @@ public sealed class AssistantService : IDisposable
     private TimeSpan _sinceBreak;
     private TimeSpan _sinceWater;
     private bool _batteryWarned;
+    private readonly KeepAwakeSession _awake = new();
 
     public AssistantService(WidgetManager manager)
     {
@@ -25,14 +26,18 @@ public sealed class AssistantService : IDisposable
         _timer.Start();
     }
 
-    /// <summary>Ekranın ve bilgisayarın uykuya geçmesini engeller (uygulama kapanınca sona erer).</summary>
-    public bool KeepAwake { get; private set; }
+    /// <summary>Uyku, ekran kapanması ve ekran koruyucuyu geçici olarak engeller.</summary>
+    public bool KeepAwake => _awake.Enabled;
 
-    public void SetKeepAwake(bool enabled)
+    public bool SetKeepAwake(bool enabled)
     {
-        const uint continuous = 0x80000000, system = 0x1, display = 0x2;
-        SetThreadExecutionState(enabled ? continuous | system | display : continuous);
-        KeepAwake = enabled;
+        try { _awake.SetEnabled(enabled); return true; }
+        catch (Exception ex)
+        {
+            Logger.Error("Uyanık tut değiştirilemedi", ex);
+            ToastWindow.Show(L.T("Uyanık tut"), L.T("Uyanık tut değiştirilemedi. Windows ekran koruyucu ve güç ayarlarını kontrol et."));
+            return false;
+        }
     }
 
     public void AddReminder(DateTime when, string text)
@@ -57,7 +62,7 @@ public sealed class AssistantService : IDisposable
         foreach (var due in _manager.Settings.Reminders.Where(r => r.When <= DateTime.Now).ToList())
         {
             RemoveReminder(due);
-            ToastWindow.Show("⏰ Hatırlatma", $"{due.Text}  ({due.When:HH:mm})", sticky: true);
+            ToastWindow.Show(L.T("⏰ Hatırlatma"), L.F($"{due.Text}  ({due.When:HH:mm})"), sticky: true);
         }
 
         CountActiveTime(elapsed);
@@ -81,12 +86,12 @@ public sealed class AssistantService : IDisposable
         if (_manager.Settings.BreakReminder && _sinceBreak >= TimeSpan.FromMinutes(BreakMinutes))
         {
             _sinceBreak = TimeSpan.Zero;
-            ToastWindow.Show("Mola zamanı", $"{BreakMinutes} dakikadır ekran başındasın. Kalk, biraz uzağa bak.");
+            ToastWindow.Show(L.T("Mola zamanı"), L.F($"{BreakMinutes} dakikadır ekran başındasın. Kalk, biraz uzağa bak."));
         }
         if (_manager.Settings.WaterReminder && _sinceWater >= TimeSpan.FromMinutes(WaterMinutes))
         {
             _sinceWater = TimeSpan.Zero;
-            ToastWindow.Show("Su iç 💧", "Bir bardak su iyi gelir.");
+            ToastWindow.Show(L.T("Su iç 💧"), L.T("Bir bardak su iyi gelir."));
         }
     }
 
@@ -97,7 +102,7 @@ public sealed class AssistantService : IDisposable
         int percent = (int)Math.Round(power.BatteryLifePercent * 100);
         bool low = power.PowerLineStatus == Forms.PowerLineStatus.Offline && percent <= LowBatteryPercent;
 
-        if (low && !_batteryWarned) ToastWindow.Show("Pil azalıyor", $"%{percent} kaldı, şarj aletini tak.", sticky: true);
+        if (low && !_batteryWarned) ToastWindow.Show(L.T("Pil azalıyor"), L.F($"%{percent} kaldı, şarj aletini tak."), sticky: true);
         _batteryWarned = low;
     }
 
@@ -112,7 +117,8 @@ public sealed class AssistantService : IDisposable
     public void Dispose()
     {
         _timer.Stop();
-        if (KeepAwake) SetKeepAwake(false);
+        try { _awake.Dispose(); }
+        catch (Exception ex) { Logger.Error("Uyanık tut kapatılamadı", ex); }
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -123,5 +129,4 @@ public sealed class AssistantService : IDisposable
     }
 
     [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LastInputInfo info);
-    [DllImport("kernel32.dll")] private static extern uint SetThreadExecutionState(uint flags);
 }

@@ -8,7 +8,7 @@ namespace DeskWidgets.Core;
 
 internal sealed class UsageDetailsView : StackPanel
 {
-    private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
+    private static CultureInfo Tr => L.Culture;
     private readonly LimitRow _session = new("5 saatlik kullanım");
     private readonly LimitRow _week = new("Haftalık kullanım");
     private readonly TextBlock _status = Text("", 12);
@@ -20,7 +20,7 @@ internal sealed class UsageDetailsView : StackPanel
     {
         Width = 320;
         Margin = new Thickness(10);
-        var title = Text(name + " kullanımı", 17);
+        var title = Text(name + L.T(" kullanımı"), 17);
         title.FontWeight = FontWeights.SemiBold;
         title.Margin = new Thickness(0, 0, 0, 12);
         Children.Add(title);
@@ -34,14 +34,14 @@ internal sealed class UsageDetailsView : StackPanel
         _updated.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
         Children.Add(_status);
         Children.Add(_updated);
-        var automatic = Text(name == "Codex" ? "Otomatik güncelleme: yaklaşık 2 dakikada bir · arka planda CLI sorgusu." :
-            "Otomatik güncelleme: yaklaşık 3 dakikada bir · model isteği gönderilmez.", 11);
+        var automatic = Text(name == "Codex" ? L.T("Otomatik güncelleme: yaklaşık 2 dakikada bir · arka planda CLI sorgusu.") :
+            L.T("Otomatik güncelleme: yaklaşık 3 dakikada bir · model isteği gönderilmez."), 11);
         automatic.Margin = new Thickness(0, 6, 0, 0);
         automatic.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
         Children.Add(automatic);
         _refresh = new Button
         {
-            Content = "Şimdi yenile", Margin = new Thickness(0, 10, 0, 0),
+            Content = L.T("Şimdi yenile"), Margin = new Thickness(0, 10, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Left,
             Style = (Style)Application.Current.FindResource("PanelButton")
         };
@@ -55,29 +55,29 @@ internal sealed class UsageDetailsView : StackPanel
         _session.Update(snapshot?.Session, now);
         _week.Update(snapshot?.Week, now);
         _refresh.IsEnabled = !refreshing && retryAt is null;
-        _status.Text = refreshing ? "Güncelleniyor…" :
-            problem is null ? "Yüzdeler kullanılan kotayı gösterir." :
-            (snapshot is null ? "" : "Son bilinen değerler gösteriliyor. ") + problem;
-        _connection.Text = provider?.Label ?? (refreshing ? "Güncelleniyor…" : problem is null && snapshot is not null ? "Kullanım bilgisi alındı" : "Bağlantı durumu");
+        _status.Text = refreshing ? L.T("Güncelleniyor…") :
+            problem is null ? L.T("Yüzdeler kullanılan kotayı gösterir.") :
+            (snapshot is null ? "" : L.T("Son bilinen değerler gösteriliyor. ")) + problem;
+        _connection.Text = provider?.Label ?? (refreshing ? L.T("Güncelleniyor…") : problem is null && snapshot is not null ? L.T("Kullanım bilgisi alındı") : L.T("Bağlantı durumu"));
         if (provider is not null) _status.Text = provider.Detail;
         if (!refreshing && retryAt is { } retry)
-            _status.Text += $" Yeniden deneme {retry:HH:mm}.";
-        _updated.Text = snapshot is null ? "Henüz güncel veri alınamadı." :
-            "Son başarılı güncelleme " + snapshot.Updated.ToString("d MMMM HH:mm", Tr);
+            _status.Text += L.F($" Yeniden deneme {retry:HH:mm}.");
+        _updated.Text = snapshot is null ? L.T("Henüz güncel veri alınamadı.") :
+            L.T("Son başarılı güncelleme ") + snapshot.Updated.ToString("d MMMM HH:mm", Tr);
     }
 
     internal static string Countdown(DateTime resets, DateTime now)
     {
         var left = resets - now;
-        if (left <= TimeSpan.Zero) return "Yeni dönem bilgisi bekleniyor.";
-        if (left.TotalDays >= 1) return $"{(int)left.TotalDays} gün {left.Hours} saat kaldı";
-        if (left.TotalHours >= 1) return $"{(int)left.TotalHours} saat {left.Minutes} dk kaldı";
-        return $"{Math.Max(0, left.Minutes)} dk {left.Seconds} sn kaldı";
+        if (left <= TimeSpan.Zero) return L.T("Yeni dönem bilgisi bekleniyor.");
+        if (left.TotalDays >= 1) return L.F($"{(int)left.TotalDays} gün {left.Hours} saat kaldı");
+        if (left.TotalHours >= 1) return L.F($"{(int)left.TotalHours} saat {left.Minutes} dk kaldı");
+        return L.F($"{Math.Max(0, left.Minutes)} dk {left.Seconds} sn kaldı");
     }
 
     private static TextBlock Text(string text, double size)
     {
-        var label = new TextBlock { Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap };
+        var label = new TextBlock { Text = L.T(text), FontSize = size, TextWrapping = TextWrapping.Wrap };
         label.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
         return label;
     }
@@ -110,11 +110,11 @@ internal sealed class UsageDetailsView : StackPanel
         public void Update(LimitWindow? window, DateTime now)
         {
             bool current = window is not null && window.Resets > now;
-            _percent.Text = current ? $"%{window!.Percent:0}" : "—";
+            _percent.Text = current ? L.F($"%{window!.Percent:0}") : "—";
             _bar.Value = current ? Math.Clamp(window!.Percent, 0, 100) : 0;
             _reset.Text = current
-                ? "Yenilenir · " + window!.Resets.ToString("d MMMM dddd HH:mm", Tr)
-                : window is null ? "Bu dönem için güncel veri yok." : "Dönem sona erdi.";
+                ? L.T("Yenilenir · ") + window!.Resets.ToString("d MMMM dddd HH:mm", Tr)
+                : window is null ? L.T("Bu dönem için güncel veri yok.") : L.T("Dönem sona erdi.");
             _remaining.Text = current ? Countdown(window!.Resets, now) : "";
         }
     }

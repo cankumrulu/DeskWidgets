@@ -12,6 +12,8 @@ public sealed class WidgetManager
     private bool _fullscreenHidden;
 
     public AppSettings Settings { get; }
+    private readonly Action<AppSettings> _save;
+    internal WorkspaceService Workspaces { get; }
     public DeskWidgets.Tools.ClipboardHistoryService? ClipboardHistory { get; internal set; }
 
     /// <summary>Widget eklendi/kaldırıldı ya da genel ayar değişti.</summary>
@@ -30,9 +32,11 @@ public sealed class WidgetManager
 
     public WidgetManager() : this(SettingsStore.Load()) { }
 
-    internal WidgetManager(AppSettings settings)
+    internal WidgetManager(AppSettings settings, Action<AppSettings>? save = null)
     {
         Settings = settings;
+        _save = save ?? SettingsStore.Save;
+        Workspaces = new WorkspaceService(settings, Save);
         _fullscreenTimer.Tick += (_, _) => CheckFullscreen();
     }
 
@@ -415,7 +419,7 @@ public sealed class WidgetManager
         Changed?.Invoke();
     }
 
-    public void Save() => SettingsStore.Save(Settings);
+    public void Save() => _save(Settings);
 
     public void CloseAll()
     {

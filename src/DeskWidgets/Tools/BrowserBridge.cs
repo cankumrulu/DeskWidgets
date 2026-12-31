@@ -119,11 +119,12 @@ public static class BrowserBridge
         {
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return null;
             string? Text(string name) => root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String
                 // Satır sonu ve denetim karakterleri HTTP başlığına ya da dosya adına sızmasın.
                 ? new string(v.GetString()!.Where(c => !char.IsControl(c)).ToArray()).Trim()
                 : null;
-            if (Text("url") is not { } url || !Downloader.IsWebUrl(url)) return null;
+            if (Text("url") is not { } url || !Downloader.IsWebUrl(url) || VideoLinks.IsIncompleteVideoAddress(url)) return null;
             var format = Text("format") switch
             {
                 "best" => DownloadFormat.Best, "2160" => DownloadFormat.P2160, "1440" => DownloadFormat.P1440, "1080" => DownloadFormat.P1080, "720" => DownloadFormat.P720,

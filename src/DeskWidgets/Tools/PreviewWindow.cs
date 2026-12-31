@@ -68,12 +68,12 @@ public sealed class PreviewWindow : Window
         Topmost = true;
         SizeToContent = SizeToContent.WidthAndHeight;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        Title = "DeskWidgets önizleme";
+        Title = L.T("DeskWidgets önizleme");
 
         var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         titles.Children.Add(_name);
         titles.Children.Add(_meta);
-        var close = new Button { Content = "", ToolTip = "Kapat (Esc)", Width = 28, Height = 28, FontSize = 12, Style = (Style)Application.Current.FindResource("IconButton") };
+        var close = new Button { Content = "", ToolTip = L.T("Kapat (Esc)"), Width = 28, Height = 28, FontSize = 12, Style = (Style)Application.Current.FindResource("IconButton") };
         close.Click += (_, _) => Dismiss();
 
         var header = new Grid { Margin = new Thickness(0, 0, 0, 10) };
@@ -91,7 +91,7 @@ public sealed class PreviewWindow : Window
 
         var hint = new TextBlock
         {
-            Text = "Space / Esc: kapat   ·   ← →: önceki / sonraki   ·   Enter: aç",
+            Text = L.T("Space / Esc: kapat   ·   ← →: önceki / sonraki   ·   Enter: aç"),
             FontSize = 11, Opacity = 0.5, Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Center,
         };
         var column = new StackPanel { MaxWidth = 880 };
@@ -150,9 +150,9 @@ public sealed class PreviewWindow : Window
 
         _name.Text = Path.GetFileName(path.TrimEnd('\\')) is { Length: > 0 } n ? n : path;
         _meta.Text = "";
-        _counter.Text = _siblings.Count > 1 ? $"{index + 1} / {_siblings.Count}" : "";
+        _counter.Text = _siblings.Count > 1 ? L.F($"{index + 1} / {_siblings.Count}") : "";
         _icon.Source = ShellIcon.Get(path);
-        _body.Child = Message("Yükleniyor…");
+        _body.Child = Message(L.T("Yükleniyor…"));
 
         Data data;
         try
@@ -186,7 +186,7 @@ public sealed class PreviewWindow : Window
 
         var info = new FileInfo(path);
         var ext = info.Extension;
-        var data = new Data { Meta = $"{Describe(ext)}  ·  {Size(info.Length)}  ·  {info.LastWriteTime.ToString("d MMM yyyy HH:mm", CultureInfo.GetCultureInfo("tr-TR"))}" };
+        var data = new Data { Meta = $"{Describe(ext)}  ·  {Size(info.Length)}  ·  {info.LastWriteTime.ToString("d MMM yyyy HH:mm", L.Culture)}" };
 
         if (ImageTypes.Contains(ext) && ReadImage(path) is { } image)
         {
@@ -250,9 +250,9 @@ public sealed class PreviewWindow : Window
             list.Children.Add(row);
         }
         if (data.MoreRows > 0)
-            list.Children.Add(new TextBlock { Text = $"… ve {data.MoreRows} öğe daha", Opacity = 0.55, Margin = new Thickness(24, 6, 0, 0) });
+            list.Children.Add(new TextBlock { Text = L.F($"… ve {data.MoreRows} öğe daha"), Opacity = 0.55, Margin = new Thickness(24, 6, 0, 0) });
         if (list.Children.Count == 0)
-            list.Children.Add(new TextBlock { Text = "Bu klasör boş.", Opacity = 0.6 });
+            list.Children.Add(new TextBlock { Text = L.T("Bu klasör boş."), Opacity = 0.6 });
         return new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 540, Width = 520 };
     }
 

@@ -24,25 +24,15 @@ internal sealed class DockAppTracker
         var processes = new List<DockProcess>();
         using var current = Process.GetCurrentProcess();
         int session = current.SessionId;
-        foreach (var process in Process.GetProcesses())
+        foreach (var process in ProcessSnapshot.Read().Items)
         {
-            using (process)
-            {
-                try
-                {
-                    if (process.Id == Environment.ProcessId || process.SessionId != session) continue;
-                    bool named = names.Contains(process.ProcessName);
-                    if (!named && packageIds.Count == 0) continue;
-                    var appId = RunningApps.PackagedAppId(process.Id);
-                    if (!named && (appId is null || !packageIds.Contains(appId))) continue;
-                    var path = RunningApps.ExePath(process.Id);
-                    if (CanTrack(path)) processes.Add(new DockProcess(path, appId));
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
-                {
-                    // Süreç, pencere listesinin okunmasından sonra kapanmış olabilir.
-                }
-            }
+            if (process.Id == Environment.ProcessId || process.Session != session) continue;
+            bool named = names.Contains(process.Name);
+            if (!named && packageIds.Count == 0) continue;
+            var appId = RunningApps.PackagedAppId(process.Id);
+            if (!named && (appId is null || !packageIds.Contains(appId))) continue;
+            var path = RunningApps.ExePath(process.Id);
+            if (CanTrack(path)) processes.Add(new DockProcess(path, appId));
         }
         return Merge(windows, candidates, processes);
     }

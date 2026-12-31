@@ -103,6 +103,7 @@ public sealed class DownloadButton : IDisposable
         if (bar.Current.HasKeyboardFocus) return null; // Adres yazılırken gösterme.
         if (!bar.TryGetCurrentPattern(ValuePattern.Pattern, out var pattern)) return null;
         if (VideoLinks.Address(((ValuePattern)pattern).Current.Value) is not { } url || VideoLinks.IsProtected(url)) return null;
+        if (VideoLinks.IsIncompleteVideoAddress(url)) return null;
 
         if (!VideoLinks.IsVideoPage(url) && !await IsPlayingAsync(name)) return null;
         return new Found(url, bounds.Bottom, rect);
@@ -141,7 +142,7 @@ public sealed class DownloadButton : IDisposable
         }
         var folder = _manager.Settings.DownloadFolder is { Length: > 0 } chosen ? chosen
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-        DownloadWindow.Open(_manager, "");
+        DownloadWindow.Open(_manager, url);
         _ = Downloader.StartAsync(new DownloadJob { Url = url, Format = format, Folder = folder, Title = url, Subtitles = _manager.Settings.DownloadSubtitles });
     }
 
@@ -159,7 +160,7 @@ public sealed class DownloadButton : IDisposable
 
         public Overlay(Action<string, DownloadFormat> download, Action dismiss, Func<bool> getSubtitles, Action<bool> setSubtitles)
         {
-            Title = "DeskWidgets İndir";
+            Title = L.T("DeskWidgets İndir");
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
@@ -185,12 +186,12 @@ public sealed class DownloadButton : IDisposable
             var main = Add(bar, "⭳  İndir", () => Start(DownloadFormat.P1080));
             main.FontWeight = FontWeights.SemiBold;
             main.SetResourceReference(BackgroundProperty, "Accent");
-            Add(bar, "▾", () => _menu.Visibility = _menu.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible).ToolTip = "Kalite seç";
+            Add(bar, "▾", () => _menu.Visibility = _menu.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible).ToolTip = L.T("Kalite seç");
             Add(bar, "✕", () =>
             {
                 dismiss();
                 Hide();
-            }).ToolTip = "Bu sayfada gizle";
+            }).ToolTip = L.T("Bu sayfada gizle");
             Add(_menu, "En iyi kalite", () => Start(DownloadFormat.Best));
             Add(_menu, "4K (2160p)", () => Start(DownloadFormat.P2160));
             Add(_menu, "1440p", () => Start(DownloadFormat.P1440));
@@ -199,7 +200,7 @@ public sealed class DownloadButton : IDisposable
             Add(_menu, "480p", () => Start(DownloadFormat.P480));
             Add(_menu, "Yalnızca ses (MP3)", () => Start(DownloadFormat.Mp3));
             Add(_menu, "Yalnızca ses (M4A)", () => Start(DownloadFormat.M4a));
-            var subtitle = new CheckBox { Content = "Altyazı (TR/EN)", Foreground = Brushes.White, Margin = new Thickness(8, 6, 8, 4), Focusable = false };
+            var subtitle = new CheckBox { Content = L.T("Altyazı (TR/EN)"), Foreground = Brushes.White, Margin = new Thickness(8, 6, 8, 4), Focusable = false };
             subtitle.Click += (_, _) => setSubtitles(subtitle.IsChecked == true);
             _menu.Children.Add(subtitle);
             IsVisibleChanged += (_, _) => subtitle.IsChecked = getSubtitles();
@@ -252,6 +253,22 @@ public static class VideoLinks
     public static bool IsVideoPage(string url) => Video.IsMatch(url);
 
     public static bool IsProtected(string url) => Protected.IsMatch(url);
+
+    /// <summary>YouTube home/feed/playlist URLs are not a single selected video.</summary>
+    public static bool IsIncompleteVideoAddress(string text)
+    {
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri)) return false;
+        var host = uri.Host;
+        bool youtube = host.Equals("youtube.com", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase) ||
+            host.Equals("youtube-nocookie.com", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".youtube-nocookie.com", StringComparison.OrdinalIgnoreCase);
+        bool shortened = host.Equals("youtu.be", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".youtu.be", StringComparison.OrdinalIgnoreCase);
+        if (!youtube && !shortened) return false;
+        if (shortened) return !Regex.IsMatch(uri.AbsolutePath, @"^/[\w-]+/?$");
+        if (Regex.IsMatch(uri.AbsolutePath, @"^/(shorts|live|embed|v)/[\w-]+/?$", RegexOptions.IgnoreCase))
+            return uri.AbsolutePath.Contains("/videoseries", StringComparison.OrdinalIgnoreCase);
+        if (uri.AbsolutePath != "/watch") return true;
+        return !uri.Query.TrimStart('?').Split('&').Any(part => part.StartsWith("v=", StringComparison.Ordinal) && Regex.IsMatch(part[2..], @"^[\w-]+$"));
+    }
 
     /// <summary>Tarayıcılar "https://" kısmını göstermez; arama sözü ya da iç sayfaysa null.</summary>
     public static string? Address(string? text)

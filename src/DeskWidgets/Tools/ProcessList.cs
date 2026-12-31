@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using DeskWidgets.Core;
 using DeskWidgets.Docking;
 
 namespace DeskWidgets.Tools;
@@ -6,11 +7,26 @@ namespace DeskWidgets.Tools;
 /// <summary>Aynı programa ait süreçler tek satırda (ör. tarayıcının onlarca alt süreci).</summary>
 /// <param name="Io">Son okumadan beri saniyede okunan + yazılan bayt.</param>
 /// <param name="Cpu">Son okumadan beri işlemci yüzdesi (tüm çekirdeklere göre, 0–100).</param>
-public sealed record ProcessGroup(string Name, string Exe, int Count, long Memory, double Cpu, bool HasWindow, IReadOnlyList<int> Ids, double Io = 0, int Connections = 0);
+public sealed record ProcessGroup(string Name, string Exe, int Count, long Memory, double Cpu, bool HasWindow, IReadOnlyList<int> Ids, double Io = 0, int Connections = 0)
+{
+    public string? Hosts { get; init; }
+}
 
 /// <summary>Çalışan programları listeler: pencereli olanlar ve arka planda sessizce çalışanlar.</summary>
 public sealed class ProcessList
 {
+    internal IReadOnlyDictionary<int, ProcessSample> Samples { get; private set; } = new Dictionary<int, ProcessSample>();
+    internal long OwnMemory { get; private set; }
+    internal bool PrivateMemory { get; private set; }
+
+    internal static string? Hosts(string exe, IEnumerable<int> ids, IReadOnlyDictionary<int, ProcessSample> samples)
+    {
+        if (!Path.GetFileName(exe).Equals("msedgewebview2.exe", StringComparison.OrdinalIgnoreCase)) return null;
+        var owners = ids.GroupBy(id => ProcessSnapshot.WebViewOwner(id, samples) ?? "?", StringComparer.OrdinalIgnoreCase)
+            .Select(g => (Name: g.Key, Bytes: g.Sum(id => samples[id].Memory))).OrderByDescending(x => x.Bytes);
+        return string.Join(" · ", owners.Select(x => $"{x.Name} {Size(x.Bytes)}"));
+    }
+
     // Arka planda çalışsa da kullanıcının ilgilenmeyeceği altyapı/yardımcı süreçler.
     private static readonly HashSet<string> Infrastructure = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -76,47 +92,50 @@ public sealed class ProcessList
     public List<ProcessGroup> Read(DateTime? clock = null)
     {
         var now = clock ?? DateTime.Now;
-        int session = Process.GetCurrentProcess().SessionId;
+        using var current = Process.GetCurrentProcess();
+        int session = current.SessionId;
+        var snapshot = ProcessSnapshot.Read();
+        var samples = snapshot.Items.ToDictionary(p => p.Id);
+        long own = 0;
         var windowed = new HashSet<string>(RunningApps.Read().Select(a => a.ExePath).Where(p => p.Length > 0), StringComparer.OrdinalIgnoreCase);
         var connections = ProcessIo.Connections();
         var groups = new Dictionary<string, (List<int> Ids, long Memory, double Cpu, double Io, int Connections)>(StringComparer.OrdinalIgnoreCase);
         var seen = new HashSet<int>();
 
-        foreach (var process in Process.GetProcesses())
+        foreach (var process in snapshot.Items)
         {
-            using (process)
+            if (process.Session != session) continue;
+            var exe = RunningApps.ExePath(process.Id);
+            if (string.IsNullOrEmpty(exe)) continue;
+            if (exe.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase) ||
+                process.Name.Equals("msedgewebview2", StringComparison.OrdinalIgnoreCase) &&
+                ProcessSnapshot.WebViewOwner(process.Id, samples) == "DeskWidgets")
             {
-                try
-                {
-                    if (process.SessionId != session || process.Id == Environment.ProcessId) continue;
-                    var exe = process.MainModule?.FileName;
-                    // Kendi yardımcı süreçlerimiz de (görev çubuğu gözcüsü) kapatılacak program gibi listelenmez.
-                    if (string.IsNullOrEmpty(exe) || exe.StartsWith(WindowsDir, StringComparison.OrdinalIgnoreCase) || exe.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)) continue;
-
-                    double cpu = 0, io = 0;
-                    var bytes = ProcessIo.Bytes(process.Id);
-                    var total = process.TotalProcessorTime;
-                    seen.Add(process.Id);
-                    if (_previous.TryGetValue(process.Id, out var before) && now > before.At)
-                    {
-                        io = Math.Max(0, bytes - before.Io) / (now - before.At).TotalSeconds;
-                        cpu = 100 * (total - before.Total).TotalSeconds / (now - before.At).TotalSeconds / Environment.ProcessorCount;
-                    }
-                    _previous[process.Id] = (total, now, bytes);
-
-                    if (!groups.TryGetValue(exe, out var g)) g = (new List<int>(), 0, 0, 0, 0);
-                    g.Ids.Add(process.Id);
-                    groups[exe] = (g.Ids, g.Memory + process.WorkingSet64, g.Cpu + Math.Max(0, cpu), g.Io + io, g.Connections + connections.GetValueOrDefault(process.Id));
-                }
-                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
-                {
-                    // Erişilemeyen (yükseltilmiş ya da kapanmış) süreç: atla.
-                }
+                own += process.Memory;
+                continue;
             }
+            if (exe.StartsWith(WindowsDir, StringComparison.OrdinalIgnoreCase)) continue;
+            double cpu = 0, io = 0;
+            var bytes = ProcessIo.Bytes(process.Id);
+            var total = process.Cpu;
+            seen.Add(process.Id);
+            if (_previous.TryGetValue(process.Id, out var before) && now > before.At)
+            {
+                io = Math.Max(0, bytes - before.Io) / (now - before.At).TotalSeconds;
+                cpu = 100 * (total - before.Total).TotalSeconds / (now - before.At).TotalSeconds / Environment.ProcessorCount;
+            }
+            _previous[process.Id] = (total, now, bytes);
+
+            if (!groups.TryGetValue(exe, out var g)) g = (new List<int>(), 0, 0, 0, 0);
+            g.Ids.Add(process.Id);
+            groups[exe] = (g.Ids, g.Memory + process.Memory, g.Cpu + Math.Max(0, cpu), g.Io + io, g.Connections + connections.GetValueOrDefault(process.Id));
         }
+        Samples = samples;
+        OwnMemory = own;
+        PrivateMemory = snapshot.Private;
         foreach (var gone in _previous.Keys.Where(id => !seen.Contains(id)).ToList()) _previous.Remove(gone);
 
-        return groups.Select(g => new ProcessGroup(Name(g.Key), g.Key, g.Value.Ids.Count, g.Value.Memory, Math.Min(100, g.Value.Cpu), windowed.Contains(g.Key), g.Value.Ids, g.Value.Io, g.Value.Connections))
+        return groups.Select(g => new ProcessGroup(Name(g.Key), g.Key, g.Value.Ids.Count, g.Value.Memory, Math.Min(100, g.Value.Cpu), windowed.Contains(g.Key), g.Value.Ids, g.Value.Io, g.Value.Connections) { Hosts = Hosts(g.Key, g.Value.Ids, samples) })
             .OrderByDescending(g => g.Memory).ToList();
     }
 

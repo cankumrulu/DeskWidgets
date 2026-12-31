@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Buffers;
+using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -11,12 +13,78 @@ namespace DeskWidgets.Docking;
 /// <summary>Bir dosyanın ya da "shell:AppsFolder\…" uygulamasının büyük, saydam ikonu (Gezgin'in gösterdiği).</summary>
 public static class ShellIcon
 {
-    private static readonly ConcurrentDictionary<string, BitmapSource?> Cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, PackedIcon?> Warm = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, LinkedListNode<(string Name, BitmapSource? Icon)>> Cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly LinkedList<(string Name, BitmapSource? Icon)> Recent = new();
+    private static long _bytes;
+    private const int Budget = 12 * 1024 * 1024;
+
+    // Keep the exact premultiplied pixels, including transparent edges.
+    internal sealed record PackedIcon(int Width, int Height, byte[] Data)
+    {
+        internal static PackedIcon Pack(BitmapSource image)
+        {
+            int w = image.PixelWidth, h = image.PixelHeight, length = checked(w * h * 4);
+            var pixels = ArrayPool<byte>.Shared.Rent(length);
+            try
+            {
+                image.CopyPixels(pixels, w * 4, 0);
+                using var stream = new MemoryStream();
+                using (var zip = new DeflateStream(stream, CompressionLevel.Fastest, true))
+                    zip.Write(pixels, 0, length);
+                return new PackedIcon(w, h, stream.ToArray());
+            }
+            finally { ArrayPool<byte>.Shared.Return(pixels); }
+        }
+
+        internal BitmapSource Unpack()
+        {
+            int length = checked(Width * Height * 4);
+            var pixels = ArrayPool<byte>.Shared.Rent(length);
+            try
+            {
+                using var zip = new DeflateStream(new MemoryStream(Data, false), CompressionMode.Decompress);
+                zip.ReadExactly(pixels, 0, length);
+                var icon = BitmapSource.Create(Width, Height, 96, 96, PixelFormats.Pbgra32, null, pixels, Width * 4);
+                icon.Freeze();
+                return icon;
+            }
+            finally { ArrayPool<byte>.Shared.Return(pixels); }
+        }
+    }
+
+    private static long Cost(BitmapSource? image) => image == null ? 0 : 4L * image.PixelWidth * image.PixelHeight;
 
     public static BitmapSource? Get(string parsingName, bool fresh = false)
     {
-        // Geri Dönüşüm Kutusu gibi ikonu değişen öğeler yeniden okunur.
-        if (fresh || !Cache.TryGetValue(parsingName, out var icon)) Cache[parsingName] = icon = Load(parsingName);
+        lock (Cache)
+        {
+            if (!fresh && Cache.TryGetValue(parsingName, out var hit))
+            {
+                Recent.Remove(hit);
+                Recent.AddFirst(hit);
+                return hit.Value.Icon;
+            }
+        }
+        // Shell calls and decompression must not hold the UI cache lock.
+        if (fresh) Warm.TryRemove(parsingName, out _);
+        var icon = !fresh && Warm.TryGetValue(parsingName, out var packed) ? packed?.Unpack() : Load(parsingName);
+        lock (Cache)
+        {
+            if (Cache.Remove(parsingName, out var previous))
+            {
+                Recent.Remove(previous);
+                _bytes -= Cost(previous.Value.Icon);
+            }
+            Cache[parsingName] = Recent.AddFirst((parsingName, icon));
+            _bytes += Cost(icon);
+            while ((_bytes > Budget || Cache.Count > 512) && Recent.Last is { } last)
+            {
+                _bytes -= Cost(last.Value.Icon);
+                Cache.Remove(last.Value.Name);
+                Recent.RemoveLast();
+            }
+        }
         return icon;
     }
 
@@ -76,7 +144,7 @@ public static class ShellIcon
     /// İkonları arayüzü bekletmeden ayrı bir iş parçacığında okuyup önbelleğe alır (Kabuk çağrıları STA ister).
     /// <paramref name="ready"/> her ikon için o iş parçacığında çağrılır; ikonlar dondurulmuş olduğu için paylaşılabilir.
     /// </summary>
-    public static void LoadInBackground(IReadOnlyList<string> names, Action<string, BitmapSource?> ready)
+    public static void LoadInBackground(IReadOnlyList<string> names, Action<string, BitmapSource?> ready, bool warmOnly = false)
     {
         var thread = new Thread(() =>
         {
@@ -84,7 +152,12 @@ public static class ShellIcon
             {
                 try
                 {
-                    ready(name, Get(name));
+                    if (warmOnly)
+                    {
+                        if (!Warm.ContainsKey(name))
+                            Warm.TryAdd(name, Load(name) is { } icon ? PackedIcon.Pack(icon) : null);
+                    }
+                    else ready(name, Get(name));
                 }
                 catch (Exception ex)
                 {
@@ -162,8 +235,7 @@ public static class ShellIcon
             int width = source.PixelWidth, height = source.PixelHeight;
             var pixels = new byte[width * height * 4];
             source.CopyPixels(pixels, width * 4, 0);
-            var bitmap = Normalize(BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, pixels, width * 4),
-                pixels, Content(pixels, width, height, out _));
+            var bitmap = Normalize(width, height, pixels, Content(pixels, width, height, out _));
             bitmap.Freeze();
             return bitmap;
         }
@@ -200,6 +272,7 @@ public static class ShellIcon
         if (SHCreateItemFromParsingName(parsingName, IntPtr.Zero, ref iid, out var factory) != 0) return null;
 
         var handle = IntPtr.Zero;
+        byte[]? pixels = null;
         try
         {
             const int biggerSizeOk = 0x1, iconOnly = 0x4;
@@ -209,7 +282,7 @@ public static class ShellIcon
             if (GetObject(handle, Marshal.SizeOf<DibSection>(), out var dib) == 0 || dib.Bits == IntPtr.Zero || dib.BitsPixel != 32)
                 return null;
             int width = dib.Width, height = dib.Height, stride = width * 4;
-            var pixels = new byte[stride * height];
+            pixels = ArrayPool<byte>.Shared.Rent(checked(stride * height));
             bool bottomUp = dib.HeaderHeight > 0;
             for (int row = 0; row < height; row++)
                 Marshal.Copy(dib.Bits + (bottomUp ? height - 1 - row : row) * stride, pixels, row * stride, stride);
@@ -219,12 +292,13 @@ public static class ShellIcon
             // daha küçük boyut istemek ikonun kendisini verir.
             if (framed && size > 48) return Load(parsingName, 48);
 
-            var bitmap = Normalize(BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, pixels, stride), pixels, content);
+            var bitmap = Normalize(width, height, pixels, content);
             bitmap.Freeze();
             return bitmap;
         }
         finally
         {
+            if (pixels != null) ArrayPool<byte>.Shared.Return(pixels);
             if (handle != IntPtr.Zero) DeleteObject(handle);
             Marshal.ReleaseComObject(factory);
         }
@@ -262,19 +336,25 @@ public static class ShellIcon
     /// İkonların kenar boşlukları birbirinden çok farklı; hepsi Dock'ta aynı büyüklükte görünsün diye
     /// saydam kenarlar kırpılır ve dolu kısım kare bir alana ortalanır.
     /// </summary>
-    private static BitmapSource Normalize(BitmapSource source, byte[] pixels, Int32Rect area)
+    private static BitmapSource Normalize(int width, int height, byte[] pixels, Int32Rect area)
     {
-        if (area.Width == 0) return source;
-        int width = source.PixelWidth, left = area.X, top = area.Y;
+        if (area.Width == 0) return BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, pixels, width * 4);
+        int left = area.X, top = area.Y;
 
         int contentWidth = area.Width, contentHeight = area.Height;
         int content = Math.Max(contentWidth, contentHeight);
         int side = content + 2 * Math.Max(1, content / 32);
-        var square = new byte[side * side * 4];
-        int offsetX = (side - contentWidth) / 2, offsetY = (side - contentHeight) / 2;
-        for (int y = 0; y < contentHeight; y++)
-            Buffer.BlockCopy(pixels, ((top + y) * width + left) * 4, square, ((offsetY + y) * side + offsetX) * 4, contentWidth * 4);
-        return BitmapSource.Create(side, side, 96, 96, PixelFormats.Pbgra32, null, square, side * 4);
+        int length = checked(side * side * 4);
+        var square = ArrayPool<byte>.Shared.Rent(length);
+        try
+        {
+            Array.Clear(square, 0, length);
+            int offsetX = (side - contentWidth) / 2, offsetY = (side - contentHeight) / 2;
+            for (int y = 0; y < contentHeight; y++)
+                Buffer.BlockCopy(pixels, ((top + y) * width + left) * 4, square, ((offsetY + y) * side + offsetX) * 4, contentWidth * 4);
+            return BitmapSource.Create(side, side, 96, 96, PixelFormats.Pbgra32, null, square, side * 4);
+        }
+        finally { ArrayPool<byte>.Shared.Return(square); }
     }
 
     [StructLayout(LayoutKind.Sequential)]

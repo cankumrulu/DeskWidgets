@@ -131,7 +131,7 @@ internal sealed class OnboardingController
         if (_practice is null) OpenPractice(stage);
         _practice?.Activate();
         if (_practice is CommandWindow command) command.FocusQuery();
-        Pass("Kısayol çalıştı");
+        Pass(L.T("Kısayol çalıştı"));
         return true;
     }
 
@@ -181,15 +181,15 @@ internal sealed class OnboardingController
                         }));
                 if (step.Stage == OnboardingStage.Screen)
                 {
-                    AddShortcut(details, "Ekran görüntüsü", Shortcuts.Capture);
-                    AddShortcut(details, "Yazıyı oku (OCR)", Shortcuts.Ocr);
-                    AddShortcut(details, "Pencereyi sabitle", Shortcuts.Pin);
+                    AddShortcut(details, L.T("Ekran görüntüsü"), Shortcuts.Capture);
+                    AddShortcut(details, L.T("Yazıyı oku (OCR)"), Shortcuts.Ocr);
+                    AddShortcut(details, L.T("Pencereyi sabitle"), Shortcuts.Pin);
                 }
-                if (step.Stage == OnboardingStage.Files) AddKeys(details, "Dosya önizleme (Explorer’da)", "Space");
+                if (step.Stage == OnboardingStage.Files) AddKeys(details, L.T("Dosya önizleme (Explorer’da)"), "Space");
                 break;
             case OnboardingStage.Widgets:
-                _targets = new[] { new OnboardingTarget("widget", "Masaüstündeki widget · sağ tıkla") };
-                details.Children.Add(OnboardingDemos.Widget(() => Pass("Widget’ı taşıdın")));
+                _targets = new[] { new OnboardingTarget("widget", L.T("Masaüstündeki widget · sağ tıkla")) };
+                details.Children.Add(OnboardingDemos.Widget(() => Pass(L.T("Widget’ı taşıdın"))));
                 break;
             case OnboardingStage.Island:
                 foreach (var (id, name) in Tabs)
@@ -215,7 +215,7 @@ internal sealed class OnboardingController
                 break;
             case OnboardingStage.Clipboard:
             case OnboardingStage.Shelf:
-                actions.Add(OnboardingTooltip.ActionButton("Alıştırmayı aç", () => TryShortcut(step.Stage)));
+                actions.Add(OnboardingTooltip.ActionButton(L.T("Alıştırmayı aç"), () => TryShortcut(step.Stage)));
                 break;
             case OnboardingStage.Appearance:
                 foreach (var name in AppearanceSections)
@@ -225,7 +225,7 @@ internal sealed class OnboardingController
             case OnboardingStage.Complete:
                 foreach (var id in new[] { Shortcuts.Start, Shortcuts.Panel, Shortcuts.Command, Shortcuts.Clipboard, Shortcuts.Shelf, Shortcuts.Capture })
                     AddShortcut(details, Shortcuts.All.First(s => s.Id == id).Name, id);
-                Pass($"{OnboardingStep.All.Count} adımlık tur tamamlandı");
+                Pass(L.F($"{OnboardingStep.All.Count} adımlık tur tamamlandı"));
                 break;
         }
         details.Children.Add(_status);
@@ -289,7 +289,7 @@ internal sealed class OnboardingController
             island.OnboardingTabSelected += id =>
             {
                 if (_seenTabs.Add(id) && _seenTabs.Count == Tabs.Length) PassAndAdvance("Yedi sekmeyi keşfettin");
-                else Pass("Sekme açıldı");
+                else Pass(L.T("Sekme açıldı"));
                 GuideIsland(island, id);
             };
         }
@@ -369,13 +369,13 @@ internal sealed class OnboardingController
         var present = _targets.Select(target => (Target: target, Bounds: OnboardingTargetResolver.Resolve(target.Key)))
             .Where(target => target.Bounds is not null).ToArray();
         if (present.Length == 0 && _state.Step.Stage == OnboardingStage.Bar && OnboardingTargetResolver.Resolve("bar") is { } bar)
-            present = new[] { (new OnboardingTarget("bar", "DeskWidgets üst çubuğu"), (Rect?)bar) };
+            present = new[] { (new OnboardingTarget("bar", L.T("DeskWidgets üst çubuğu")), (Rect?)bar) };
         if (present.Length == 0 && _state.Step.Stage == OnboardingStage.Tray && OnboardingTargetResolver.Resolve("bar:menu") is { } menu)
-            present = new[] { (new OnboardingTarget("bar:menu", "Görev çubuğu gizli: komutlar bu menüde"), (Rect?)menu) };
+            present = new[] { (new OnboardingTarget("bar:menu", L.T("Görev çubuğu gizli: komutlar bu menüde")), (Rect?)menu) };
         if (present.Length == 0)
         {
             CloseSpotlight();
-            if (_status.Text.Length == 0) _status.Text = "Hedef şu anda görünmüyor · İleri ile devam edebilirsin.";
+            if (_status.Text.Length == 0) _status.Text = L.T("Hedef şu anda görünmüyor · İleri ile devam edebilirsin.");
             PlaceCard();
             return;
         }

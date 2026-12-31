@@ -71,8 +71,8 @@ public sealed partial class StartPanel
     {
         var panel = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
         panel.Children.Add(Header(group.Label,
-            Link("Adını değiştir", () => Rename(group)),
-            Link("‹  Geri", () => { _group = null; Render(); })));
+            Link(L.T("Adını değiştir"), () => Rename(group)),
+            Link(L.T("‹  Geri"), () => { _group = null; Render(); })));
         var grid = new WrapPanel();
         foreach (var child in group.Children!) grid.Children.Add(Tile(child));
         _first = grid.Children.Count > 0 ? grid.Children[0] : null;
@@ -91,7 +91,7 @@ public sealed partial class StartPanel
     private void Rename(DockItem item)
     {
         string? name = null;
-        Pick(() => (name = InputDialog.Show(this, "Başlat", "Yeni ad:", item.Label)) is not null);
+        Pick(() => (name = InputDialog.Show(this, L.T("Başlat"), L.T("Yeni ad:"), item.Label)) is not null);
         if (string.IsNullOrWhiteSpace(name)) return;
         ChangePins(pins =>
         {
@@ -157,13 +157,13 @@ public sealed partial class StartPanel
             }));
         if (top && !group)
         {
-            var into = new MenuItem { Header = "Gruba ekle" };
+            var into = new MenuItem { Header = L.T("Gruba ekle") };
             foreach (var other in pins.Where(p => p.Children is not null))
                 Add(into, other.Label, () => ChangePins(list => AddToGroup(list, item, other.Id)));
             Add(into, "Yeni grup…", () =>
             {
                 string? name = null;
-                Pick(() => (name = InputDialog.Show(this, "Başlat", "Grubun adı:", "Grup")) is not null);
+                Pick(() => (name = InputDialog.Show(this, L.T("Başlat"), L.T("Grubun adı:"), "Grup")) is not null);
                 if (!string.IsNullOrWhiteSpace(name))
                     ChangePins(list => AddToGroup(list, item, "group:" + Guid.NewGuid().ToString("N"), name.Trim()));
             });
@@ -202,7 +202,7 @@ public sealed partial class StartPanel
 
         var program = TargetOf(app?.Id ?? id);
         if (program is not null && !program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) program = null;
-        menu.Items.Add(new MenuItem { Header = "Son açılanlar", IsEnabled = false });
+        menu.Items.Add(new MenuItem { Header = L.T("Son açılanlar"), IsEnabled = false });
         foreach (var path in files)
         {
             var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
@@ -225,7 +225,7 @@ public sealed partial class StartPanel
         var menu = Menu(item);
         menu.Opened += (_, _) =>
         {
-            var hide = new MenuItem { Header = "Bu listeden kaldır" };
+            var hide = new MenuItem { Header = L.T("Bu listeden kaldır") };
             hide.Click += (_, _) =>
             {
                 (_manager!.Settings.StartHidden ??= new()).Add(item.Id);
@@ -244,7 +244,7 @@ public sealed partial class StartPanel
     private FrameworkElement AllApps()
     {
         var panel = new DockPanel { Margin = new Thickness(0, 0, 12, 0) };
-        var header = Header("Tüm uygulamalar", Link("‹  Geri", () => { _allApps = false; Render(); }));
+        var header = Header("Tüm uygulamalar", Link(L.T("‹  Geri"), () => { _allApps = false; Render(); }));
         DockPanel.SetDock(header, Dock.Top);
         panel.Children.Add(header);
 
@@ -287,7 +287,7 @@ public sealed partial class StartPanel
         var added = RecentApps.Get(_apps, 3);
         if (added.Count > 0)
         {
-            list.Children.Add(Heading("Son eklenenler", new Thickness(6, 4, 0, 2)));
+            list.Children.Add(Heading(L.T("Son eklenenler"), new Thickness(6, 4, 0, 2)));
             foreach (var app in added) Entry(app);
         }
 
@@ -299,13 +299,13 @@ public sealed partial class StartPanel
             {
                 var letter = Link(current = first, Jump);
                 letter.HorizontalAlignment = HorizontalAlignment.Left;
-                letter.ToolTip = "Harfe atla";
+                letter.ToolTip = L.T("Harfe atla");
                 list.Children.Add(letter);
                 letters.TryAdd(first, letter);
             }
             Entry(app);
         }
-        if (_apps.Count == 0) list.Children.Add(Hint("Uygulamalar okunuyor…"));
+        if (_apps.Count == 0) list.Children.Add(Hint(L.T("Uygulamalar okunuyor…")));
         panel.Children.Add(scroll);
         // Yüzlerce ikon arayüzde okunursa panel takılır; arka planda okunup geldikçe yerine konur.
         if (waiting.Count > 0)
@@ -350,7 +350,7 @@ public sealed partial class StartPanel
         var who = new StackPanel { Orientation = Orientation.Horizontal };
         who.Children.Add(avatar);
         who.Children.Add(new TextBlock { Text = Environment.UserName, VerticalAlignment = VerticalAlignment.Center, FontSize = 13 });
-        var account = new Button { Content = who, Style = FlatStyle, Padding = new Thickness(4, 3, 10, 3), Margin = new Thickness(0, 0, 8, 0), ToolTip = "Hesap" };
+        var account = new Button { Content = who, Style = FlatStyle, Padding = new Thickness(4, 3, 10, 3), Margin = new Thickness(0, 0, 8, 0), ToolTip = L.T("Hesap") };
         account.ContextMenu = Popup(
             ("Hesap ayarları", () => Run(() => Start("ms-settings:yourinfo"))),
             ("Kilitle", () => Run(() => LockWorkStation())),

@@ -35,15 +35,16 @@ internal sealed record UsageProviderStatus(UsageConnection Connection, string La
             UsageConnection.Waiting => "Henüz güncel limit bilgisi alınamadı.",
             _ => problem ?? "CLI oturumunu ve internet bağlantısını kontrol et."
         };
-        if (current && state is not UsageConnection.Ready) detail = "Son bilinen değerler gösteriliyor. " + detail;
-        return new(state, label, detail, current, retryAt > now ? retryAt : null, refreshing);
+        detail = L.T(detail);
+        if (current && state is not UsageConnection.Ready) detail = L.T("Son bilinen değerler gösteriliyor. ") + detail;
+        return new(state, L.T(label), detail, current, retryAt > now ? retryAt : null, refreshing);
     }
 
     public string BarText(string name, RateLimitSnapshot? snapshot, DateTime now, bool compact)
     {
         var values = new List<string>();
-        if (snapshot?.Session is { } session && session.Resets > now) values.Add($"%{session.Percent:0}");
-        if (snapshot?.Week is { } week && week.Resets > now && (!compact || values.Count == 0)) values.Add($"hafta %{week.Percent:0}");
+        if (snapshot?.Session is { } session && session.Resets > now) values.Add(L.F($"%{session.Percent:0}"));
+        if (snapshot?.Week is { } week && week.Resets > now && (!compact || values.Count == 0)) values.Add(L.F($"hafta %{week.Percent:0}"));
         string state = Connection switch
         {
             UsageConnection.Ready => "", UsageConnection.Updating => compact ? "↻" : "yenileniyor",
@@ -51,6 +52,6 @@ internal sealed record UsageProviderStatus(UsageConnection Connection, string La
             UsageConnection.RateLimited => "bekle", UsageConnection.Offline => "bağlantı yok",
             UsageConnection.Stale => "eski veri", UsageConnection.Unavailable => "veri yok", _ => "bekleniyor"
         };
-        return name + (values.Count == 0 ? "" : " " + string.Join(" · ", values)) + (state.Length == 0 ? "" : " · " + state);
+        return name + (values.Count == 0 ? "" : " " + string.Join(" · ", values)) + (state.Length == 0 ? "" : " · " + L.T(state));
     }
 }

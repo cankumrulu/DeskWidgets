@@ -7,7 +7,7 @@ namespace DeskWidgets.Widgets.Clock;
 
 public partial class ClockWidget : WidgetBase
 {
-    private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
+    private static CultureInfo Tr => L.Culture;
     private readonly DispatcherTimer _timer = new();
 
     public ClockWidget()
@@ -36,7 +36,7 @@ public partial class ClockWidget : WidgetBase
 
     public override IEnumerable<MenuItem> GetMenuItems()
     {
-        var seconds = new MenuItem { Header = "Saniyeleri göster", IsCheckable = true, IsChecked = ShowSeconds };
+        var seconds = new MenuItem { Header = L.T("Saniyeleri göster"), IsCheckable = true, IsChecked = ShowSeconds };
         seconds.Click += (_, _) =>
         {
             SetBool("showSeconds", seconds.IsChecked);

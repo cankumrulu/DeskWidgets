@@ -5,7 +5,10 @@ using System.Windows.Input;
 
 namespace DeskWidgets.Core;
 
-public sealed record ShortcutInfo(string Id, string Name, string Default);
+public sealed record ShortcutInfo(string Id, string NameText, string Default)
+{
+    public string Name => L.T(NameText);
+}
 
 /// <summary>
 /// Kullanıcının değiştirebildiği genel kısayollar. Ayarlarda yalnızca varsayılandan farklı olanlar tutulur;

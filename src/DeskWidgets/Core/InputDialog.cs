@@ -83,7 +83,7 @@ public static class Dialogs
         {
             var button = new Button
             {
-                Content = text,
+                Content = L.T(text),
                 Style = (Style)Application.Current.FindResource("PanelButton"),
                 MinWidth = 92, Margin = new Thickness(8, 0, 0, 0),
                 Tag = accent ? "selected" : null, // Vurgu renkli çerçeve: Enter'ın bastığı düğme.

@@ -66,11 +66,16 @@ public static class Downloader
     /// <summary>İndirmeyi listeye ekleyip çalıştırır; bitince haber verir. Arayüz iş parçacığından çağrılır.</summary>
     public static async Task StartAsync(DownloadJob job)
     {
+        if (FindActive(job) is not null) { job.Cancel.Dispose(); return; }
         Jobs.Insert(0, job);
         Added?.Invoke(job);
         await RunAsync(job);
-        if (!job.Failed) ToastWindow.Show("İndirme bitti", Path.GetFileName(job.File) ?? "");
+        if (!job.Failed) ToastWindow.Show(L.T("İndirme bitti"), Path.GetFileName(job.File) ?? "");
     }
+
+    public static DownloadJob? FindActive(DownloadJob request) => Jobs.FirstOrDefault(job => !job.Finished &&
+        job.Format == request.Format && job.Subtitles == request.Subtitles &&
+        string.Equals(job.Folder, request.Folder, StringComparison.OrdinalIgnoreCase) && job.Url == request.Url);
 
     public static bool ToolsReady => Packages.All(p => p.Files.All(f => File.Exists(Path.Combine(ToolsFolder, f))));
 
@@ -79,25 +84,26 @@ public static class Downloader
 
     // ---- Araçlar ----
 
-    public static async Task InstallAsync(IProgress<(string Text, double Percent)> progress, CancellationToken cancel)
+    public static async Task InstallAsync(IProgress<(string Text, double Percent)> progress, CancellationToken cancel, bool ffmpegOnly=false)
     {
         Directory.CreateDirectory(ToolsFolder);
         foreach (var package in Packages)
         {
+            if (ffmpegOnly && package.Name!="FFmpeg") continue;
             if (package.Files.All(f => File.Exists(Path.Combine(ToolsFolder, f)))) continue;
             var fileName = package.Url[(package.Url.LastIndexOf('/') + 1)..];
             var part = Path.Combine(ToolsFolder, fileName + ".part");
             try
             {
                 var expected = Checksum(await Http.GetStringAsync(package.Sums, cancel), fileName)
-                               ?? throw new InvalidDataException($"{package.Name} için sağlama toplamı bulunamadı.");
+                               ?? throw new InvalidDataException(L.F($"{package.Name} için sağlama toplamı bulunamadı."));
                 await FetchAsync(package.Url, part, p => progress.Report(($"{package.Name} indiriliyor", p)), cancel);
                 progress.Report(($"{package.Name} doğrulanıyor", 100));
                 await using (var stream = File.OpenRead(part))
                 {
                     var actual = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancel));
                     if (!actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidDataException($"{package.Name} indirmesi bozuk: sağlama toplamı tutmadı.");
+                        throw new InvalidDataException(L.F($"{package.Name} indirmesi bozuk: sağlama toplamı tutmadı."));
                 }
                 if (!fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                 {
@@ -108,7 +114,7 @@ public static class Downloader
                 foreach (var wanted in package.Files)
                 {
                     var entry = zip.Entries.FirstOrDefault(e => e.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase))
-                                ?? throw new InvalidDataException($"{package.Name} arşivinde {wanted} yok.");
+                                ?? throw new InvalidDataException(L.F($"{package.Name} arşivinde {wanted} yok."));
                     var temp = Path.Combine(ToolsFolder, wanted + ".tmp");
                     entry.ExtractToFile(temp, overwrite: true);
                     File.Move(temp, Path.Combine(ToolsFolder, wanted), overwrite: true);
@@ -224,6 +230,12 @@ public static class Downloader
 
     public static async Task RunAsync(DownloadJob job)
     {
+        if (VideoLinks.IsIncompleteVideoAddress(job.Url))
+        {
+            job.Failed = job.Finished = true;
+            job.Status = L.T("Tam video bağlantısı gerekli. Ana sayfa yerine videonun kendi bağlantısını kullan.");
+            job.Notify(); return;
+        }
         var cancel = job.Cancel.Token;
         // Parçalar ayrı bir klasörde birikir; yalnızca biten dosya hedefe taşınır.
         var staging = Path.Combine(ToolsFolder, "gecici", Guid.NewGuid().ToString("N"));

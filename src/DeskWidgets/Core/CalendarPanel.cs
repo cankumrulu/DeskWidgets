@@ -12,8 +12,8 @@ namespace DeskWidgets.Core;
 /// <summary>Üst çubuktaki saate basınca açılan takvim: ay görünümü, günün hatırlatıcıları ve hızlı ekleme.</summary>
 public sealed class CalendarPanel
 {
-    private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
-    private static readonly string[] DayNames = { "Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz" };
+    private static CultureInfo Tr => L.Culture;
+    private static string[] DayNames => L.Language == "en" ? new[] { "Mo", "Tu", "We", "Th", "Fr", "Sa", "Su" } : new[] { "Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz" };
 
     private readonly WidgetManager _manager;
     private readonly AssistantService _assistant;
@@ -57,18 +57,18 @@ public sealed class CalendarPanel
         var row = new WrapPanel { Orientation = Orientation.Horizontal };
         if (!CalendarFeed.Connected)
         {
-            var connect = LinkButton("Takvim bağla (Google / Outlook ICS)…", "Gizli ICS adresini yapıştır; olaylar burada ve üst çubukta görünür", ConnectFeed);
+            var connect = LinkButton(L.T("Takvim bağla (Google / Outlook ICS)…"), L.T("Gizli ICS adresini yapıştır; olaylar burada ve üst çubukta görünür"), ConnectFeed);
             row.Children.Add(connect);
         }
         else
         {
             string when = CalendarFeed.Updated is { } u ? $"Takvim bağlı · {u:HH:mm} güncellendi" : CalendarFeed.Problem is null ? "Takvim bağlı · indiriliyor…" : "Takvim bağlı";
             row.Children.Add(new TextBlock { Text = when, FontSize = 11, Opacity = 0.65, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 10, 4) });
-            row.Children.Add(LinkButton("Yenile", "Şimdi indir", () => _ = CalendarFeed.RefreshAsync()));
-            row.Children.Add(LinkButton("Takvim ekle", "Bir takvim daha bağla", ConnectFeed));
+            row.Children.Add(LinkButton(L.T("Yenile"), L.T("Şimdi indir"), () => _ = CalendarFeed.RefreshAsync()));
+            row.Children.Add(LinkButton(L.T("Takvim ekle"), L.T("Bir takvim daha bağla"), ConnectFeed));
             var calendars = CalendarFeed.Calendars;
             Button? remove = null;
-            remove = LinkButton("Kaldır", "Bağlantıyı ve indirilen olayları sil", () =>
+            remove = LinkButton(L.T("Kaldır"), L.T("Bağlantıyı ve indirilen olayları sil"), () =>
             {
                 if (calendars.Count == 1)
                 {
@@ -88,9 +88,9 @@ public sealed class CalendarPanel
             row.Children.Add(remove);
         }
         if (!CalendarFeed.HolidaysShown)
-            row.Children.Add(LinkButton("Resmi tatilleri göster", "Google'ın herkese açık Türkiye tatil takvimini ekler; \"Kaldır\" ile çıkar", () =>
+            row.Children.Add(LinkButton(L.T("Resmi tatilleri göster"), L.T("Google'ın herkese açık Türkiye tatil takvimini ekler; \"Kaldır\" ile çıkar"), () =>
             {
-                _status.Text = CalendarFeed.Connect(CalendarFeed.HolidayUrl) ?? "Resmi tatiller ekleniyor…";
+                _status.Text = CalendarFeed.Connect(CalendarFeed.HolidayUrl) ?? L.T("Resmi tatiller ekleniyor…");
                 Rebuild();
             }));
         box.Children.Add(row);
@@ -101,11 +101,11 @@ public sealed class CalendarPanel
 
     private void ConnectFeed()
     {
-        string? text = InputDialog.Show(null, "Takvim bağla",
-            "Google Takvim: Ayarlar > takvimin ayarları > \"iCal biçimindeki gizli adres\".\nOutlook: Takvimi yayınla > ICS bağlantısı.\nAdres gizlidir; yalnızca bu bilgisayarda saklanır.", "");
+        string? text = InputDialog.Show(null, L.T("Takvim bağla"),
+            L.T("Google Takvim: Ayarlar > takvimin ayarları > \"iCal biçimindeki gizli adres\".\nOutlook: Takvimi yayınla > ICS bağlantısı.\nAdres gizlidir; yalnızca bu bilgisayarda saklanır."), "");
         if (string.IsNullOrWhiteSpace(text)) return; // Boş bırakmak bağlı takvimlere dokunmaz.
         if (CalendarFeed.Connect(text) is { } error) _status.Text = error;
-        else _status.Text = "Bağlandı, takvim indiriliyor…";
+        else _status.Text = L.T("Bağlandı, takvim indiriliyor…");
         Rebuild();
     }
 
@@ -130,7 +130,7 @@ public sealed class CalendarPanel
         info.Children.Add(weekday);
         info.Children.Add(new TextBlock
         {
-            Text = $"{now.ToString("MMMM yyyy", Tr)}  ·  Hafta {ISOWeek.GetWeekOfYear(now)}  ·  {now:HH:mm}",
+            Text = L.F($"{now.ToString("MMMM yyyy", Tr)}  ·  Hafta {ISOWeek.GetWeekOfYear(now)}  ·  {now:HH:mm}"),
             FontSize = 12, Opacity = 0.75,
         });
         Grid.SetColumn(info, 1);
@@ -148,12 +148,12 @@ public sealed class CalendarPanel
         var title = new TextBlock { Text = _month.ToString("MMMM yyyy", Tr), FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         // Ay başlığına basınca bugüne dön.
         title.Cursor = Cursors.Hand;
-        title.ToolTip = "Bugüne dön";
+        title.ToolTip = L.T("Bugüne dön");
         title.MouseLeftButtonUp += (_, _) => Go(DateTime.Today);
         Grid.SetColumn(title, 1);
 
-        var previous = NavButton("", "Önceki ay", () => Go(_month.AddMonths(-1), keepDay: false));
-        var next = NavButton("", "Sonraki ay", () => Go(_month.AddMonths(1), keepDay: false));
+        var previous = NavButton("", L.T("Önceki ay"), () => Go(_month.AddMonths(-1), keepDay: false));
+        var next = NavButton("", L.T("Sonraki ay"), () => Go(_month.AddMonths(1), keepDay: false));
         Grid.SetColumn(next, 2);
         grid.Children.Add(previous);
         grid.Children.Add(title);
@@ -222,16 +222,16 @@ public sealed class CalendarPanel
     private FrameworkElement DayList()
     {
         var box = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-        string label = _selected == DateTime.Today ? "Bugün"
-            : _selected == DateTime.Today.AddDays(1) ? "Yarın"
-            : _selected == DateTime.Today.AddDays(-1) ? "Dün"
+        string label = _selected == DateTime.Today ? L.T("Bugün")
+            : _selected == DateTime.Today.AddDays(1) ? L.T("Yarın")
+            : _selected == DateTime.Today.AddDays(-1) ? L.T("Dün")
             : _selected.ToString("d MMMM dddd", Tr);
         box.Children.Add(new TextBlock { Text = label, FontSize = 11, Opacity = 0.65, Margin = new Thickness(6, 0, 0, 3) });
 
         var items = _manager.Settings.Reminders.Where(r => r.When.Date == _selected).OrderBy(r => r.When).ToList();
         var events = CalendarFeed.On(_selected).ToList();
         if (items.Count == 0 && events.Count == 0)
-            box.Children.Add(new TextBlock { Text = CalendarFeed.Connected ? "Bu gün için hatırlatıcı ya da etkinlik yok." : "Bu gün için hatırlatıcı yok.", FontSize = 12, Opacity = 0.5, Margin = new Thickness(6, 2, 6, 2) });
+            box.Children.Add(new TextBlock { Text = CalendarFeed.Connected ? L.T("Bu gün için hatırlatıcı ya da etkinlik yok.") : L.T("Bu gün için hatırlatıcı yok."), FontSize = 12, Opacity = 0.5, Margin = new Thickness(6, 2, 6, 2) });
 
         foreach (var ev in events) box.Children.Add(EventRow(ev));
 
@@ -247,7 +247,7 @@ public sealed class CalendarPanel
             var text = new TextBlock { Text = reminder.Text, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = reminder.Text };
             Grid.SetColumn(text, 1);
 
-            var delete = NavButton("", "Sil", () =>
+            var delete = NavButton("", L.T("Sil"), () =>
             {
                 _assistant.RemoveReminder(reminder);
                 Rebuild();
@@ -283,7 +283,7 @@ public sealed class CalendarPanel
         row.Children.Add(text);
         if (ev.JoinUrl is { } url)
         {
-            var join = LinkButton("Katıl", url, () => OpenUrl(url));
+            var join = LinkButton(L.T("Katıl"), url, () => OpenUrl(url));
             join.Margin = new Thickness(6, 0, 0, 0);
             Grid.SetColumn(join, 2);
             row.Children.Add(join);
@@ -302,7 +302,7 @@ public sealed class CalendarPanel
         _input = new TextBox { Style = (Style)Application.Current.FindResource("CardTextBox"), Text = typed, MaxLength = 120 };
         var hint = new TextBlock
         {
-            Text = "18:30 spor  ·  yarın 09:00 toplantı", Opacity = 0.45, FontSize = 12, IsHitTestVisible = false,
+            Text = L.T("18:30 spor  ·  yarın 09:00 toplantı"), Opacity = 0.45, FontSize = 12, IsHitTestVisible = false,
             VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0),
         };
         void ShowHint() => hint.Visibility = _input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -327,12 +327,12 @@ public sealed class CalendarPanel
         if (string.IsNullOrWhiteSpace(text)) return;
         if (CommandEngine.ParseDated(text, DateTime.Now, _selected) is not var (when, message))
         {
-            _status.Text = "Anlayamadım. Örnek: 18:30 spor, yarın 09:00 toplantı, cuma 14:00 doktor, 24.12 20:00 yemek";
+            _status.Text = L.T("Anlayamadım. Örnek: 18:30 spor, yarın 09:00 toplantı, cuma 14:00 doktor, 24.12 20:00 yemek");
             return;
         }
         _assistant.AddReminder(when, message);
         _input!.Text = "";
         Go(when);
-        _status.Text = $"Eklendi: {when.ToString("d MMM HH:mm", Tr)}  {message}";
+        _status.Text = L.F($"Eklendi: {when.ToString("d MMM HH:mm", Tr)}  {message}");
     }
 }

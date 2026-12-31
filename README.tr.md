@@ -26,6 +26,10 @@ Uygulamalarını aç. Kopyaladığını bul. Dosyalarını taşı. Önemli bilgi
 
 </div>
 
+Güncel kaynak kodda **Widget paneli → Genel → Arayüz dili** bölümünden **Türkçe / English** seçilebilir. “Dili uygula ve yeniden başlat” ile tüm arayüze uygulanır. Yukarıdaki yayımlanmış 0.3.0 ZIP paketi Türkçe kalır; bu geliştirme [henüz yayımlanmadı](CHANGELOG.md#unreleased--henüz-yayımlanmadı).
+
+Güncel kaynakta ayrıca pencere ekranlarını, konumlarını ve boyutlarını saklayan **uygulama çalışma alanları** var: **Widget paneli → Düzenler → Çalışma alanlarını yönet**. [Kullanım ve sınırlar](docs/WORKSPACES.md). Yayımlanmış ZIP paketine henüz dahil değildir.
+
 > **0.3.0 yenilikleri:** komut favorileri ve açılış grupları, Raf ilerleme/iptal desteği, ayar yedekleri, daha esnek Dock ve pano gizlilik ayarları. **Hepsi Windows indirme paketine dahil.** [Sürüm notlarını oku →](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.3.0)
 
 ## Arayüze göz at

@@ -101,10 +101,10 @@ public static class ControlCenter
         }
 
         if (SystemControls.MicrophoneMuted() is not null)
-            Toggle("", "Mikrofon", () => SystemControls.MicrophoneMuted() == false, SystemControls.ToggleMicrophone);
-        Toggle("", "Koyu mod", () => SystemControls.DarkMode, () => SystemControls.DarkMode = !SystemControls.DarkMode);
-        Toggle("", "Uyanık tut", () => assistant.KeepAwake, () => assistant.SetKeepAwake(!assistant.KeepAwake));
-        Toggle("", "Widget'lar", () => !manager.Hidden, () => manager.SetHidden(!manager.Hidden), on => on ? "Görünür" : "Gizli");
+            Toggle("", L.T("Mikrofon"), () => SystemControls.MicrophoneMuted() == false, SystemControls.ToggleMicrophone);
+        Toggle("", L.T("Koyu mod"), () => SystemControls.DarkMode, () => SystemControls.DarkMode = !SystemControls.DarkMode);
+        Toggle("", L.T("Uyanık tut"), () => assistant.KeepAwake, () => assistant.SetKeepAwake(!assistant.KeepAwake));
+        Toggle("", L.T("Widget'lar"), () => !manager.Hidden, () => manager.SetHidden(!manager.Hidden), on => on ? "Görünür" : "Gizli");
         Radio("", "Wi-Fi", () => SystemControls.RadioOnAsync(RadioKind.WiFi), _ => Task.CompletedTask, () => Open("ms-availablenetworks:"));
         Radio("", "Bluetooth", () => SystemControls.RadioOnAsync(RadioKind.Bluetooth), on => SystemControls.SetRadioAsync(RadioKind.Bluetooth, on));
         Radio("", "Uçak modu", SystemControls.AirplaneModeAsync, SystemControls.SetAirplaneModeAsync);
@@ -119,18 +119,18 @@ public static class ControlCenter
         Act("", "Pencereyi sabitle", pinWindow, "Üstte tut");
         panel.Children.Add(tiles);
 
-        panel.Children.Add(Label("Ses"));
+        panel.Children.Add(Label(L.T("Ses")));
         panel.Children.Add(VolumeRow(live));
         panel.Children.Add(BrightnessRow());
 
-        panel.Children.Add(Label("Hızlı zamanlayıcı"));
+        panel.Children.Add(Label(L.T("Hızlı zamanlayıcı")));
         var timers = new UniformGrid { Columns = 4 };
         foreach (var minutes in new[] { 5, 10, 25, 45 })
         {
             var button = new Button
             {
                 Style = (Style)Application.Current.FindResource("TileButton"),
-                Content = $"{minutes} dk",
+                Content = L.F($"{minutes} dk"),
                 Height = 32,
                 Margin = new Thickness(2),
             };
@@ -138,7 +138,7 @@ public static class ControlCenter
             {
                 close();
                 assistant.AddReminder(DateTime.Now.AddMinutes(minutes), $"{minutes} dakika doldu");
-                ToastWindow.Show("Zamanlayıcı kuruldu", $"{minutes} dakika sonra haber vereceğim.");
+                ToastWindow.Show(L.T("Zamanlayıcı kuruldu"), L.F($"{minutes} dakika sonra haber vereceğim."));
             };
             timers.Children.Add(button);
         }
@@ -156,7 +156,7 @@ public static class ControlCenter
     {
         var slider = Slider(0);
         var percent = new TextBlock { Width = 36, TextAlignment = TextAlignment.Right, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
-        var icon = IconButton("", "Sustur / aç");
+        var icon = IconButton("", L.T("Sustur / aç"));
         bool syncing = false;
 
         void Sync()
@@ -165,7 +165,7 @@ public static class ControlCenter
             syncing = true;
             slider.Value = state.Level * 100;
             syncing = false;
-            percent.Text = state.Muted ? "Sessiz" : $"%{Math.Round(state.Level * 100)}";
+            percent.Text = state.Muted ? L.T("Sessiz") : $"%{Math.Round(state.Level * 100)}";
             icon.Content = state.Muted || state.Level <= 0.001 ? "" : "";
             slider.Opacity = state.Muted ? 0.45 : 1;
         }
@@ -265,7 +265,7 @@ public static class ControlCenter
     private static void SetStatus(Button tile, string? text)
     {
         var status = (TextBlock)((StackPanel)tile.Content).Children[2];
-        status.Text = text ?? "";
+        status.Text = text is null ? "" : L.T(text);
         status.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -281,7 +281,7 @@ public static class ControlCenter
         });
         content.Children.Add(new TextBlock
         {
-            Text = text,
+            Text = L.T(text),
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, 4, 0, 0),
@@ -306,7 +306,7 @@ public static class ControlCenter
         };
     }
 
-    private static TextBlock Label(string text) => new() { Text = text, FontSize = 11, Opacity = 0.65, Margin = new Thickness(4, 10, 0, 2) };
+    private static TextBlock Label(string text) => new() { Text = L.T(text), FontSize = 11, Opacity = 0.65, Margin = new Thickness(4, 10, 0, 2) };
 
     private static Slider Slider(double value) => new()
     {

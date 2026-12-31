@@ -27,7 +27,7 @@ public static class ScreenTools
         if (overlay.Shot is not { } image) return Task.CompletedTask;
         CopyImage(image);
         var path = Save(image);
-        ToastWindow.Show("Ekran görüntüsü alındı", $"Panoya kopyalandı ve kaydedildi:\n{path}");
+        ToastWindow.Show(L.T("Ekran görüntüsü alındı"), L.F($"Panoya kopyalandı ve kaydedildi:\n{path}"));
         return Task.CompletedTask;
     });
 
@@ -42,12 +42,12 @@ public static class ScreenTools
             var image = Grab(Forms.Screen.FromPoint(Forms.Cursor.Position).Bounds);
             CopyImage(image);
             var path = Save(image);
-            ToastWindow.Show("Ekran görüntüsü alındı", $"Panoya kopyalandı ve kaydedildi:\n{path}");
+            ToastWindow.Show(L.T("Ekran görüntüsü alındı"), L.F($"Panoya kopyalandı ve kaydedildi:\n{path}"));
         }
         catch (Exception ex)
         {
             Logger.Error("Ekran görüntüsü alınamadı", ex);
-            ToastWindow.Show("İşlem yapılamadı", ex.Message);
+            ToastWindow.Show(L.T("İşlem yapılamadı"), ex.Message);
         }
         finally
         {
@@ -86,12 +86,12 @@ public static class ScreenTools
     {
         if (overlay.Shot is not { } image) return;
         var text = await RecognizeAsync(image);
-        if (text is null) ToastWindow.Show("Yazı okunamadı", "Windows'ta OCR dil paketi yüklü değil.");
-        else if (text.Length == 0) ToastWindow.Show("Yazı bulunamadı", "Seçtiğin bölgede okunabilir metin yok.");
+        if (text is null) ToastWindow.Show(L.T("Yazı okunamadı"), L.T("Windows'ta OCR dil paketi yüklü değil."));
+        else if (text.Length == 0) ToastWindow.Show(L.T("Yazı bulunamadı"), L.T("Seçtiğin bölgede okunabilir metin yok."));
         else
         {
             Clipboard.SetDataObject(text, true);
-            ToastWindow.Show("Yazı kopyalandı", text.Length > 200 ? text[..200] + "…" : text);
+            ToastWindow.Show(L.T("Yazı kopyalandı"), text.Length > 200 ? text[..200] + "…" : text);
         }
     });
 
@@ -100,7 +100,7 @@ public static class ScreenTools
         if (overlay.Color is not { } color) return Task.CompletedTask;
         var hex = ScreenOverlay.Hex(color);
         Clipboard.SetDataObject(hex, true);
-        ToastWindow.Show("Renk kopyalandı", $"{hex}   RGB({color.R}, {color.G}, {color.B})");
+        ToastWindow.Show(L.T("Renk kopyalandı"), L.F($"{hex}   RGB({color.R}, {color.G}, {color.B})"));
         return Task.CompletedTask;
     });
 
@@ -132,7 +132,7 @@ public static class ScreenTools
         catch (Exception ex)
         {
             Logger.Error("Ekran aracı başarısız", ex);
-            ToastWindow.Show("İşlem yapılamadı", ex.Message);
+            ToastWindow.Show(L.T("İşlem yapılamadı"), ex.Message);
         }
         finally
         {
@@ -222,7 +222,7 @@ public static class ScreenTools
         var view = new Image { Source = image, Width = image.PixelWidth / scale, Height = image.PixelHeight / scale };
         var window = new Window
         {
-            Title = "İğnelenen görüntü",
+            Title = L.T("İğnelenen görüntü"),
             WindowStyle = WindowStyle.None,
             ResizeMode = ResizeMode.NoResize,
             SizeToContent = SizeToContent.WidthAndHeight,
@@ -255,7 +255,7 @@ public static class ScreenTools
             menu.Items.Add(item);
         }
         Add("Kopyala", () => CopyImage(image));
-        Add("Kaydet", () => ToastWindow.Show("Kaydedildi", Save(image)));
+        Add("Kaydet", () => ToastWindow.Show(L.T("Kaydedildi"), Save(image)));
         Add("Kapat  (çift tık / Esc)", window.Close);
         window.ContextMenu = menu;
         window.Show();

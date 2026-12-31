@@ -15,7 +15,7 @@ public sealed class ClipboardView : UserControl
 
     private static readonly (string Name, ClipKind? Kind)[] Filters =
     {
-        ("Tümü", null), ("Metin", ClipKind.Text), ("Bağlantılar", ClipKind.Link), ("Resimler", ClipKind.Image),
+        (L.T("Tümü"), null), (L.T("Metin"), ClipKind.Text), (L.T("Bağlantılar"), ClipKind.Link), (L.T("Resimler"), ClipKind.Image),
     };
 
     private readonly Func<IReadOnlyList<ClipItem>> _items;
@@ -37,7 +37,7 @@ public sealed class ClipboardView : UserControl
     {
         Loaded += (_, _) => { history.Changed += OnHistoryChanged; OnHistoryChanged(); };
         Unloaded += (_, _) => history.Changed -= OnHistoryChanged;
-        var options = new Button { Content = "Gizlilik ve sınırlar", Style = (Style)Application.Current.FindResource("PanelButton"), HorizontalAlignment = HorizontalAlignment.Right };
+        var options = new Button { Content = L.T("Gizlilik ve sınırlar"), Style = (Style)Application.Current.FindResource("PanelButton"), HorizontalAlignment = HorizontalAlignment.Right };
         options.Click += (_, _) => ClipboardSettingsWindow.Open(history);
         ((StackPanel)Content).Children.Insert(1, options);
     }
@@ -62,8 +62,8 @@ public sealed class ClipboardView : UserControl
         var panel = new StackPanel();
         panel.Children.Add(new TextBlock
         {
-            Text = isPractice ? "Örnek pano  ·  Tab: tür  ·  Ctrl+P: sabitle" :
-                "Pano geçmişi  ·  Enter: yapıştır  ·  Tab: tür  ·  Ctrl+P: sabitle  ·  Ctrl+D: sil  ·  Esc: kapat",
+            Text = isPractice ? L.T("Örnek pano  ·  Tab: tür  ·  Ctrl+P: sabitle") :
+                L.T("Pano geçmişi  ·  Enter: yapıştır  ·  Tab: tür  ·  Ctrl+P: sabitle  ·  Ctrl+D: sil  ·  Esc: kapat"),
             FontSize = 11, Opacity = 0.6, Margin = new Thickness(2, 0, 0, 6),
         });
         panel.Children.Add(_search);
@@ -96,7 +96,7 @@ public sealed class ClipboardView : UserControl
         if (_shown.Count == 0)
             _list.Children.Add(new TextBlock
             {
-                Text = query.Length == 0 && kind is null ? "Henüz bir şey kopyalanmadı." : "Eşleşen kayıt yok.",
+                Text = query.Length == 0 && kind is null ? L.T("Henüz bir şey kopyalanmadı.") : L.T("Eşleşen kayıt yok."),
                 Opacity = 0.6, Margin = new Thickness(8),
             });
 
@@ -143,7 +143,7 @@ public sealed class ClipboardView : UserControl
         grid.Children.Add(lead);
 
         string label = item.Kind == ClipKind.Image
-            ? $"Resim  {item.Image!.PixelWidth}×{item.Image.PixelHeight}"
+            ? L.F($"Resim  {item.Image!.PixelWidth}×{item.Image.PixelHeight}")
             : Preview(item.Text);
         var text = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         if (item.Kind == ClipKind.Link) text.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
@@ -154,7 +154,7 @@ public sealed class ClipboardView : UserControl
         Grid.SetColumn(age, 2);
         grid.Children.Add(age);
 
-        var pin = SmallButton(item.Pinned ? "" : "", item.Pinned ? "Sabitlemeyi kaldır" : "Sabitle");
+        var pin = SmallButton(item.Pinned ? "" : "", item.Pinned ? L.T("Sabitlemeyi kaldır") : L.T("Sabitle"));
         if (item.Pinned) pin.SetResourceReference(Control.ForegroundProperty, "Accent");
         pin.Click += (_, _) =>
         {
@@ -164,7 +164,7 @@ public sealed class ClipboardView : UserControl
         Grid.SetColumn(pin, 3);
         grid.Children.Add(pin);
 
-        var delete = SmallButton("", "Sil");
+        var delete = SmallButton("", L.T("Sil"));
         delete.Click += (_, _) =>
         {
             _remove(item);

@@ -79,15 +79,15 @@ public sealed class IslandWindow : Window
         _onboarding = onboarding;
         _tabs = new List<Tab>
         {
-            new("music", "", "Müzik", () => MusicTab(manager)),
-            new("calendar", "", "Takvim", () => (CalendarPanel.Build(manager, assistant), null)),
-            new("clipboard", "", "Pano", () => onboarding
+            new("music", "", L.T("Müzik"), () => MusicTab(manager)),
+            new("calendar", "", L.T("Takvim"), () => (CalendarPanel.Build(manager, assistant), null)),
+            new("clipboard", "", L.T("Pano"), () => onboarding
                 ? (OnboardingDemos.Clipboard(Dismiss), null) : ClipboardTab(clipboard)),
-            new("shelf", "", "Raf", () => onboarding ? (OnboardingDemos.Shelf(), null) :
+            new("shelf", "", L.T("Raf"), () => onboarding ? (OnboardingDemos.Shelf(), null) :
                 (new ShelfView(manager.Settings, manager.Save, showClose: false), null)),
-            new("screens", "", "Ekran görüntüleri", () => ScreensTab(manager)),
-            new("processes", "\uE71D", "Programlar", () => (new ProcessView(manager), null)),
-            new("control", "", "Denetim merkezi", () => (ControlCenter.Build(manager, assistant, Dismiss, () => WindowPinner.Toggle(_target)), null)),
+            new("screens", "", L.T("Ekran görüntüleri"), () => ScreensTab(manager)),
+            new("processes", "\uE71D", L.T("Programlar"), () => (new ProcessView(manager), null)),
+            new("control", "", L.T("Denetim merkezi"), () => (ControlCenter.Build(manager, assistant, Dismiss, () => WindowPinner.Toggle(_target)), null)),
         };
 
         WindowStyle = WindowStyle.None;
@@ -103,9 +103,9 @@ public sealed class IslandWindow : Window
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _strip.HorizontalAlignment = HorizontalAlignment.Left;
         var tools = new StackPanel { Orientation = Orientation.Horizontal };
-        _pin = Flat("", "Açık tut", 30, TogglePin);
+        _pin = Flat("", L.T("Açık tut"), 30, TogglePin);
         tools.Children.Add(_pin);
-        tools.Children.Add(Flat("", "Kapat  (Esc)", 30, Dismiss));
+        tools.Children.Add(Flat("", L.T("Kapat  (Esc)"), 30, Dismiss));
         Grid.SetColumn(tools, 1);
         bar.Children.Add(_strip);
         bar.Children.Add(tools);
@@ -233,7 +233,7 @@ public sealed class IslandWindow : Window
         _pinned = !_pinned;
         if (_pinned) _pin!.SetResourceReference(Control.ForegroundProperty, "Accent");
         else _pin!.Foreground = ThemeService.Ink;
-        _pin.ToolTip = _pinned ? "Açık tutma: kapat" : "Açık tut";
+        _pin.ToolTip = _pinned ? L.T("Açık tutma: kapat") : L.T("Açık tut");
     }
 
     private (FrameworkElement, Action?) MusicTab(WidgetManager manager)

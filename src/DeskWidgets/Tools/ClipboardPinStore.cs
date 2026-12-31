@@ -17,7 +17,7 @@ internal sealed class ClipboardPinStore(string folder)
     {
         var pinned = items.Where(item => item.Pinned).ToArray();
         if (pinned.Length == 0) { Delete(); return; }
-        if (pinned.Length > 50) throw new InvalidDataException("Çok fazla sabit kayıt.");
+        if (pinned.Length > 50) throw new InvalidDataException(L.T("Çok fazla sabit kayıt."));
         var document = new Document();
         long estimatedBytes = 0;
         foreach (var item in pinned)
@@ -25,18 +25,18 @@ internal sealed class ClipboardPinStore(string folder)
             byte[]? image = null;
             if (item.Kind == ClipKind.Image)
             {
-                if (item.Image is null || (long)item.Image.PixelWidth * item.Image.PixelHeight > 6_000_000) throw new InvalidDataException("Resim çok büyük.");
+                if (item.Image is null || (long)item.Image.PixelWidth * item.Image.PixelHeight > 6_000_000) throw new InvalidDataException(L.T("Resim çok büyük."));
                 using var stream = new MemoryStream(); var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(item.Image)); encoder.Save(stream);
-                if (stream.Length > MaximumImageBytes) throw new InvalidDataException("Kalıcı resim en fazla 2 MB olabilir."); image = stream.ToArray();
+                if (stream.Length > MaximumImageBytes) throw new InvalidDataException(L.T("Kalıcı resim en fazla 2 MB olabilir.")); image = stream.ToArray();
             }
             document.Items.Add(new SavedClip { Kind = item.Kind, Text = item.Text, Image = image, Source = item.SourceApp, UtcTime = item.Time.ToUniversalTime() });
             estimatedBytes += image is null ? item.Text.Length * 6L + 512 : (image.Length * 4L / 3) + 512;
-            if (estimatedBytes > MaximumPlainBytes) throw new InvalidDataException("Kalıcı pano toplam sınırı aşıldı.");
+            if (estimatedBytes > MaximumPlainBytes) throw new InvalidDataException(L.T("Kalıcı pano toplam sınırı aşıldı."));
         }
         byte[] plain = JsonSerializer.SerializeToUtf8Bytes(document);
         try
         {
-            if (plain.Length > MaximumPlainBytes) throw new InvalidDataException("Kalıcı pano toplam sınırı aşıldı.");
+            if (plain.Length > MaximumPlainBytes) throw new InvalidDataException(L.T("Kalıcı pano toplam sınırı aşıldı."));
             byte[] encrypted = ClipboardProtection.Protect(plain);
             Directory.CreateDirectory(folder);
             string temp = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -54,12 +54,12 @@ internal sealed class ClipboardPinStore(string folder)
     {
         if (!File.Exists(FilePath)) return Array.Empty<ClipItem>();
         using var stream = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (stream.Length > MaximumFileBytes) throw new InvalidDataException("Pano dosyası çok büyük.");
+        if (stream.Length > MaximumFileBytes) throw new InvalidDataException(L.T("Pano dosyası çok büyük."));
         using var buffer = new MemoryStream(); stream.CopyTo(buffer);
         byte[] plain = ClipboardProtection.Unprotect(buffer.ToArray());
         try
         {
-            if (plain.Length > MaximumPlainBytes) throw new InvalidDataException("Pano dosyası çok büyük.");
+            if (plain.Length > MaximumPlainBytes) throw new InvalidDataException(L.T("Pano dosyası çok büyük."));
             var doc = JsonSerializer.Deserialize<Document>(plain) ?? throw new InvalidDataException();
             if (doc.Format != "DeskWidgets.ClipboardPins" || doc.Version != 1 || doc.Items is null || doc.Items.Count > 50) throw new InvalidDataException();
             var result = new List<ClipItem>();

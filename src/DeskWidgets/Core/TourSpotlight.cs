@@ -49,7 +49,7 @@ internal sealed class TourSpotlight : Window
 
     public TourSpotlight(bool onboarding = false)
     {
-        Title = "DeskWidgets tur vurgusu";
+        Title = L.T("DeskWidgets tur vurgusu");
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;

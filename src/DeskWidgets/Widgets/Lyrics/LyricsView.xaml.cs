@@ -212,7 +212,7 @@ public partial class LyricsView : UserControl
 
     private void ShowStatus(string message)
     {
-        StatusText.Text = message;
+        StatusText.Text = L.T(message);
         ShowOnly(StatusText);
     }
 

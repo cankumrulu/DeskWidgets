@@ -74,8 +74,8 @@ public static class VideoConverter
         foreach (var argument in new[] { "-hide_banner", "-nostats", "-progress", "pipe:1", "-n", "-i", video,
                      "-map", "0:v:0", "-map", "0:a:0?",
                      // Kenarlar çift sayı olmalı; 4K'dan büyüğü küçültülür.
-                     "-vf", "scale='trunc(min(3840,iw)/2)*2':-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-                     "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", temp })
+                     "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "14",
+                     "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", temp })
             info.ArgumentList.Add(argument);
         try
         {

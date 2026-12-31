@@ -42,22 +42,22 @@ public partial class RobotWidget : WidgetBase
 
     public override IEnumerable<MenuItem> GetMenuItems()
     {
-        var rename = new MenuItem { Header = "İsmini değiştir…" };
+        var rename = new MenuItem { Header = L.T("İsmini değiştir…") };
         rename.Click += (_, _) => Rename();
         yield return rename;
 
-        var shortcuts = new MenuItem { Header = "Kısayolları da topla", IsCheckable = true, IsChecked = IncludeShortcuts };
+        var shortcuts = new MenuItem { Header = L.T("Kısayolları da topla"), IsCheckable = true, IsChecked = IncludeShortcuts };
         shortcuts.Click += (_, _) => SetBool("shortcuts", shortcuts.IsChecked);
         yield return shortcuts;
 
-        var undo = new MenuItem { Header = "Son toplamayı geri al" };
+        var undo = new MenuItem { Header = L.T("Son toplamayı geri al") };
         undo.Click += (_, _) => Undo();
         yield return undo;
     }
 
     private void Rename()
     {
-        var input = InputDialog.Show(Window.GetWindow(this), "Temizlik Robotu", "Robotunun adı ne olsun?", RobotName);
+        var input = InputDialog.Show(Window.GetWindow(this), L.T("Temizlik Robotu"), L.T("Robotunun adı ne olsun?"), RobotName);
         if (input is null) return;
         var name = input.Trim();
         // Boş bırakılırsa varsayılan ada döner.
@@ -124,7 +124,7 @@ public partial class RobotWidget : WidgetBase
         }
 
         int skipped = items.Count - moves.Count;
-        var message = $"{moves.Count} dosyayı toparladım!" + (skipped > 0 ? $" {skipped} tanesi açık ya da kilitli, yerinde kaldı." : "");
+        var message = L.F($"{moves.Count} dosyayı toparladım!") + (skipped > 0 ? L.F($" {skipped} tanesi açık ya da kilitli, yerinde kaldı.") : "");
         Say(message, moves.Count > 0 ? "Geri al" : null, Undo, seconds: 12);
     }
 

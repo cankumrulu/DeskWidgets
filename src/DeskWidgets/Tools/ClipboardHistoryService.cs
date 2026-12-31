@@ -28,8 +28,8 @@ public sealed class ClipboardHistoryService : IDisposable
     public string? Problem { get; private set; }
     public ClipboardPreferences Options => _settings.ClipboardOptions.Copy();
     public bool Enabled => _enabled();
-    public string Status => Problem is not null ? (!Enabled ? "Pano kaydı duraklatıldı. " : "") + Problem :
-        !Enabled ? "Pano kaydı duraklatıldı." : _settings.ClipboardOptions.PersistPinned ? "Yalnızca sabitler şifreli olarak saklanıyor." : "Yalnızca bu oturumda · diske yazılmaz.";
+    public string Status => Problem is not null ? (!Enabled ? L.T("Pano kaydı duraklatıldı. ") : "") + L.T(Problem) :
+        !Enabled ? L.T("Pano kaydı duraklatıldı.") : _settings.ClipboardOptions.PersistPinned ? L.T("Yalnızca sabitler şifreli olarak saklanıyor.") : L.T("Yalnızca bu oturumda · diske yazılmaz.");
 
     public ClipboardHistoryService(AppSettings settings, Action save)
         : this(settings, save, new ClipboardPinStore(SettingsStore.Folder), true, null, null) { }

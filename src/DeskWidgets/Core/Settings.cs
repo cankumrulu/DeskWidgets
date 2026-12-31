@@ -63,12 +63,14 @@ public sealed class StartLook
 
 public sealed class AppSettings
 {
+    public string Language { get; set; } = "tr";
     /// <summary>Günde bir kez, kişisel içerik ve gizli adresler olmadan yerel ayar yedeği.</summary>
     public bool AutoSettingsBackup { get; set; } = true;
     public bool CommandKeepRecents { get; set; } = true;
     public List<CommandReference> CommandFavorites { get; set; } = new();
     public List<CommandReference> CommandRecents { get; set; } = new();
     public List<PersonalCommand> PersonalCommands { get; set; } = new();
+    public List<WorkspaceProfile> Workspaces { get; set; } = new();
     public bool FirstRunDone { get; set; }
 
     /// <summary>İlk çalıştırma turu tamamlandı veya kapatıldı.</summary>
@@ -231,6 +233,7 @@ public static class SettingsStore
             try { File.Copy(path, path + ".bak-" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff"), overwrite: false); } catch { /* yoksay */ }
             settings = new AppSettings();
         }
+        settings.Language = Localization.Normalize(settings.Language);
         try { return SettingsBackup.ApplyPending(settings, folder); }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or JsonException or ArgumentException)
         {

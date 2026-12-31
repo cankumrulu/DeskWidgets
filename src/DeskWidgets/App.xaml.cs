@@ -22,6 +22,11 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (e.Args is [ScreenSaverLease.WatchArgument, var parentId, var token] && int.TryParse(parentId, out int owner))
+        {
+            Shutdown(ScreenSaverLease.WatchAndRestore(owner, token));
+            return;
+        }
         // Görev çubuğu bekçisi olarak başlatıldıysa arayüz açılmaz.
         if (e.Args is [TaskbarHider.WatchArgument, var id, var state])
         {
@@ -55,6 +60,7 @@ public partial class App : Application
         };
 
         _manager = new WidgetManager();
+        Core.Localization.Use(_manager.Settings.Language);
         _clipboard = new ClipboardHistoryService(_manager.Settings, _manager.Save);
         _manager.ClipboardHistory = _clipboard;
         Shortcuts.Use(_manager.Settings, _manager.Save);
@@ -62,8 +68,8 @@ public partial class App : Application
         if (startTour) _manager.Settings.TourPending = true;
         _manager.RestoreAll();
         if (SettingsStore.RestoreFailed)
-            Dispatcher.InvokeAsync(() => ToastWindow.Show("Ayarlar geri yüklenemedi",
-                "Mevcut ayarların korundu. Genel → Yedekleme ve geri yükleme bölümünden dosyayı kontrol edebilirsin.", sticky: true));
+            Dispatcher.InvokeAsync(() => ToastWindow.Show(L.T("Ayarlar geri yüklenemedi"),
+                L.T("Mevcut ayarların korundu. Genel → Yedekleme ve geri yükleme bölümünden dosyayı kontrol edebilirsin."), sticky: true));
         _manager.Exit = ExitApp;
         _manager.Restart = () => { _restart = true; ExitApp(); };
         _taskbar = new TaskbarHider(_manager.Settings, _manager.Save);
@@ -72,6 +78,7 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += (_, _) => _taskbar.Restore();
         SessionEnding += (_, _) => _taskbar.Restore();
         _assistant = new AssistantService(_manager);
+        if (e.Args is ["--resume-awake"]) _assistant.SetKeepAwake(true);
         var commands = new CommandEngine(_manager, _assistant);
         OnboardingService.Configure(_manager, commands);
         void ShowCommands()
@@ -147,7 +154,7 @@ public partial class App : Application
             var now = DateTime.Now;
             if (ScreenGoals.Crossed(settings.ScreenGoals, settings.ScreenGoalsWarned, ScreenTime.Shared.Day(now), now, exe) is not { } seconds) return;
             _manager.Save();
-            ToastWindow.Show("Günlük hedef aşıldı", $"Bugün {ProcessView.AppName(exe)} ile {ScreenTime.Format(seconds)} geçirdin (hedef {ScreenTime.Format(ScreenGoals.Minutes(settings.ScreenGoals, exe) * 60)}).", sticky: true);
+            ToastWindow.Show(L.T("Günlük hedef aşıldı"), L.F($"Bugün {ProcessView.AppName(exe)} ile {ScreenTime.Format(seconds)} geçirdin (hedef {ScreenTime.Format(ScreenGoals.Minutes(settings.ScreenGoals, exe) * 60)})."), sticky: true);
         };
         ScreenTime.Shared.Start(() => _manager.Settings.ScreenTimeEnabled);
         CalendarFeed.Configure(_manager);
@@ -171,12 +178,18 @@ public partial class App : Application
         }
         var folder = manager.Settings.DownloadFolder is { Length: > 0 } chosen ? chosen
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-        DownloadWindow.Open(manager, "");
-        _ = Downloader.StartAsync(new DownloadJob
+        DownloadWindow.Open(manager, request.Url);
+        var job = new DownloadJob
         {
             Url = request.Url, Format = request.Format, Folder = folder, Title = request.Title ?? request.Url,
             Referer = request.Referer, UserAgent = request.UserAgent, Name = request.Title, Subtitles = request.Subtitles,
-        });
+        };
+        if (Downloader.FindActive(job) is not null)
+        {
+            job.Cancel.Dispose();
+            return Task.FromResult(BrowserBridge.Reply(true, "Bu indirme zaten devam ediyor. İndirici penceresinden takip edebilirsin."));
+        }
+        _ = Downloader.StartAsync(job);
         return Task.FromResult(BrowserBridge.Reply(true, "İndirme başladı."));
     }
 
@@ -184,7 +197,7 @@ public partial class App : Application
     private static async Task WarmUpAsync()
     {
         var apps = await AppIndex.GetAsync();
-        ShellIcon.LoadInBackground(apps.Select(a => $"shell:AppsFolder\\{a.Id}").ToList(), (_, _) => { });
+        ShellIcon.LoadInBackground(apps.Select(a => $"shell:AppsFolder\\{a.Id}").ToList(), (_, _) => { }, warmOnly: true);
     }
 
     private bool _restart;
@@ -194,6 +207,7 @@ public partial class App : Application
     {
         if (_exiting) return;
         _exiting = true;
+        if (_manager is not null) await _manager.Workspaces.CancelAndWaitAsync();
         await ShelfTransferSession.CancelAllAsync();
         OnboardingService.Shutdown();
         _topBar?.Close(); // Ayrılan ekran alanı geri verilsin.

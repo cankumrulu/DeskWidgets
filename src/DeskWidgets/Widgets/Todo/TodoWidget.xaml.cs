@@ -82,7 +82,7 @@ public partial class TodoWidget : WidgetBase
                 FontSize = 10,
                 Width = 24,
                 Height = 24,
-                ToolTip = "Sil",
+                ToolTip = L.T("Sil"),
             };
             delete.Click += (_, _) =>
             {
@@ -98,12 +98,12 @@ public partial class TodoWidget : WidgetBase
         }
 
         int open = _items.Count(i => !i.Done);
-        CountText.Text = _items.Count == 0 ? "" : open == 0 ? "Hepsi bitti ✓" : $"{open} görev kaldı";
+        CountText.Text = _items.Count == 0 ? "" : open == 0 ? L.T("Hepsi bitti ✓") : L.F($"{open} görev kaldı");
     }
 
     public override IEnumerable<MenuItem> GetMenuItems()
     {
-        var clear = new MenuItem { Header = "Tamamlananları temizle" };
+        var clear = new MenuItem { Header = L.T("Tamamlananları temizle") };
         clear.Click += (_, _) =>
         {
             _items.RemoveAll(i => i.Done);

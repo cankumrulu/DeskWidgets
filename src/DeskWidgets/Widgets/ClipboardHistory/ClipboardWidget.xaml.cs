@@ -13,7 +13,7 @@ public partial class ClipboardWidget : WidgetBase
     public ClipboardWidget()
     {
         InitializeComponent();
-        ClearButton.ToolTip = "Sabitlenmemiş geçmişi temizle";
+        ClearButton.ToolTip = L.T("Sabitlenmemiş geçmişi temizle");
         ClearButton.Click += (_, _) => _history?.Clear();
     }
     internal void UseHistory(ClipboardHistoryService? history) => _history = history;
@@ -34,11 +34,11 @@ public partial class ClipboardWidget : WidgetBase
         foreach (var item in _history?.Items.Where(item => item.Kind is ClipKind.Text or ClipKind.Link).Take(8) ?? Enumerable.Empty<ClipItem>())
         {
             string preview = string.Join(" ", item.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-            var button = new Button { Style = (Style)FindResource("RowButton"), ToolTip = item.Pinned ? "Sabit kayıt · tekrar kopyala" : "Tekrar kopyala",
+            var button = new Button { Style = (Style)FindResource("RowButton"), ToolTip = item.Pinned ? L.T("Sabit kayıt · tekrar kopyala") : L.T("Tekrar kopyala"),
                 Content = new TextBlock { Text = (item.Pinned ? "★ " : "") + (preview.Length > 120 ? preview[..120] : preview), TextTrimming = TextTrimming.CharacterEllipsis } };
             button.Click += (_, _) => ClipPaster.SetClipboard(item); ItemsPanel.Children.Add(button);
         }
-        Hint.Text = _history?.Status ?? "Pano geçmişi bu görünüm için hazır değil.";
+        Hint.Text = _history?.Status ?? L.T("Pano geçmişi bu görünüm için hazır değil.");
         Hint.Visibility = ItemsPanel.Children.Count == 0 || _history?.Problem is not null || _history?.Enabled == false ? Visibility.Visible : Visibility.Collapsed;
     }
 }

@@ -15,7 +15,7 @@ public partial class SystemWidget : WidgetBase
     private const double GraphHeight = 34;
     private const double CoreHeight = 36;
     private const double GiB = 1024.0 * 1024 * 1024;
-    private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
+    private static CultureInfo Tr => L.Culture;
 
     private readonly SystemStats _stats = new();
     private CpuTemperature? _cpuTemperature;
@@ -61,7 +61,7 @@ public partial class SystemWidget : WidgetBase
     private void ApplyDetails()
     {
         DetailsPanel.Visibility = ShowDetails ? Visibility.Visible : Visibility.Collapsed;
-        DetailsButton.Content = ShowDetails ? "Ayrıntıları gizle ▴" : "Ayrıntıları göster ▾";
+        DetailsButton.Content = ShowDetails ? L.T("Ayrıntıları gizle ▴") : L.T("Ayrıntıları göster ▾");
         if (!ShowDetails) return;
 
         _ticks = 0;
@@ -87,7 +87,7 @@ public partial class SystemWidget : WidgetBase
         if (_temperatureTicks++ % 2 == 0)
         {
             var celsius = _cpuTemperature?.Read();
-            CpuTempText.Text = celsius is { } c ? $"{Math.Round(c)} °C" : "";
+            CpuTempText.Text = celsius is { } c ? L.F($"{Math.Round(c)} °C") : "";
             // Dizüstü işlemcileri yük altında 90 °C'yi olağan görür; uyarı daha yukarıda.
             if (celsius is >= 95) CpuTempText.Foreground = Brushes.OrangeRed;
             else CpuTempText.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
@@ -99,8 +99,8 @@ public partial class SystemWidget : WidgetBase
         if (++_gpuTicks % 5 == 0 && (!onBattery || ShowDetails)) ReadGpu();
 
         var (down, up) = _stats.ReadNetwork();
-        DownText.Text = $"↓ {Rate(down)}";
-        UpText.Text = $"↑ {Rate(up)}";
+        DownText.Text = L.F($"↓ {Rate(down)}");
+        UpText.Text = L.F($"↑ {Rate(up)}");
 
         if (ShowDetails)
         {
@@ -117,7 +117,7 @@ public partial class SystemWidget : WidgetBase
         if (_ticks % 2 == 0) ReadProcesses();
 
         var up = TimeSpan.FromMilliseconds(Environment.TickCount64);
-        UptimeText.Text = $"Açık kalma süresi: {(up.Days > 0 ? $"{up.Days} gün " : "")}{up.Hours} sa {up.Minutes} dk";
+        UptimeText.Text = L.F($"Açık kalma süresi: {(up.Days > 0 ? $"{up.Days} gün " : "")}{up.Hours} sa {up.Minutes} dk");
     }
 
     private async void ReadGpu()
@@ -131,9 +131,9 @@ public partial class SystemWidget : WidgetBase
             if (gpu is null) return;
 
             GpuPanel.Visibility = Visibility.Visible;
-            GpuText.Text = $"GPU  %{gpu.Usage}";
-            GpuTempText.Text = $"{gpu.Temperature} °C";
-            GpuTempText.ToolTip = "Ekran kartı sıcaklığı";
+            GpuText.Text = L.F($"GPU  %{gpu.Usage}");
+            GpuTempText.Text = L.F($"{gpu.Temperature} °C");
+            GpuTempText.ToolTip = L.T("Ekran kartı sıcaklığı");
             GpuTempText.Foreground = gpu.Temperature >= 80 ? Brushes.OrangeRed : (Brush)FindResource("TextPrimary");
             GpuBar.Value = gpu.Usage;
             var power = gpu.Watts is { } watts ? string.Format(Tr, "  ·  {0:0} W", watts) : "";
@@ -196,7 +196,7 @@ public partial class SystemWidget : WidgetBase
         {
             var track = (Border)CoreGrid.Children[i];
             ((Border)track.Child).Height = Math.Max(2, CoreHeight * cores[i] / 100);
-            track.ToolTip = $"Çekirdek {i + 1}: %{Math.Round(cores[i])}";
+            track.ToolTip = L.F($"Çekirdek {i + 1}: %{Math.Round(cores[i])}");
         }
     }
 

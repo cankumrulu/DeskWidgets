@@ -37,17 +37,73 @@
       .on .switch { background: #8b5cf6; }
       .on .switch::after { left: 15px; }
       .note { display: none; position: absolute; right: 0; top: 42px; width: max-content; max-width: 290px; padding: 10px 13px; border-radius: 11px; }
+      button:disabled { opacity: .5; cursor: wait; }
+      .inspect { display: none; position: absolute; right: 0; top: 42px; width: min(340px, calc(100vw - 16px)); max-height: min(420px, 60vh); overflow-y: auto; padding: 12px; border-radius: 14px; }
+      .inspect.open { display: block; }
+      .inspect p { margin: 0 0 10px; line-height: 1.5; }
+      .inspect input { width: 100%; background: #24242e; border: 1px solid #555; border-radius: 7px; padding: 8px; margin-bottom: 8px; }
+      .inspect button { width: 100%; height: auto; min-height: 32px; padding: 8px; border-radius: 8px; overflow-wrap: anywhere; text-align: left; }
+      @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
     </style>
     <div class="bar glass"><button class="main">${ICON}<span>İndir</span></button><button class="icon more" title="Kalite seç">▾</button><button class="icon hide" title="Bu sayfada gizle">✕</button></div>
     <div class="menu glass"></div>
-    <div class="note glass"></div>`;
+    <div class="note glass"></div><div class="inspect glass" role="region" aria-label="Video bağlantısı"></div>`;
 
   const menu = root.querySelector(".menu");
   const note = root.querySelector(".note");
+  const inspector = root.querySelector(".inspect");
   let video = null;
   let hidden = false;
   let subtitles = false;
   let timer = 0;
+  let busy = false;
+  const contextKey = () => [location.href, ownLink(), video?.currentSrc || video?.src].join("|");
+  let inspectedContext = "";
+
+  function request(message) {
+    return new Promise(resolve => {
+      let done = false;
+      const finish = reply => { if (!done) { done = true; clearTimeout(timeout); resolve(reply); } };
+      const timeout = setTimeout(() => finish({ ok: false, text: "Yanıt gecikti. DeskWidgets'taki işleri kontrol et; sayfayı yenileyip tekrar dene." }), 18000);
+      try {
+        chrome.runtime.sendMessage(message, reply => {
+          const error = chrome.runtime.lastError;
+          finish(error || reply?.protocol !== 2
+            ? { ok: false, text: "Eklentiyi tarayıcının uzantılar sayfasından yeniden yükle, ardından bu sayfayı yenile." }
+            : reply);
+        });
+      } catch { finish({ ok: false, text: "Eklenti yenilendi; bu sayfayı yenile." }); }
+    });
+  }
+
+  function showLinks(reply, format, snapshot) {
+    say("");
+    inspector.replaceChildren();
+    const description = document.createElement("p");
+    description.textContent = reply.text;
+    inspector.append(description);
+    inspectedContext = snapshot;
+    const choices = reply.resolved ? [{ url: reply.resolved.url, label: "Doğrulanan bağlantı" }] : reply.candidates || [];
+    for (const candidate of choices) {
+      const field = document.createElement("input");
+      field.readOnly = true; field.value = candidate.url; field.title = candidate.url;
+      field.setAttribute("aria-label", candidate.label);
+      inspector.append(field);
+      const copy = document.createElement("button"); copy.textContent = "Bağlantıyı kopyala";
+      on(copy, async () => {
+        try { await navigator.clipboard.writeText(candidate.url); say("Bağlantı kopyalandı."); }
+        catch { field.focus(); field.select(); say("Kopyalamak için Ctrl+C tuşlarına bas."); }
+      });
+      inspector.append(copy);
+      if (format) {
+        const choose = document.createElement("button"); choose.textContent = candidate.label + " · İndir";
+        on(choose, () => download(format, candidate.url, snapshot)); inspector.append(choose);
+      }
+    }
+    const close = document.createElement("button"); close.textContent = "Kapat";
+    on(close, () => inspector.classList.remove("open")); inspector.append(close);
+    inspector.classList.add("open");
+  }
 
   function say(text) {
     note.textContent = text;
@@ -56,15 +112,29 @@
     if (text) timer = setTimeout(() => say(""), 5000);
   }
 
-  function download(format) {
+  async function download(format, selectedUrl, previousContext) {
+    if (busy) return;
     menu.classList.remove("open");
+    video = largest(); // The active player can change between overlay refreshes.
+    if (!video) return say("Video şu anda görünmüyor. Videonun kendi sayfasını açıp tekrar dene.");
     if (video && video.mediaKeys) return say("Bu video DRM korumalı; indirilemez.");
-    say("DeskWidgets'a gönderiliyor…");
+    const snapshot = contextKey();
+    if (previousContext && previousContext !== snapshot) { inspector.classList.remove("open"); return say("Video değişti. Bağlantıyı yeniden kontrol et."); }
+    busy = true;
+    root.querySelector(".main").disabled = true;
+    inspector.classList.remove("open");
+    say("Video bağlantısı kontrol ediliyor…");
     try {
-      chrome.runtime.sendMessage({ action: "download", format, subtitles, page: ownLink() }, (reply) => say(reply ? reply.text : "Yanıt yok. Sayfayı yenile."));
-    } catch {
-      say("Eklenti yenilendi; sayfayı yenile.");
-    }
+      const message = { format, subtitles, page: ownLink(), framePage: location.href,
+        media: video?.currentSrc || video?.src, selectedUrl };
+      const checked = await request({ ...message, action: "inspect" });
+      video = largest();
+      if (snapshot !== contextKey()) return say("Video değişti. Yeni video için tekrar dene.");
+      if (!checked.ok || !format) return showLinks(checked, format, snapshot);
+      say("DeskWidgets'a gönderiliyor…");
+      const reply = await request({ ...message, action: "download" });
+      say(reply.text);
+    } finally { busy = false; root.querySelector(".main").disabled = false; }
   }
 
   // Yalnızca gerçek tıklamalar: sayfa betiği indirme başlatamasın.
@@ -83,8 +153,8 @@
     return button;
   };
   on(root.querySelector(".main"), () => download("1080"));
-  on(root.querySelector(".more"), () => { say(""); menu.classList.toggle("open"); });
-  on(root.querySelector(".hide"), () => { hidden = true; host.style.display = "none"; });
+  on(root.querySelector(".more"), () => { say(""); inspector.classList.remove("open"); menu.classList.toggle("open"); });
+  on(root.querySelector(".hide"), () => { hidden = true; clearInterval(poll); clearTimeout(timer); host.style.display = "none"; });
   for (const [value, label, badge] of FORMATS) {
     const tag = document.createElement("span");
     if (badge) { tag.className = "tag"; tag.textContent = badge; }
@@ -93,6 +163,7 @@
   const line = document.createElement("div");
   line.className = "line";
   menu.appendChild(line);
+  item("Bağlantıyı kontrol et", "", () => download(null));
   const knob = document.createElement("span");
   knob.className = "switch";
   const toggle = item("Altyazı (TR/EN)", knob, () => {
@@ -107,39 +178,20 @@
 
   // Ana sayfa ve akışlarda videonun kendi sayfasını bulur: videodan yukarı çıkarken tek bir video bağlantısı
   // taşıyan ilk kutu. Birden fazlaysa hangisi olduğu bilinemez; yanlış videoyu indirmektense hiç seçilmez.
-  const LINK = /\/(watch\?v=[\w-]+|shorts\/[\w-]+|reel\/[\w-]+|p\/[\w-]+|status\/\d+|video\/\d+)/;
-
   function ownLink() {
-    if (LINK.test(location.pathname + location.search)) return undefined;
-    for (let node = video, depth = 0; node && depth < 12; node = node.parentElement, depth++) {
-      const found = new Map();
-      for (const a of node.querySelectorAll("a[href]")) {
-        const match = a.href.match(LINK);
-        if (match) found.set(match[1], a.href.slice(0, match.index + match[0].length));
-      }
-      if (found.size === 1) return [...found.values()][0];
-      if (found.size > 1) return undefined;
-    }
-    return undefined;
+    return globalThis.DeskWidgetsVideoLinks.pageForVideo(video, location.href, document);
   }
 
   // Ekranda görünen en büyük video seçilir; küçük reklam ve önizlemeler sayılmaz.
   function largest() {
-    let best = null;
-    let area = 0;
-    for (const v of document.querySelectorAll("video")) {
-      const r = v.getBoundingClientRect();
-      if (r.width < 220 || r.height < 120 || r.bottom < 0 || r.top > innerHeight) continue;
-      if (getComputedStyle(v).visibility === "hidden") continue;
-      if (r.width * r.height > area) { area = r.width * r.height; best = v; }
-    }
-    return best;
+    return globalThis.DeskWidgetsVideoLinks.largest(document.querySelectorAll("video"), innerWidth, innerHeight, getComputedStyle);
   }
 
   function place() {
-    if (hidden) return;
+    if (hidden || document.hidden) return;
     video = largest();
     if (!video) { host.style.display = "none"; return; }
+    if (inspector.classList.contains("open") && inspectedContext !== contextKey()) inspector.classList.remove("open");
     // Tam ekranda yalnızca tam ekran öğesinin içindekiler görünür.
     const parent = document.fullscreenElement && document.fullscreenElement.tagName !== "VIDEO"
       ? document.fullscreenElement : document.documentElement;
@@ -150,9 +202,23 @@
     host.style.top = Math.max(4, r.top + 10) + "px";
   }
 
-  addEventListener("scroll", place, { passive: true, capture: true });
-  addEventListener("resize", place, { passive: true });
-  document.addEventListener("fullscreenchange", place);
-  setInterval(place, 800);
+  let scheduled = false, poll = 0;
+  function schedule() {
+    if (scheduled || document.hidden || hidden) return;
+    scheduled = true; requestAnimationFrame(() => { scheduled = false; place(); });
+  }
+  function visibility() {
+    clearInterval(poll); poll = 0;
+    if (!document.hidden && !hidden) { poll = setInterval(schedule, 800); schedule(); }
+  }
+  addEventListener("scroll", schedule, { passive: true, capture: true });
+  addEventListener("resize", schedule, { passive: true });
+  document.addEventListener("fullscreenchange", schedule);
+  document.addEventListener("playing", schedule, true);
+  document.addEventListener("visibilitychange", visibility);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") { menu.classList.remove("open"); inspector.classList.remove("open"); } });
+  addEventListener("pagehide", () => { clearInterval(poll); clearTimeout(timer); });
+  addEventListener("pageshow", visibility);
+  visibility();
   place();
 })();

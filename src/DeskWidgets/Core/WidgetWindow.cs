@@ -118,7 +118,7 @@ public sealed class WidgetWindow : Window
         foreach (var item in custom) menu.Items.Add(item);
         if (custom.Count > 0) menu.Items.Add(new Separator());
 
-        var topmost = new MenuItem { Header = "Her zaman üstte", IsCheckable = true, IsChecked = Config.Topmost };
+        var topmost = new MenuItem { Header = L.T("Her zaman üstte"), IsCheckable = true, IsChecked = Config.Topmost };
         topmost.Click += (_, _) =>
         {
             Topmost = Config.Topmost = topmost.IsChecked;
@@ -126,7 +126,7 @@ public sealed class WidgetWindow : Window
         };
         menu.Items.Add(topmost);
 
-        var opacityMenu = new MenuItem { Header = "Saydamlık" };
+        var opacityMenu = new MenuItem { Header = L.T("Saydamlık") };
         foreach (var percent in new[] { 100, 85, 70, 55, 40 })
         {
             var item = new MenuItem
@@ -147,11 +147,11 @@ public sealed class WidgetWindow : Window
         menu.Items.Add(opacityMenu);
 
         menu.Items.Add(new Separator());
-        var panel = new MenuItem { Header = "Widget paneli…" };
+        var panel = new MenuItem { Header = L.T("Widget paneli…") };
         panel.Click += (_, _) => PanelWindow.Open(_manager);
         menu.Items.Add(panel);
 
-        var remove = new MenuItem { Header = "Widget'ı kaldır" };
+        var remove = new MenuItem { Header = L.T("Widget'ı kaldır") };
         remove.Click += (_, _) => _manager.Remove(this);
         menu.Items.Add(remove);
 

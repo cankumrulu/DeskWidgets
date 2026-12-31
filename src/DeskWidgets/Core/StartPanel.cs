@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -22,7 +22,7 @@ namespace DeskWidgets.Core;
 /// </summary>
 public sealed partial class StartPanel : Window
 {
-    private static readonly CultureInfo Tr = new("tr-TR");
+    private static CultureInfo Tr => L.Culture;
 
     /// <summary>"Sık kullanılanlar"da anlamı olmayan Windows parçaları.</summary>
     private static readonly HashSet<string> Ignored = new(StringComparer.OrdinalIgnoreCase)
@@ -124,8 +124,55 @@ public sealed partial class StartPanel : Window
 
     public static void Configure(WidgetManager manager, CommandEngine engine)
     {
+        if (_manager != null) _manager.Changed -= InvalidateReady;
         _manager = manager;
         _engine = engine;
+        manager.Changed += InvalidateReady;
+        InvalidateReady();
+    }
+
+    private static StartPanel? _ready;
+    private static bool _queued;
+    private readonly DateTime _created = DateTime.Now;
+    private readonly Size _desktop = new(SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight);
+
+    private static void InvalidateReady()
+    {
+        var old = _ready;
+        _ready = null;
+        old?.Close();
+        Prepare();
+    }
+
+    private static void Prepare()
+    {
+        if (_queued || _open != null || Application.Current is not { } app || app.Dispatcher.HasShutdownStarted) return;
+        _queued = true;
+        app.Dispatcher.InvokeAsync(() =>
+        {
+            _queued = false;
+            if (_open != null || _ready != null || app.Dispatcher.HasShutdownStarted) return;
+            StartPanel? panel = null;
+            try
+            {
+                panel = new StartPanel();
+                // İlk Show sırasında WPF şablonları ve pencere yüzeyi hazırlanır.
+                panel.ShowActivated = false;
+                panel.Opacity = 0;
+                panel.IsHitTestVisible = false;
+                panel.Show();
+                panel.Hide();
+                panel.IsHitTestVisible = true;
+                panel.Opacity = 1;
+                panel.ShowActivated = true;
+                _ready = panel;
+            }
+            catch (Exception ex)
+            {
+                panel?.Close();
+                Logger.Error("Başlat ön hazırlığı", ex);
+            }
+        }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
 
     public static void Toggle()
@@ -136,12 +183,23 @@ public sealed partial class StartPanel : Window
             _open.Dismiss();
             return;
         }
-        _open = new StartPanel(CaptureScreen());
-        _open.Show();
-        _open.Activate();
-        SetForegroundWindow(new WindowInteropHelper(_open).Handle);
-        _open._search.Focus();
-        _open.IndexFiles();
+        var panel = _ready;
+        _ready = null;
+        if (panel != null && (panel._created.Date != DateTime.Today ||
+            panel._desktop != new Size(SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight)))
+        {
+            panel.Close();
+            panel = null;
+        }
+        _open = panel ??= new StartPanel();
+        if (Look.Glass != 0) panel.LoadBackdrop();
+        panel.Refresh();
+        panel._greeting.Text = L.F($"{Greeting(DateTime.Now.Hour)}, {Environment.UserName}");
+        panel.Show();
+        panel.Activate();
+        SetForegroundWindow(new WindowInteropHelper(panel).Handle);
+        panel._search.Focus();
+        panel.LoadLive();
     }
 
     /// <summary>Dosya dizini panel açılınca kurulur; hazır olduğunda yazılmış arama yenilenir.</summary>
@@ -151,9 +209,8 @@ public sealed partial class StartPanel : Window
         if (!_closing && _search.Text.Length > 0) Render();
     }
 
-    private StartPanel(BitmapSource? screen)
+    private StartPanel()
     {
-        _screen = screen;
         _apps = _lastApps;
         _recent = _lastRecent;
         WindowStyle = WindowStyle.None;
@@ -162,12 +219,12 @@ public sealed partial class StartPanel : Window
         Background = Brushes.Transparent;
         ShowInTaskbar = false;
         Topmost = true;
-        Title = "DeskWidgets Başlat";
+        Title = L.T("DeskWidgets Başlat");
         WindowStartupLocation = WindowStartupLocation.Manual;
 
         Resources.Add(typeof(System.Windows.Controls.Primitives.ScrollBar), SlimScrollBar);
         _search = new TextBox { Style = BareTextBox, FontSize = 15, MaxLength = 200 };
-        var placeholder = new TextBlock { Text = "Uygulama, dosya ara ya da hesap yap…", Opacity = 0.45, FontSize = 13.5, Margin = new Thickness(2, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+        var placeholder = new TextBlock { Text = L.T("Uygulama, dosya ara ya da hesap yap…"), Opacity = 0.45, FontSize = 13.5, Margin = new Thickness(2, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
         var input = new Grid();
         input.Children.Add(_search);
         input.Children.Add(placeholder);
@@ -216,10 +273,7 @@ public sealed partial class StartPanel : Window
         frame.Children.Add(_shadow);
         frame.Children.Add(card);
         ApplyLook();
-        StartLive();
-        var slide = new TranslateTransform(0, 10);
-        frame.RenderTransform = slide;
-        frame.Opacity = 0;
+
         Content = frame;
 
         _search.TextChanged += (_, _) =>
@@ -235,25 +289,24 @@ public sealed partial class StartPanel : Window
         {
             if (_open == this) _open = null;
         };
-        Loaded += async (_, _) =>
-        {
-            // Açılış animasyonunda panel tek bir hazır görüntü olarak kaydırılır.
-            frame.CacheMode = new BitmapCache(VisualTreeHelper.GetDpi(this).DpiScaleX);
-            var rise = new DoubleAnimation(0, TimeSpan.FromMilliseconds(100)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
-            rise.Completed += (_, _) => frame.CacheMode = null;
-            frame.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(70)));
-            slide.BeginAnimation(TranslateTransform.YProperty, rise);
-            var recent = RecentFiles.GetAsync(12);
-            _ = StartMediaAsync();
-            var apps = await AppIndex.GetAsync();
-            var files = await recent;
-            // Önceki açılıştan kalan liste aynıysa panel ikinci kez kurulmaz.
-            bool same = ReferenceEquals(apps, _lastApps) && files.SequenceEqual(_recent);
-            _apps = _lastApps = apps;
-            _recent = _lastRecent = files;
-            if (!_closing && !same) Render();
-        };
         Render();
+    }
+
+    private async void LoadLive()
+    {
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+        if (_closing) return;
+        StartLive();
+        IndexFiles();
+        var recent = RecentFiles.GetAsync(12);
+        _ = StartMediaAsync();
+        var apps = await AppIndex.GetAsync();
+        var files = await recent;
+        // Önceki açılıştan kalan liste aynıysa panel ikinci kez kurulmaz.
+        bool same = ReferenceEquals(apps, _lastApps) && files.SequenceEqual(_recent);
+        _apps = _lastApps = apps;
+        _recent = _lastRecent = files;
+        if (!_closing && !same) Render();
     }
 
     private void Dismiss()
@@ -262,6 +315,7 @@ public sealed partial class StartPanel : Window
         _closing = true;
         if (_open == this) _open = null;
         Close();
+        Prepare();
     }
 
     private void OnKey(object sender, KeyEventArgs e)
@@ -358,7 +412,7 @@ public sealed partial class StartPanel : Window
         var light = Color.FromArgb(color.A, (byte)Math.Min(255, color.R + 16), (byte)Math.Min(255, color.G + 16), (byte)Math.Min(255, color.B + 20));
         _tint.Background = new LinearGradientBrush(light, color, 90);
         _card.CornerRadius = new CornerRadius(look.Corners switch { 0 => 8, 2 => 30, _ => 18 });
-        _greeting.Text = $"{Greeting(DateTime.Now.Hour)}, {Environment.UserName}";
+        _greeting.Text = L.F($"{Greeting(DateTime.Now.Hour)}, {Environment.UserName}");
         _greeting.Visibility = look.Greeting ? Visibility.Visible : Visibility.Collapsed;
         _clock.Visibility = look.Clock ? Visibility.Visible : Visibility.Collapsed;
         PlaceBackdrop();
@@ -405,10 +459,10 @@ public sealed partial class StartPanel : Window
         var look = Look;
         var panel = new StackPanel();
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-        var done = Small("Bitti", () => { _customizing = false; Render(); });
+        var done = Small(L.T("Bitti"), () => { _customizing = false; Render(); });
         DockPanel.SetDock(done, Dock.Right);
         header.Children.Add(done);
-        var reset = Small("Varsayılana dön", () =>
+        var reset = Small(L.T("Varsayılana dön"), () =>
         {
             _manager!.Settings.StartLook = new StartLook();
             SetLook(_ => { });
@@ -416,7 +470,7 @@ public sealed partial class StartPanel : Window
         reset.Margin = new Thickness(0, 0, 6, 0);
         DockPanel.SetDock(reset, Dock.Right);
         header.Children.Add(reset);
-        header.Children.Add(Heading("Başlat panelini özelleştir"));
+        header.Children.Add(Heading(L.T("Başlat panelini özelleştir")));
         panel.Children.Add(header);
 
         void Choice(string title, int current, string[] names, Action<StartLook, int> set)
@@ -434,26 +488,26 @@ public sealed partial class StartPanel : Window
             panel.Children.Add(row);
         }
 
-        Choice("Panel boyutu", look.Size, new[] { "Küçük", "Orta", "Büyük" }, (l, v) => l.Size = v);
-        Choice("Simge boyutu", look.Icons, new[] { "Küçük", "Orta", "Büyük" }, (l, v) => l.Icons = v);
-        Choice("Konum", look.Left ? 1 : 0, new[] { "Ortada", "Solda" }, (l, v) => l.Left = v == 1);
+        Choice(L.T("Panel boyutu"), look.Size, new[] { "Küçük", "Orta", "Büyük" }, (l, v) => l.Size = v);
+        Choice(L.T("Simge boyutu"), look.Icons, new[] { "Küçük", "Orta", "Büyük" }, (l, v) => l.Icons = v);
+        Choice(L.T("Konum"), look.Left ? 1 : 0, new[] { "Ortada", "Solda" }, (l, v) => l.Left = v == 1);
         var backgrounds = new[] { "", "card", "accent", "night", "violet", "forest" };
-        Choice("Zemin", Math.Max(0, Array.IndexOf(backgrounds, look.Background)), new[] { "Koyu", "Tema kartı", "Vurgu tonu", "Gece", "Mor", "Orman" }, (l, v) => l.Background = backgrounds[v]);
-        Choice("Cam efekti", look.Glass, new[] { "Kapalı", "Buzlu", "İnce cam" }, (l, v) => l.Glass = v);
-        Choice("Köşeler", look.Corners, new[] { "Keskin", "Yumuşak", "Yuvarlak" }, (l, v) => l.Corners = v);
-        Choice("Sık kullanılanlar", look.Frequent ? 0 : 1, new[] { "Göster", "Gizle" }, (l, v) => l.Frequent = v == 0);
-        Choice("Son dosyalar", look.Recent ? 0 : 1, new[] { "Göster", "Gizle" }, (l, v) => l.Recent = v == 0);
+        Choice(L.T("Zemin"), Math.Max(0, Array.IndexOf(backgrounds, look.Background)), new[] { "Koyu", "Tema kartı", "Vurgu tonu", "Gece", "Mor", "Orman" }, (l, v) => l.Background = backgrounds[v]);
+        Choice(L.T("Cam efekti"), look.Glass, new[] { "Kapalı", "Buzlu", "İnce cam" }, (l, v) => l.Glass = v);
+        Choice(L.T("Köşeler"), look.Corners, new[] { "Keskin", "Yumuşak", "Yuvarlak" }, (l, v) => l.Corners = v);
+        Choice(L.T("Sık kullanılanlar"), look.Frequent ? 0 : 1, new[] { "Göster", "Gizle" }, (l, v) => l.Frequent = v == 0);
+        Choice(L.T("Son dosyalar"), look.Recent ? 0 : 1, new[] { "Göster", "Gizle" }, (l, v) => l.Recent = v == 0);
         void Toggle(string title, bool shown, Action<StartLook, bool> set) =>
             Choice(title, shown ? 0 : 1, new[] { "Göster", "Gizle" }, (l, v) => set(l, v == 0));
-        Toggle("Karşılama", look.Greeting, (l, v) => l.Greeting = v);
-        Toggle("Hızlı araçlar", look.Tools, (l, v) => l.Tools = v);
-        Toggle("Saat", look.Clock, (l, v) => l.Clock = v);
-        Toggle("Takvim", look.Calendar, (l, v) => l.Calendar = v);
-        Toggle("Çalan müzik", look.Media, (l, v) => l.Media = v);
-        Toggle("Sistem durumu", look.System, (l, v) => l.System = v);
-        Toggle("Ajanda", look.Agenda, (l, v) => l.Agenda = v);
+        Toggle(L.T("Karşılama"), look.Greeting, (l, v) => l.Greeting = v);
+        Toggle(L.T("Hızlı araçlar"), look.Tools, (l, v) => l.Tools = v);
+        Toggle(L.T("Saat"), look.Clock, (l, v) => l.Clock = v);
+        Toggle(L.T("Takvim"), look.Calendar, (l, v) => l.Calendar = v);
+        Toggle(L.T("Çalan müzik"), look.Media, (l, v) => l.Media = v);
+        Toggle(L.T("Sistem durumu"), look.System, (l, v) => l.System = v);
+        Toggle(L.T("Ajanda"), look.Agenda, (l, v) => l.Agenda = v);
         var folders = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
-        folders.Children.Add(new TextBlock { Text = "Klasör kısayolları", Width = 130, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center });
+        folders.Children.Add(new TextBlock { Text = L.T("Klasör kısayolları"), Width = 130, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center });
         foreach (var folder in FolderShortcuts)
         {
             var chip = Small(folder.Name, () => SetLook(l =>
@@ -467,7 +521,7 @@ public sealed partial class StartPanel : Window
         panel.Children.Add(folders);
         if (_manager!.Settings.StartHidden is { Count: > 0 } hidden)
         {
-            var restore = Small($"Listelerden kaldırılan {hidden.Count} öğeyi geri getir", () =>
+            var restore = Small(L.F($"Listelerden kaldırılan {hidden.Count} öğeyi geri getir"), () =>
             {
                 _manager.Settings.StartHidden = null;
                 _manager.Save();
@@ -477,7 +531,7 @@ public sealed partial class StartPanel : Window
             restore.Margin = new Thickness(0, 0, 0, 8);
             panel.Children.Add(restore);
         }
-        panel.Children.Add(Hint("Karoları sürükleyerek sırala; sağ tıklayıp adını değiştirebilir ya da kaldırabilirsin. Vurgu rengi ve yazı tipi widget panelindeki \"Görünüm\" sekmesinden gelir."));
+        panel.Children.Add(Hint(L.T("Karoları sürükleyerek sırala; sağ tıklayıp adını değiştirebilir ya da kaldırabilirsin. Vurgu rengi ve yazı tipi widget panelindeki \"Görünüm\" sekmesinden gelir.")));
         return Scroll(panel);
     }
 
@@ -516,10 +570,10 @@ public sealed partial class StartPanel : Window
     {
         var panel = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
 
-        var add = Link("+ Ekle", () => { });
+        var add = Link(L.T("+ Ekle"), () => { });
         add.ContextMenu = AddMenu();
         add.Click += (_, _) => { add.ContextMenu.PlacementTarget = add; add.ContextMenu.IsOpen = true; };
-        panel.Children.Add(Header("Sabitlenenler", add, Link("Tüm uygulamalar  ›", () => { _allApps = true; Render(); })));
+        panel.Children.Add(Header(L.T("Sabitlenenler"), add, Link(L.T("Tüm uygulamalar  ›"), () => { _allApps = true; Render(); })));
 
         // Karolar satırı tam doldursun diye sütun sayısı genişlikten hesaplanır.
         double available = Width - 24 - 40 - 24 - (Side() is null ? 0 : SideWidth);
@@ -529,7 +583,7 @@ public sealed partial class StartPanel : Window
         _first = grid.Children.Count > 0 ? grid.Children[0] : null;
         panel.Children.Add(grid);
         if (pins.Count == 0)
-            panel.Children.Add(Hint("Henüz sabitlenen yok. \"Tüm uygulamalar\"da bir uygulamaya sağ tıklayıp sabitle."));
+            panel.Children.Add(Hint(L.T("Henüz sabitlenen yok. \"Tüm uygulamalar\"da bir uygulamaya sağ tıklayıp sabitle.")));
 
         if (Look.Tools)
         {
@@ -541,7 +595,7 @@ public sealed partial class StartPanel : Window
         if (Look.Frequent)
         {
             var frequent = Frequent(pins);
-            panel.Children.Add(Header("Sık kullanılanlar"));
+            panel.Children.Add(Header(L.T("Sık kullanılanlar")));
             var two = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };
             foreach (var (item, seconds) in frequent)
             {
@@ -552,13 +606,13 @@ public sealed partial class StartPanel : Window
             panel.Children.Add(two);
             if (frequent.Count == 0)
                 panel.Children.Add(Hint(_manager!.Settings.ScreenTimeEnabled
-                    ? "Kullandıkça burada belirir."
-                    : "Ekran süresi kaydı kapalı olduğu için boş."));
+                    ? L.T("Kullandıkça burada belirir.")
+                    : L.T("Ekran süresi kaydı kapalı olduğu için boş.")));
         }
 
         if (Look.Recent && _recent.Count > 0)
         {
-            panel.Children.Add(Header("Son dosyalar"));
+            panel.Children.Add(Header(L.T("Son dosyalar")));
             var files = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };
             foreach (var path in _recent.Where(r => !IsHidden(r)).Take(6))
             {
@@ -596,16 +650,16 @@ public sealed partial class StartPanel : Window
     private ContextMenu AddMenu()
     {
         var menu = new ContextMenu();
-        var folder = new MenuItem { Header = "Klasör sabitle…" };
+        var folder = new MenuItem { Header = L.T("Klasör sabitle…") };
         folder.Click += (_, _) =>
         {
-            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Başlat'a sabitlenecek klasör" };
+            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = L.T("Başlat'a sabitlenecek klasör") };
             if (Pick(() => dialog.ShowDialog(this))) Pin(dialog.FolderName);
         };
-        var file = new MenuItem { Header = "Dosya ya da program sabitle…" };
+        var file = new MenuItem { Header = L.T("Dosya ya da program sabitle…") };
         file.Click += (_, _) =>
         {
-            var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Başlat'a sabitlenecek dosya", DereferenceLinks = false };
+            var dialog = new Microsoft.Win32.OpenFileDialog { Title = L.T("Başlat'a sabitlenecek dosya"), DereferenceLinks = false };
             if (Pick(() => dialog.ShowDialog(this))) Pin(dialog.FileName);
         };
         menu.Items.Add(folder);
@@ -675,7 +729,7 @@ public sealed partial class StartPanel : Window
 
     private static void Power(string question, string arguments)
     {
-        if (Dialogs.Confirm(null, "DeskWidgets", question + " Kaydedilmemiş işlerin kaybolabilir.", "Evet", "Vazgeç", dangerous: true))
+        if (Dialogs.Confirm(null, L.T("DeskWidgets"), question + L.T(" Kaydedilmemiş işlerin kaybolabilir."), L.T("Evet"), "Vazgeç", dangerous: true))
             Start("shutdown.exe", arguments);
     }
 
@@ -860,10 +914,10 @@ public sealed partial class StartPanel : Window
     }
 
     private static TextBlock Heading(string text, Thickness margin = default) =>
-        new() { Text = text, FontSize = 12, FontWeight = FontWeights.SemiBold, Opacity = 0.75, Margin = margin, VerticalAlignment = VerticalAlignment.Center };
+        new() { Text = L.T(text), FontSize = 12, FontWeight = FontWeights.SemiBold, Opacity = 0.75, Margin = margin, VerticalAlignment = VerticalAlignment.Center };
 
     private static TextBlock Hint(string text) =>
-        new() { Text = text, FontSize = 12, Opacity = 0.55, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+        new() { Text = L.T(text), FontSize = 12, Opacity = 0.55, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
 
     private static ScrollViewer Scroll(FrameworkElement child) =>
         new() { Content = child, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };

@@ -56,8 +56,8 @@ public sealed class ScreenOverlay : Window
         Height = screen.Height / scale;
 
         _label.Child = _labelText;
-        _labelText.Text = pickColor ? "Rengini almak istediğin yere tıkla  ·  Esc: vazgeç"
-                                    : "Bölgeyi sürükleyerek seç  ·  Esc: vazgeç";
+        _labelText.Text = pickColor ? L.T("Rengini almak istediğin yere tıkla  ·  Esc: vazgeç")
+                                    : L.T("Bölgeyi sürükleyerek seç  ·  Esc: vazgeç");
         Canvas.SetLeft(_label, 20);
         Canvas.SetTop(_label, 20);
         _canvas.Children.Add(_selection);
@@ -113,7 +113,7 @@ public sealed class ScreenOverlay : Window
         {
             var pixel = ToPixel(point);
             var color = ColorAt(_shot, (int)pixel.X, (int)pixel.Y);
-            _labelText.Text = $"{Hex(color)}   ({color.R}, {color.G}, {color.B})";
+            _labelText.Text = L.F($"{Hex(color)}   ({color.R}, {color.G}, {color.B})");
             _label.BorderBrush = new SolidColorBrush(color);
             _label.BorderThickness = new Thickness(14, 0, 0, 0);
             Canvas.SetLeft(_label, Math.Min(point.X + 18, _canvas.ActualWidth - 180));

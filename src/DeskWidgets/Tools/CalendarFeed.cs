@@ -218,7 +218,7 @@ public static class CalendarFeed
         {
             if (!Notified.Add(e.Title + "|" + e.Start.Ticks)) continue;
             int minutes = Math.Max(1, (int)Math.Ceiling((e.Start - now).TotalMinutes));
-            ToastWindow.Show($"{minutes} dk sonra", e.JoinUrl is null ? e.Title : e.Title + "  ·  takvimde \"Katıl\" düğmesi var");
+            ToastWindow.Show(L.F($"{minutes} dk sonra"), e.JoinUrl is null ? e.Title : e.Title + L.T("  ·  takvimde \"Katıl\" düğmesi var"));
         }
     }
 }

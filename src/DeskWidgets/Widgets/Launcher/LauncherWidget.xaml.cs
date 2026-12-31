@@ -33,9 +33,9 @@ public partial class LauncherWidget : WidgetBase
         AddButton.Click += (_, _) =>
         {
             var menu = new ContextMenu { PlacementTarget = AddButton };
-            menu.Items.Add(Item("Program ya da dosya…", AddFile));
-            menu.Items.Add(Item("Klasör…", AddFolder));
-            menu.Items.Add(Item("Web sitesi…", AddSite));
+            menu.Items.Add(Item(L.T("Program ya da dosya…"), AddFile));
+            menu.Items.Add(Item(L.T("Klasör…"), AddFolder));
+            menu.Items.Add(Item(L.T("Web sitesi…"), AddSite));
             menu.IsOpen = true;
         };
     }
@@ -62,19 +62,19 @@ public partial class LauncherWidget : WidgetBase
 
     private void AddFile()
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Eklenecek dosya ya da program", DereferenceLinks = false };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = L.T("Eklenecek dosya ya da program"), DereferenceLinks = false };
         if (dialog.ShowDialog() == true) Add(dialog.FileName);
     }
 
     private void AddFolder()
     {
-        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Eklenecek klasör" };
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = L.T("Eklenecek klasör") };
         if (dialog.ShowDialog() == true) Add(dialog.FolderName);
     }
 
     private void AddSite()
     {
-        var input = InputDialog.Show(Window.GetWindow(this), "Web sitesi", "Adres (ör. youtube.com)", "")?.Trim();
+        var input = InputDialog.Show(Window.GetWindow(this), L.T("Web sitesi"), L.T("Adres (ör. youtube.com)"), "")?.Trim();
         if (string.IsNullOrEmpty(input)) return;
         if (!input.Contains("://")) input = "https://" + input;
         if (!Uri.TryCreate(input, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return;
@@ -127,7 +127,7 @@ public partial class LauncherWidget : WidgetBase
                 ContextMenu = new ContextMenu(),
             };
             button.Click += (_, _) => Launch(shortcut.Target);
-            button.ContextMenu.Items.Add(Item("Listeden kaldır", () =>
+            button.ContextMenu.Items.Add(Item(L.T("Listeden kaldır"), () =>
             {
                 _items.Remove(shortcut);
                 Changed();
@@ -178,7 +178,7 @@ public partial class LauncherWidget : WidgetBase
         catch (Exception ex)
         {
             Logger.Error("Açılamadı", ex);
-            Dialogs.Info(null, "Hızlı Başlat", $"Açılamadı:\n{target}");
+            Dialogs.Info(null, L.T("Hızlı Başlat"), L.F($"Açılamadı:\n{target}"));
         }
     }
 }

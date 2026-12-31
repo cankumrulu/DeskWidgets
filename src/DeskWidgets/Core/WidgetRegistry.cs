@@ -12,7 +12,11 @@ using DeskWidgets.Widgets.Weather;
 
 namespace DeskWidgets.Core;
 
-public sealed record WidgetDescriptor(string Type, string DisplayName, Func<WidgetBase> Create, string Description = "", string Icon = "\uE71D");
+public sealed record WidgetDescriptor(string Type, string NameText, Func<WidgetBase> Create, string DescriptionText = "", string Icon = "\uE71D")
+{
+    public string DisplayName => L.T(NameText);
+    public string Description => L.T(DescriptionText);
+}
 
 /// <summary>Uygulamanın tanıdığı widget türleri. Yeni widget = buraya bir satır.</summary>
 public static class WidgetRegistry

@@ -2,6 +2,18 @@
 
 [English](README.md) · [Türkçe](README.tr.md)
 
+## Unreleased / Henüz yayımlanmadı
+
+- Keep awake now also suppresses the screen saver temporarily; a helper restores its prior state even after an app crash. Native failures no longer leave the toggle falsely enabled. / Uyanık tut artık ekran koruyucuyu da geçici olarak engeller; uygulama çökse bile yardımcı süreç önceki durumu geri yükler. Windows hatasında düğme yanlışlıkla açık görünmez.
+- Downloader link inspection/copying, explicit stream selection, frame/document-scoped expiring cache, duplicate-job protection and clearer failed-link editing. / İndiricide bağlantı kontrolü/kopyalama, akış seçimi, çerçeve/belge bazlı süreli önbellek, yinelenen iş koruması ve anlaşılır bağlantı düzenleme.
+- Fix full video URL handoff from the browser extension, including YouTube Shorts and SPA navigation; reject homepage-only requests and show the supplied URL in Downloader. / Eklentiden tam video bağlantısı aktarımı, Shorts ve sayfa içi geçişler düzeltildi; ana sayfa adresleri engellenir ve gönderilen bağlantı İndirici'de görünür. [Details / Ayrıntılar](docs/DOWNLOADER-LINKS.md)
+- Named application workspaces remember window displays, relative positions/sizes and maximised state. Restore existing windows, optionally launch closed apps, update layouts and cancel restoration. Access through Layouts, tray/top-bar menus and searchable/favouritable commands. / Uygulama çalışma alanları pencere ekranlarını, göreli konum/boyutları ve büyütülmüş durumu hatırlar. Düzenler, tepsi/üst çubuk menüsü ve komut kutusundan açılır; ilerleme, iptal ve eksik ekran için ana ekrana dönüş desteklenir. [Details / Ayrıntılar](docs/WORKSPACES.md)
+- Turkish/English interface selection in Widget panel → General; apply with a normal restart. Existing installations remain Turkish. Notes, files and stored command identifiers are preserved. / Widget paneli → Genel bölümünde Türkçe/İngilizce arayüz seçimi; normal yeniden başlatmayla uygulanır. Mevcut kurulumlar Türkçe kalır; notlar, dosyalar ve kayıtlı komut kimlikleri korunur.
+- Language-aware dates, quota labels and countdowns; English command prefixes and reminder days alongside existing Turkish syntax. / Dile uygun tarih, kota ve kalan süre metinleri; mevcut Türkçe sözdizimine ek İngilizce komut başlangıçları ve hatırlatıcı günleri.
+- Language preference participates in appearance backups; older backups retain the current preference. Windows 10 target and dependencies are unchanged. / Dil tercihi görünüm yedeklerine dahil; eski yedekler mevcut tercihi korur. Windows 10 hedefi ve bağımlılıklar korunur.
+
+These changes are in the working source, not the published 0.3.0 ZIP. / Bu değişiklikler çalışma kaynaklarında; yayımlanmış 0.3.0 ZIP paketine dahil değildir.
+
 ## [0.3.0](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.3.0) — 2026-12-24
 
 **Available now / Yayımlandı:** Windows x64 package, English/Turkish release notes and SHA-256 checksums. / Windows x64 paketi, İngilizce/Türkçe sürüm notları ve SHA-256 özeti.

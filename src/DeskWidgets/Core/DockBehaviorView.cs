@@ -8,25 +8,25 @@ internal sealed class DockBehaviorView : StackPanel
     public DockBehaviorView(AppSettings settings, Action changed)
     {
         Margin = new Thickness(0, 0, 8, 12);
-        AddChoice("İkon büyümesi", "Fare yaklaşınca büyür. Kapalı seçeneği sıçrama ve kayma animasyonlarını kapatmaz.",
-            new[] { ("Kapalı", 0d), ("%20", .2), ("%45", .45), ("%70", .7) },
+        AddChoice(L.T("İkon büyümesi"), L.T("Fare yaklaşınca büyür. Kapalı seçeneği sıçrama ve kayma animasyonlarını kapatmaz."),
+            new[] { (L.T("Kapalı"), 0d), ("%20", .2), ("%45", .45), ("%70", .7) },
             () => settings.DockMagnification, value => settings.DockMagnification = value, changed);
-        AddChoice("Görünme gecikmesi", "Gizli Dock'u çağırmak için ekranın alt kenarında bekleme süresi.",
-            new[] { ("Anında", 0d), ("150 ms", 150d), ("300 ms", 300d), ("600 ms", 600d) },
+        AddChoice(L.T("Görünme gecikmesi"), L.T("Gizli Dock'u çağırmak için ekranın alt kenarında bekleme süresi."),
+            new[] { (L.T("Anında"), 0d), (L.T("150 ms"), 150d), (L.T("300 ms"), 300d), (L.T("600 ms"), 600d) },
             () => settings.DockShowDelayMs, value => settings.DockShowDelayMs = (int)value, changed);
-        AddChoice("Gizlenme gecikmesi", "Bir pencere Dock'un üstünü kapattığında, fare ayrıldıktan sonra bekleme süresi.",
-            new[] { ("Anında", 0d), ("300 ms", 300d), ("600 ms", 600d), ("1 sn", 1000d), ("1,5 sn", 1500d) },
+        AddChoice(L.T("Gizlenme gecikmesi"), L.T("Bir pencere Dock'un üstünü kapattığında, fare ayrıldıktan sonra bekleme süresi."),
+            new[] { (L.T("Anında"), 0d), (L.T("300 ms"), 300d), (L.T("600 ms"), 600d), (L.T("1 sn"), 1000d), (L.T("1,5 sn"), 1500d) },
             () => settings.DockHideDelayMs, value => settings.DockHideDelayMs = (int)value, changed);
-        AddChoice("Alt kenar boşluğu", "Ekranın alt kenarından uzaklık. Farklı ekran ölçeklerinde orantılı kalır.",
+        AddChoice(L.T("Alt kenar boşluğu"), L.T("Ekranın alt kenarından uzaklık. Farklı ekran ölçeklerinde orantılı kalır."),
             new[] { ("0", 0d), ("6", 6d), ("12", 12d), ("24", 24d), ("40", 40d) },
             () => settings.DockBottomGap, value => settings.DockBottomGap = (int)value, changed);
-        var background = new CheckBox { Content = "Sabitlenmemiş arka plan uygulamalarını göster", IsChecked = settings.DockShowBackgroundApps,
+        var background = new CheckBox { Content = L.T("Sabitlenmemiş arka plan uygulamalarını göster"), IsChecked = settings.DockShowBackgroundApps,
             Margin = new Thickness(0, 10, 0, 4) };
         background.SetResourceReference(Control.ForegroundProperty, "TextPrimary");
         background.Click += (_, _) => { settings.DockShowBackgroundApps = background.IsChecked == true; changed(); };
         Children.Add(background);
-        Children.Add(Label("Kapattığında yalnızca penceresi olmayan, sabitlenmemiş simgeler gizlenir. Sabitlenen uygulamalar ve çalışma göstergeleri kalır; hiçbir uygulama kapatılmaz.", 11));
-        var reset = new Button { Content = "Dock davranışını sıfırla", Style = (Style)Application.Current.FindResource("PanelButton"),
+        Children.Add(Label(L.T("Kapattığında yalnızca penceresi olmayan, sabitlenmemiş simgeler gizlenir. Sabitlenen uygulamalar ve çalışma göstergeleri kalır; hiçbir uygulama kapatılmaz."), 11));
+        var reset = new Button { Content = L.T("Dock davranışını sıfırla"), Style = (Style)Application.Current.FindResource("PanelButton"),
             HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
         reset.Click += (_, _) =>
         {

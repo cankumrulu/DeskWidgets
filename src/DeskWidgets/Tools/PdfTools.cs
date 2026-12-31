@@ -89,8 +89,8 @@ public static class PdfTools
     public static async Task<List<string>> MergeWithToastAsync(IReadOnlyList<string> sources)
     {
         var made = await Task.Run(() => Merge(sources));
-        ToastWindow.Show(made is null ? "PDF birleştirilemedi" : "PDF birleştirildi",
-            made is null ? "Dosyalardan biri okunamadı (bozuk ya da parolalı olabilir)." : $"{Path.GetFileName(made)}  ·  {sources.Count} dosya (kaynaklar değişmedi).");
+        ToastWindow.Show(made is null ? L.T("PDF birleştirilemedi") : L.T("PDF birleştirildi"),
+            made is null ? L.T("Dosyalardan biri okunamadı (bozuk ya da parolalı olabilir).") : L.F($"{Path.GetFileName(made)}  ·  {sources.Count} dosya (kaynaklar değişmedi)."));
         return made is null ? new() : new() { made };
     }
 
@@ -98,9 +98,9 @@ public static class PdfTools
     public static async Task<List<string>> SplitWithToastAsync(string source)
     {
         var (made, pages) = await Task.Run(() => { var count = PageCount(source); return (count > 1 ? Split(source) : null, count); });
-        ToastWindow.Show(made is null ? "PDF bölünmedi" : "PDF sayfalara bölündü",
-            made is not null ? $"{pages} sayfa, \"{Path.GetFileName(made)}\" klasöründe."
-            : pages == 1 ? "Bu dosya zaten tek sayfa." : "Dosya okunamadı ya da yeni klasör yazılamadı.");
+        ToastWindow.Show(made is null ? L.T("PDF bölünmedi") : L.T("PDF sayfalara bölündü"),
+            made is not null ? L.F($"{pages} sayfa, \"{Path.GetFileName(made)}\" klasöründe.")
+            : pages == 1 ? L.T("Bu dosya zaten tek sayfa.") : L.T("Dosya okunamadı ya da yeni klasör yazılamadı."));
         return made is null ? new() : new() { made };
     }
 

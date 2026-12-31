@@ -56,7 +56,7 @@ public sealed partial class PanelWindow : Window
             Topmost = true;
         }
 
-        Title = "DeskWidgets";
+        Title = L.T("DeskWidgets");
         Width = 660;
         Height = 560;
         ResizeMode = ResizeMode.CanMinimize;
@@ -96,7 +96,7 @@ public sealed partial class PanelWindow : Window
         _closeColorEditor = null;
         _tabBar.Children.Clear();
         foreach (var tab in _appearancePreview is null ? Tabs : new[] { "Görünüm" })
-            _tabBar.Children.Add(Button(tab, () => SelectTab(tab), tab == _tab));
+            _tabBar.Children.Add(Button(L.T(tab), () => SelectTab(tab), tab == _tab));
 
         _body.Children.Clear();
         _appearanceTargets.Clear();
@@ -145,7 +145,7 @@ public sealed partial class PanelWindow : Window
             grid.Children.Add(Card(row, new Thickness(0, 0, 8, 8), minHeight: 68));
         }
         _body.Children.Add(grid);
-        _body.Children.Add(Wrap(Button("Tümünü otomatik hizala", _manager.Arrange)));
+        _body.Children.Add(Wrap(Button(L.T("Tümünü otomatik hizala"), _manager.Arrange)));
     }
 
     private void BuildAppearance()
@@ -153,13 +153,13 @@ public sealed partial class PanelWindow : Window
         var settings = _appearancePreview ?? _manager.Settings;
         if (_appearancePreview is null)
         {
-            _body.Children.Add(Heading("Duvar kâğıdı"));
-            _body.Children.Add(Wrap(Button("Duvar kâğıdı seç  (resim, GIF, video)", () => WallpaperWindow.Open(_manager))));
+            _body.Children.Add(Heading(L.T("Duvar kâğıdı")));
+            _body.Children.Add(Wrap(Button(L.T("Duvar kâğıdı seç  (resim, GIF, video)"), () => WallpaperWindow.Open(_manager))));
         }
         else
         {
-            _body.Children.Add(Text("Deneme görünümü · Ayarların kaydedilmez.", 12, faded: true));
-            var sample = Text("DeskWidgets  ·  Widget önizlemesi", 14);
+            _body.Children.Add(Text(L.T("Deneme görünümü · Ayarların kaydedilmez."), 12, faded: true));
+            var sample = Text(L.T("DeskWidgets  ·  Widget önizlemesi"), 14);
             sample.Foreground = ThemeService.IsLight(settings.CardColor) ? ThemeService.Brush("#17171C") : Brushes.White;
             sample.FontFamily = ThemeService.Font(settings.FontName);
             _body.Children.Add(new Border { Child = sample, Background = ThemeService.Brush(settings.CardColor),
@@ -175,14 +175,14 @@ public sealed partial class PanelWindow : Window
         AddColorRow(ThemeService.Cards, settings.CardColor, hex => ApplyAppearance(card: hex), ColorTarget.Card);
 
         AppearanceHeading("Üst çubuk ve Dock zemini");
-        var bars = new[] { ("Kartla aynı", ""), ("Vurgu tonu", "accent"), ("Siyah", "#F2050507"), ("Saydam", "#40000000") };
+        var bars = new[] { (L.T("Kartla aynı"), ""), (L.T("Vurgu tonu"), "accent"), (L.T("Siyah"), "#F2050507"), (L.T("Saydam"), "#40000000") };
         var barRow = Wrap(bars.Select(b => (UIElement)Button(b.Item1, () => ApplyAppearance(bar: b.Item2), settings.BarColor == b.Item2)).ToArray());
         bool customBar = bars.All(b => b.Item2 != settings.BarColor);
         AddCustomColor(barRow, customBar ? settings.BarColor : null, ThemeService.BarHex(settings),
             ThemeService.Cards, ColorTarget.Bar, hex => ApplyAppearance(bar: hex));
 
         AppearanceHeading("Widget köşeleri");
-        _body.Children.Add(Wrap(new[] { ("Köşeli", 4), ("Hafif", 10), ("Yuvarlak", 16), ("Çok yuvarlak", 26) }
+        _body.Children.Add(Wrap(new[] { (L.T("Köşeli"), 4), (L.T("Hafif"), 10), (L.T("Yuvarlak"), 16), (L.T("Çok yuvarlak"), 26) }
             .Select(r => (UIElement)Button(r.Item1, () => ApplyAppearance(radius: r.Item2), settings.CardRadius == r.Item2)).ToArray()));
 
         AppearanceHeading("Yazı tipi (widget'lar ve üst çubuk)");
@@ -194,7 +194,7 @@ public sealed partial class PanelWindow : Window
         }).ToArray()));
 
         AppearanceHeading("Boyut");
-        _body.Children.Add(Wrap(new[] { ("Küçük", 0.85), ("Normal", 1.0), ("Büyük", 1.2), ("Çok büyük", 1.4) }
+        _body.Children.Add(Wrap(new[] { (L.T("Küçük"), 0.85), (L.T("Normal"), 1.0), (L.T("Büyük"), 1.2), (L.T("Çok büyük"), 1.4) }
             .Select(s => Button(s.Item1, () =>
             {
                 if (_appearancePreview is null) _manager.SetScale(s.Item2);
@@ -211,8 +211,8 @@ public sealed partial class PanelWindow : Window
             }, _appearancePreview is not null && Math.Abs(_previewOpacity - p / 100.0) < 0.01)).ToArray()));
 
         if (_appearancePreview is not null) return;
-        _body.Children.Add(Heading("Sıfırla"));
-        _body.Children.Add(Wrap(Button("Görünümü varsayılana döndür", () =>
+        _body.Children.Add(Heading(L.T("Sıfırla")));
+        _body.Children.Add(Wrap(Button(L.T("Görünümü varsayılana döndür"), () =>
         {
             var defaults = new AppSettings();
             _manager.SetTheme(defaults.Accent, defaults.CardColor, defaults.BarColor, defaults.CardRadius, defaults.FontName);
@@ -263,26 +263,29 @@ public sealed partial class PanelWindow : Window
 
     private void BuildProfiles()
     {
-        _body.Children.Add(Text("Widget'ları istediğin gibi yerleştir, sonra düzeni adıyla kaydet. " +
-                                "Renkler ve yazı tipi de kaydedilir. Tek tıkla (buradan ya da tepsi menüsünden) o düzene geç. Not ve liste içerikleri değişmez.", 12, faded: true));
+        _body.Children.Add(Heading(L.T("Uygulama çalışma alanları")));
+        _body.Children.Add(Text(L.T("Uygulama pencerelerinin ekranını, konumunu ve boyutunu kaydet; tek seferde geri yükle."), 12, faded: true));
+        _body.Children.Add(Wrap(Button(L.T("Çalışma alanlarını yönet"), () => WorkspaceWindow.Open(_manager))));
+        _body.Children.Add(Text(L.T("Widget'ları istediğin gibi yerleştir, sonra düzeni adıyla kaydet. ") +
+                                L.T("Renkler ve yazı tipi de kaydedilir. Tek tıkla (buradan ya da tepsi menüsünden) o düzene geç. Not ve liste içerikleri değişmez."), 12, faded: true));
 
-        _body.Children.Add(Heading("Şu anki düzeni kaydet"));
+        _body.Children.Add(Heading(L.T("Şu anki düzeni kaydet")));
         _body.Children.Add(Wrap(new[] { "Çalışma", "Oyun", "Sade" }
-            .Select(name => Button($"“{name}” olarak", () => SaveProfile(name)))
-            .Append(Button("Başka ad…", () =>
+            .Select(name => Button(L.F($"“{name}” olarak"), () => SaveProfile(name)))
+            .Append(Button(L.T("Başka ad…"), () =>
             {
-                var name = InputDialog.Show(this, "Yeni düzen", "Düzenin adı:", "")?.Trim();
+                var name = InputDialog.Show(this, L.T("Yeni düzen"), L.T("Düzenin adı:"), "")?.Trim();
                 if (!string.IsNullOrEmpty(name)) SaveProfile(name);
             })).ToArray()));
 
         if (_manager.Settings.Profiles.Count == 0) return;
-        _body.Children.Add(Heading("Kayıtlı düzenler"));
+        _body.Children.Add(Heading(L.T("Kayıtlı düzenler")));
         foreach (var (name, items) in _manager.Settings.Profiles)
         {
             var row = new DockPanel();
             var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            actions.Children.Add(Button("Uygula", () => _manager.ApplyProfile(name)));
-            actions.Children.Add(Button("Sil", () => _manager.DeleteProfile(name)));
+            actions.Children.Add(Button(L.T("Uygula"), () => _manager.ApplyProfile(name)));
+            actions.Children.Add(Button(L.T("Sil"), () => _manager.DeleteProfile(name)));
             foreach (FrameworkElement button in actions.Children) button.Margin = new Thickness(8, 0, 0, 0);
             DockPanel.SetDock(actions, Dock.Right);
             row.Children.Add(actions);
@@ -290,7 +293,7 @@ public sealed partial class PanelWindow : Window
             var names = items.Select(i => WidgetRegistry.Find(i.Type)?.DisplayName ?? i.Type);
             var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             texts.Children.Add(Text(name, 14));
-            texts.Children.Add(Text(items.Count == 0 ? "Boş masaüstü" : string.Join(", ", names), 11, faded: true));
+            texts.Children.Add(Text(items.Count == 0 ? L.T("Boş masaüstü") : string.Join(", ", names), 11, faded: true));
             row.Children.Add(texts);
             _body.Children.Add(Card(row, new Thickness(0, 0, 8, 8)));
         }
@@ -299,102 +302,122 @@ public sealed partial class PanelWindow : Window
     private void SaveProfile(string name)
     {
         if (_manager.Settings.Profiles.ContainsKey(name) &&
-            !Dialogs.Confirm(this, "Düzen", $"“{name}” düzeninin üzerine yazılsın mı?", "Üzerine yaz")) return;
+            !Dialogs.Confirm(this, L.T("Düzen"), L.F($"“{name}” düzeninin üzerine yazılsın mı?"), L.T("Üzerine yaz"))) return;
         _manager.SaveProfile(name);
     }
 
     private void BuildGeneral()
     {
-        _body.Children.Add(Heading("Ayar yedekleri"));
-        _body.Children.Add(Text("Dock, widget, görünüm ve kısayollarını dışa aktar; otomatik yedeklerden geri yükle. Kişisel içerikleri sen seçersin.", 12, faded: true));
-        _body.Children.Add(Wrap(Button("Yedekleme ve geri yükleme", () => new SettingsBackupWindow(_manager) { Owner = this }.ShowDialog())));
-        _body.Children.Add(Option("Üst çubuk", "Ekranın üstünde menü, açık uygulama, müzik, sistem durumu ve saat.",
+        _body.Children.Add(Heading(L.T("Arayüz dili / Interface language")));
+        string selectedLanguage = Localization.Normalize(_manager.Settings.Language);
+        var language = new WrapPanel();
+        void SelectLanguage(string value)
+        {
+            selectedLanguage = value;
+            foreach (Button choice in language.Children) choice.Tag = choice.Uid == value ? "selected" : null;
+        }
+        var turkish = Button(L.T("Türkçe"), () => SelectLanguage("tr"), selectedLanguage == "tr"); turkish.Uid = "tr";
+        var english = Button(L.T("English"), () => SelectLanguage("en"), selectedLanguage == "en"); english.Uid = "en";
+        language.Children.Add(turkish); language.Children.Add(english);
+        _body.Children.Add(language);
+        _body.Children.Add(Text(L.T("Dil değişikliği tüm pencerelere yeniden başlatıldığında uygulanır. Notların, komutların ve dosyaların değişmez."), 12, faded: true));
+        _body.Children.Add(Wrap(Button(L.T("Dili uygula ve yeniden başlat"), () =>
+        {
+            _manager.Settings.Language = selectedLanguage;
+            _manager.Save();
+            OnboardingService.TryClose();
+            _manager.Restart();
+        })));
+        _body.Children.Add(Heading(L.T("Ayar yedekleri")));
+        _body.Children.Add(Text(L.T("Dock, widget, görünüm ve kısayollarını dışa aktar; otomatik yedeklerden geri yükle. Kişisel içerikleri sen seçersin."), 12, faded: true));
+        _body.Children.Add(Wrap(Button(L.T("Yedekleme ve geri yükleme"), () => new SettingsBackupWindow(_manager) { Owner = this }.ShowDialog())));
+        _body.Children.Add(Option(L.T("Üst çubuk"), L.T("Ekranın üstünde menü, açık uygulama, müzik, sistem durumu ve saat."),
             _manager.Settings.TopBar, _manager.SetTopBar));
         if (_manager.Settings.TopBar)
         {
-            AddMonitorChoice("Üst çubuğun ekranı", _manager.Settings.TopBarMonitor, value => _manager.SetMonitor(value, dock: false));
-            _body.Children.Add(Heading("Üst çubukta göster"));
+            AddMonitorChoice(L.T("Üst çubuğun ekranı"), _manager.Settings.TopBarMonitor, value => _manager.SetMonitor(value, dock: false));
+            _body.Children.Add(Heading(L.T("Üst çubukta göster")));
             foreach (var (key, name, description) in TopBarWindow.Items)
                 _body.Children.Add(Option(name, description, !_manager.Settings.HiddenBarItems.Contains(key),
                     on => _manager.SetBarItem(key, on)));
-            _body.Children.Add(Heading("Davranış"));
+            _body.Children.Add(Heading(L.T("Davranış")));
         }
-        _body.Children.Add(Option("Dock", "Altta uygulama simgeleri. Sağ tık: sabitle, çıkar, taşı. Dosya sürükleyip bırakabilirsin.",
+        _body.Children.Add(Option(L.T("Dock"), L.T("Altta uygulama simgeleri. Sağ tık: sabitle, çıkar, taşı. Dosya sürükleyip bırakabilirsin."),
             _manager.Settings.Dock, _manager.SetDock));
         if (_manager.Settings.Dock)
-            AddMonitorChoice("Dock’un ekranı", _manager.Settings.DockMonitor, value => _manager.SetMonitor(value, dock: true));
-        _body.Children.Add(Option("Dock'u otomatik gizle", "Pencere üstüne gelince çekilir; ekranın alt kenarına gidince çıkar.",
+            AddMonitorChoice(L.T("Dock’un ekranı"), _manager.Settings.DockMonitor, value => _manager.SetMonitor(value, dock: true));
+        _body.Children.Add(Option(L.T("Dock'u otomatik gizle"), L.T("Pencere üstüne gelince çekilir; ekranın alt kenarına gidince çıkar."),
             _manager.Settings.DockAutoHide, on => { _manager.Settings.DockAutoHide = on; _manager.UpdateDockBehavior(); }));
         if (_manager.Settings.Dock)
         {
-            _body.Children.Add(Heading("Dock davranışı"));
+            _body.Children.Add(Heading(L.T("Dock davranışı")));
             _body.Children.Add(new DockBehaviorView(_manager.Settings, _manager.UpdateDockBehavior));
         }
-        _body.Children.Add(Option("Windows görev çubuğunu gizle", "Yerini Dock alır. Başlat için Windows tuşu. Uygulamadan çıkınca geri gelir.",
+        _body.Children.Add(Option(L.T("Windows görev çubuğunu gizle"), L.T("Yerini Dock alır. Başlat için Windows tuşu. Uygulamadan çıkınca geri gelir."),
             _manager.Settings.HideTaskbar, _manager.SetHideTaskbar));
-        _body.Children.Add(Option("Windows tuşu Başlat panelini açsın", $"Windows menüsü yerine DeskWidgets paneli{Shortcuts.Inline(Shortcuts.Start)}. Windows menüsü için Ctrl+Esc.",
+        _body.Children.Add(Option(L.T("Windows tuşu Başlat panelini açsın"), L.F($"Windows menüsü yerine DeskWidgets paneli{Shortcuts.Inline(Shortcuts.Start)}. Windows menüsü için Ctrl+Esc."),
             _manager.Settings.StartWinKey, _manager.SetStartWinKey));
-        _body.Children.Add(Option("Pano geçmişi", $"Metin, bağlantı ve resimler{Shortcuts.Inline(Shortcuts.Clipboard)}. Varsayılan yalnızca bellekte; gizlilik ve kalıcı sabitleme isteğe bağlı.",
+        _body.Children.Add(Option(L.T("Pano geçmişi"), L.F($"Metin, bağlantı ve resimler{Shortcuts.Inline(Shortcuts.Clipboard)}. Varsayılan yalnızca bellekte; gizlilik ve kalıcı sabitleme isteğe bağlı."),
             _manager.Settings.ClipboardHistory, on =>
             {
                 if (_manager.ClipboardHistory is { } history) history.SetEnabled(on);
                 else { _manager.Settings.ClipboardHistory = on; _manager.Save(); }
             }));
-        _body.Children.Add(Wrap(Button("Pano gizliliği ve saklama sınırları", () =>
+        _body.Children.Add(Wrap(Button(L.T("Pano gizliliği ve saklama sınırları"), () =>
         { if (_manager.ClipboardHistory is { } history) ClipboardSettingsWindow.Open(history); })));
-        _body.Children.Add(Option("Tam ekranda gizle", "Oyun, film ya da sunum tam ekrandayken widget'lar kaybolur.",
+        _body.Children.Add(Option(L.T("Tam ekranda gizle"), L.T("Oyun, film ya da sunum tam ekrandayken widget'lar kaybolur."),
             _manager.Settings.HideOnFullscreen, _manager.SetHideOnFullscreen));
-        _body.Children.Add(Option("Konumları kilitle", "Widget'lar yanlışlıkla sürüklenmez.",
+        _body.Children.Add(Option(L.T("Konumları kilitle"), L.T("Widget'lar yanlışlıkla sürüklenmez."),
             _manager.Settings.Locked, _manager.SetLocked));
-        _body.Children.Add(Option("Windows ile başlat", "Bilgisayar açılınca DeskWidgets de açılır.",
+        _body.Children.Add(Option(L.T("Windows ile başlat"), L.T("Bilgisayar açılınca DeskWidgets de açılır."),
             StartupHelper.IsEnabled, StartupHelper.SetEnabled));
 
         var settings = _manager.Settings;
-        _body.Children.Add(Option("Space ile önizleme", "Gezgin'de ya da masaüstünde dosya seçiliyken Space içine bakar.",
+        _body.Children.Add(Option(L.T("Space ile önizleme"), L.T("Gezgin'de ya da masaüstünde dosya seçiliyken Space içine bakar."),
             settings.SpacePreview, on => { settings.SpacePreview = on; _manager.Save(); }));
-        _body.Children.Add(Option("Ekran süresini kaydet", "Yalnızca program adı ve süre; veri bu bilgisayarda kalır.",
+        _body.Children.Add(Option(L.T("Ekran süresini kaydet"), L.T("Yalnızca program adı ve süre; veri bu bilgisayarda kalır."),
             settings.ScreenTimeEnabled, on => { settings.ScreenTimeEnabled = on; _manager.Save(); }));
-        _body.Children.Add(Option("Takvim bildirimleri", "Etkinlikten 10 dakika önce haber ver.",
+        _body.Children.Add(Option(L.T("Takvim bildirimleri"), L.T("Etkinlikten 10 dakika önce haber ver."),
             settings.CalendarAlerts, on => { settings.CalendarAlerts = on; _manager.Save(); }));
 
-        _body.Children.Add(Heading("İndirici"));
-        _body.Children.Add(Option("Tarayıcıda \"İndir\" düğmesi", "Video açıkken tarayıcı penceresinin köşesinde yüzen düğme.",
+        _body.Children.Add(Heading(L.T("İndirici")));
+        _body.Children.Add(Option(L.T("Tarayıcıda \"İndir\" düğmesi"), L.T("Video açıkken tarayıcı penceresinin köşesinde yüzen düğme."),
             settings.DownloadButton, on => { settings.DownloadButton = on; _manager.Save(); }));
-        _body.Children.Add(Option("Altyazıyı da indir", "Varsa Türkçe ve İngilizce altyazı videoya gömülür.",
+        _body.Children.Add(Option(L.T("Altyazıyı da indir"), L.T("Varsa Türkçe ve İngilizce altyazı videoya gömülür."),
             settings.DownloadSubtitles, on => { settings.DownloadSubtitles = on; _manager.Save(); }));
-        _body.Children.Add(Wrap(Button("İndirici'yi aç  (biçim ve klasör)", () => DownloadWindow.Open(_manager))));
+        _body.Children.Add(Wrap(Button(L.T("İndirici'yi aç  (biçim ve klasör)"), () => DownloadWindow.Open(_manager))));
 
-        _body.Children.Add(Heading("Uyarılar"));
-        _body.Children.Add(Option("Mola hatırlat", $"Bilgisayar başında her {AssistantService.BreakMinutes} dakikada bir.",
+        _body.Children.Add(Heading(L.T("Uyarılar")));
+        _body.Children.Add(Option(L.T("Mola hatırlat"), L.F($"Bilgisayar başında her {AssistantService.BreakMinutes} dakikada bir."),
             settings.BreakReminder, on => { settings.BreakReminder = on; _manager.Save(); }));
-        _body.Children.Add(Option("Su içmeyi hatırlat", $"Her {AssistantService.WaterMinutes} dakikada bir.",
+        _body.Children.Add(Option(L.T("Su içmeyi hatırlat"), L.F($"Her {AssistantService.WaterMinutes} dakikada bir."),
             settings.WaterReminder, on => { settings.WaterReminder = on; _manager.Save(); }));
-        _body.Children.Add(Option("Pil uyarısı", "Pil %20'nin altına inince bildir.",
+        _body.Children.Add(Option(L.T("Pil uyarısı"), L.T("Pil %20'nin altına inince bildir."),
             settings.BatteryWarning, on => { settings.BatteryWarning = on; _manager.Save(); }));
 
-        _body.Children.Add(Heading("Kısayollar ve ipuçları"));
-        _body.Children.Add(Text("Sağ tık  ·  widget'a özel ayarlar\n" +
-                                "Sürükle bırak  ·  kenarlara ve diğer widget'lara yapışır\n" +
-                                "Müzik widget'ında fare tekerleği  ·  ses ayarı", 12, faded: true));
-        _body.Children.Add(Wrap(Button("Kısayolları değiştir", () => SelectTab("Kısayollar"))));
-        _body.Children.Add(Wrap(Button("Hoş geldin turunu aç", OnboardingService.Start)));
+        _body.Children.Add(Heading(L.T("Kısayollar ve ipuçları")));
+        _body.Children.Add(Text(L.T("Sağ tık  ·  widget'a özel ayarlar\n") +
+                                L.T("Sürükle bırak  ·  kenarlara ve diğer widget'lara yapışır\n") +
+                                L.T("Müzik widget'ında fare tekerleği  ·  ses ayarı"), 12, faded: true));
+        _body.Children.Add(Wrap(Button(L.T("Kısayolları değiştir"), () => SelectTab("Kısayollar"))));
+        _body.Children.Add(Wrap(Button(L.T("Hoş geldin turunu aç"), OnboardingService.Start)));
     }
 
     private void AddMonitorChoice(string title, string current, Action<string> select)
     {
         _body.Children.Add(Heading(title));
-        var row = Wrap(Button("Ana ekranı izle", () => select(""), current.Length == 0));
+        var row = Wrap(Button(L.T("Ana ekranı izle"), () => select(""), current.Length == 0));
         var screens = System.Windows.Forms.Screen.AllScreens;
         for (int index = 0; index < screens.Length; index++)
         {
             var screen = screens[index];
-            string label = $"Ekran {index + 1} · {screen.Bounds.Width} × {screen.Bounds.Height}" + (screen.Primary ? " · Ana" : "");
+            string label = L.F($"Ekran {index + 1} · {screen.Bounds.Width} × {screen.Bounds.Height}") + (screen.Primary ? L.T(" · Ana") : "");
             row.Children.Add(Button(label, () => select(screen.DeviceName),
                 current.Equals(screen.DeviceName, StringComparison.OrdinalIgnoreCase)));
         }
         _body.Children.Add(row);
         if (current.Length > 0 && !screens.Any(screen => screen.DeviceName.Equals(current, StringComparison.OrdinalIgnoreCase)))
-            _body.Children.Add(Text("Seçili ekran bağlı değil. Şimdilik ana ekran kullanılıyor.", 12, faded: true));
+            _body.Children.Add(Text(L.T("Seçili ekran bağlı değil. Şimdilik ana ekran kullanılıyor."), 12, faded: true));
     }
 
     private Border Option(string title, string description, bool value, Action<bool> changed)
@@ -462,8 +485,8 @@ public sealed partial class PanelWindow : Window
     };
 
     private static TextBlock Heading(string text) =>
-        new() { Text = text, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 8) };
+        new() { Text = Localization.T(text), FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 8) };
 
     private static TextBlock Text(string text, double size, bool faded = false) =>
-        new() { Text = text, FontSize = size, Opacity = faded ? 0.65 : 1, TextWrapping = TextWrapping.Wrap };
+        new() { Text = Localization.T(text), FontSize = size, Opacity = faded ? 0.65 : 1, TextWrapping = TextWrapping.Wrap };
 }

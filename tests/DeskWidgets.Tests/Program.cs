@@ -5,6 +5,76 @@ using DeskWidgets.Core;
 using DeskWidgets.Tools;
 
 int failed = 0;
+if (args.Contains("--process-memory"))
+{
+    var list = new ProcessList();
+    var monitor = new DeskWidgets.Widgets.SystemMonitor.SystemStats();
+    void Benchmark(string label, Action read)
+    {
+        read();
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        long initial = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 10; i++) read();
+        Console.WriteLine($"{label} {(GC.GetAllocatedBytesForCurrentThread()-initial)/10} bytes/read {timer.Elapsed.TotalMilliseconds/10:F1} ms");
+    }
+    Benchmark("Programs", () => list.Read());
+    Benchmark("Monitor", () => monitor.ReadTopProcesses(5));
+    foreach (var group in list.Read().Where(g => g.Exe.EndsWith("msedgewebview2.exe", StringComparison.OrdinalIgnoreCase)))
+        Console.WriteLine($"{group.Name} {group.Count} {group.Memory/1048576} MiB {group.Hosts}");
+    Console.WriteLine($"Private {list.PrivateMemory} Self {list.OwnMemory/1048576} MiB");
+    ProcessPanelTests.Run();
+    return 0;
+}
+if (args is ["--wallpaper-player", var clipPath])
+{
+    WallpaperPlayerTests.Run(clipPath);
+    return 0;
+}
+if(args.Contains("--import-fixtures") || args.Contains("--import-live"))
+{
+    await WallpaperImportTests.Run(args.Contains("--import-live"));
+    return 0;
+}
+if (args.Contains("--gallery"))
+{
+    GalleryTests.Run();
+    return 0;
+}
+
+if (args.Contains("--awake-native"))
+{
+    KeepAwakeTests.Native(args[Array.IndexOf(args, "--awake-native") + 1]);
+    return 0;
+}
+if (args.Contains("--awake-owner"))
+{
+    KeepAwakeTests.Owner(args[Array.IndexOf(args, "--awake-owner") + 1]);
+    return 0;
+}
+if (args.Contains("--download-link-ui"))
+{
+    DownloadLinkUiTests.Run(args.SkipWhile(arg => arg != "--download-link-ui").Skip(1).FirstOrDefault() ?? "tr");
+    return 0;
+}
+
+if (args.Contains("--workspace-ui"))
+{
+    var options = args.SkipWhile(arg => arg != "--workspace-ui").Skip(1).ToArray();
+    WorkspaceUiTests.Run(options.FirstOrDefault() ?? "tr", options.Skip(1).FirstOrDefault());
+    return 0;
+}
+if (args.Contains("--workspaces"))
+{
+    WorkspaceTests.Run(Verify);
+    return failed == 0 ? 0 : 1;
+}
+
+if (args.Contains("--language-ui"))
+{
+    var options = args.SkipWhile(arg => arg != "--language-ui").Skip(1).ToArray();
+    LocalizationUiTests.Run(options.FirstOrDefault() ?? "en", options.Skip(1).FirstOrDefault());
+    return 0;
+}
 
 if (args.Contains("--clipboard-ui"))
 {
@@ -92,6 +162,10 @@ SettingsBackupTests.Run(Verify);
 CommandLibraryTests.Run(Verify);
 TopBarOverflowTests.Run(Verify);
 ClipboardHistoryTests.Run(Verify);
+LocalizationTests.Run(Verify);
+WorkspaceTests.Run(Verify);
+VideoLinkTests.Run(Verify);
+KeepAwakeTests.Run(Verify);
 var logos = new[] { @"a\L.targetsize-16_altform-unplated.png", @"a\L.targetsize-256_altform-unplated.png", @"a\L.targetsize-48_altform-unplated.png",
     @"a\L.targetsize-256_altform-unplated_contrast-black.png", @"a\L.targetsize-256_altform-lightunplated.png", @"a\L.scale-200.png" };
 Verify("Simge: zeminsiz olanlardan büyüğü, açık temada açık tema çizimi seçilir",
@@ -222,6 +296,33 @@ Find("Büyük İ ve ı karışmaz", "isler", "İşler");
 Find("Ada başlayan önde, sonra yeni olan", "rapor", "Rapor.docx", "Yıllık rapor 2025.xlsx");
 Find("Kelime sırası önemsiz", "2025 rapor", "Yıllık rapor 2025.xlsx");
 Find("Eşleşmeyen boş döner", "yok böyle", new string[0]);
+{
+    var catalog = new FileIndex.Catalog();
+    var parent = catalog.Folder(@"C:\b");
+    foreach (var item in files) catalog.Add(parent, item.Name, item.IsFolder, item.Modified);
+    for (int i = 0; i < 5000; i++)
+        catalog.Add(parent, $"DOSYA {i:D4} " + new string('x', i % 49), i % 7 == 0, new DateTime(2026, 1, 1).AddHours(i % 17));
+    catalog.Add(3, "İç klasör", true, DateTime.Today);
+    catalog.Add(5004, "ödev.txt", false, DateTime.Today);
+    Verify("Dizin: iç içe klasör yolu", catalog[5005].Path == @"C:\b\İşler\İç klasör\ödev.txt");
+    var reference = catalog.ToArray();
+    Verify("Dizin: blok sınırı, klasör ve tarih", catalog.Count == 5006 && catalog[2055].IsFolder &&
+        catalog[2055].Path == Path.Join(@"C:\b", "DOSYA 2051 " + new string('x', 2051 % 49)) &&
+        catalog[2055].Modified == new DateTime(2026, 1, 1).AddHours(2051 % 17));
+    foreach (var term in new[] { "isler", "sinav", "rapor", "dosya", "x dosya", "0", "  " })
+        Verify("Dizin: sıralama ve eşleşme " + term, new[] { 0, 1, 3, 8, 100 }.All(limit =>
+            FileIndex.Search(catalog, term, limit).Select(f => f.Path)
+                .SequenceEqual(FileIndex.Search(reference, term, limit).Select(f => f.Path))));
+}
+{
+    byte[] pixels = [0, 0, 0, 0, 70, 40, 100, 130, 210, 24, 64, 255];
+    var bitmap = System.Windows.Media.Imaging.BitmapSource.Create(3, 1, 96, 96,
+        System.Windows.Media.PixelFormats.Pbgra32, null, pixels, 12);
+    var restored = DeskWidgets.Docking.ShellIcon.PackedIcon.Pack(bitmap).Unpack();
+    var copy = new byte[12];
+    restored.CopyPixels(copy, 12, 0);
+    Verify("Simge: önbellekte renk ve saydamlık kayıpsız", restored.IsFrozen && pixels.SequenceEqual(copy));
+}
 
 // Claude kullanım hesabı.
 void Verify(string name, bool ok, string detail = "")
@@ -310,6 +411,20 @@ Verify("Geri al: açılış bağımsız değişkenleri korunur", OptimizeUndo.Ar
     var tree = ProcessTree.Build(new[] { 10, 11, 13 }, map);
     Verify("Süreç ağacı: alt süreçler girintili, başka programdan olan da altında", string.Join(" ", tree.Select(n => $"{n.Id}:{n.Depth}")) == "10:0 11:1 12:2 13:0");
     Verify("Süreç ağacı: numarası yeniden kullanılan baba sayılmaz", ProcessTree.Build(new[] { 10, 11 }, map, (_, _) => false).All(n => n.Depth == 0));
+    var hosts = new Dictionary<int, ProcessSample>
+    {
+        [1] = new(1, 0, 1, "SearchHost", 1, default, 1),
+        [2] = new(2, 1, 1, "msedgewebview2", 2, default, 1 << 20),
+        [3] = new(3, 2, 1, "msedgewebview2", 3, default, 2 << 20),
+        [4] = new(4, 0, 1, "TeamViewer", 4, default, 1),
+        [5] = new(5, 4, 1, "msedgewebview2", 5, default, 4 << 20)
+    };
+    var breakdown = ProcessList.Hosts("msedgewebview2.exe", new[] {2,3,5}, hosts);
+    Verify("WebView2: ayrı ana uygulamalara göre RAM", breakdown == $"TeamViewer {ProcessList.Size(4<<20)} · SearchHost {ProcessList.Size(3<<20)}");
+    hosts[1] = hosts[1] with { Started = 9 };
+    Verify("WebView2: yeniden kullanılan süreç kimliği", ProcessSnapshot.WebViewOwner(3,hosts) == null);
+    hosts[2] = hosts[2] with { Parent = 2 };
+    Verify("WebView2: döngüsel süreç ağacı", ProcessSnapshot.WebViewOwner(2,hosts) == null);
     var live = ProcessTree.Snapshot();
     Verify("Süreç ağacı: canlı okuma bu süreci ve başlatanını verir", live.TryGetValue(Environment.ProcessId, out var me) && me.Parent > 0 && me.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
 }
@@ -810,6 +925,10 @@ Parse("Seçili gün varken göreli süre", "5 çay", new DateTime(2026, 12, 17, 
 
     Verify("Duvar kâğıdı: dosya türleri tanınır", Wallpaper.KindOf("a.JPG") == WallpaperKind.Image && Wallpaper.KindOf("b.webm") == WallpaperKind.Media && Wallpaper.KindOf("c.avi") == WallpaperKind.Legacy && Wallpaper.KindOf("d.html") == WallpaperKind.Web && Wallpaper.KindOf("e.exe") is null);
     var projects = Directory.CreateTempSubdirectory("deskwidgets-test-wp-").FullName;
+    Verify("Retired wallpaper presets ignored", Wallpaper.Resolve("dwscene:Aurora") is null);
+    var retired = Path.Combine(projects,"old.dwscene");
+    File.WriteAllText(retired,"{}");
+    Verify("Retired files ignored and preserved", Wallpaper.Resolve(retired) is null && File.Exists(retired));
     string Project(string name, string json)
     {
         var folder = Directory.CreateDirectory(Path.Combine(projects, name)).FullName;
@@ -818,7 +937,18 @@ Parse("Seçili gün varken göreli süre", "5 çay", new DateTime(2026, 12, 17, 
         return folder;
     }
     Verify("Duvar kâğıdı: Wallpaper Engine video projesi", Wallpaper.Resolve(Project("v", "{\"type\":\"Video\",\"file\":\"v.mp4\",\"title\":\"Deniz\"}")) is { Kind: WallpaperKind.Media, Title: "Deniz" });
-    Verify("Duvar kâğıdı: scene projesi açılmaz", Wallpaper.Resolve(Project("s", "{\"type\":\"scene\",\"file\":\"v.mp4\"}")) is null);
+    Verify("Scene rejects incorrect entry", Wallpaper.Resolve(Project("s", "{\"type\":\"scene\",\"file\":\"v.mp4\"}")) is null);
+    var sceneDir = Project("Golf R", """{"type":"Scene","file":"scene.json","title":"Golf R"}""");
+    Verify("Missing scene rejected", Wallpaper.Resolve(sceneDir) is null);
+    File.WriteAllText(Path.Combine(sceneDir, "scene.json"), "{}");
+    Verify("Unpacked scene ignored", Wallpaper.Resolve(sceneDir) is null);
+    var pkg = Path.Combine(sceneDir,"scene.pkg");
+    File.WriteAllText(pkg,"fixture");
+    Verify("Packed scene ignored and preserved", Wallpaper.Resolve(sceneDir) is null && File.Exists(pkg));
+    var webDir = Project("web", """{"type":"web","file":"index.html"}""");
+    File.WriteAllText(Path.Combine(webDir,"index.html"),"<html></html>");
+    Verify("Wallpaper Engine web projects remain supported",Wallpaper.Resolve(webDir)?.Kind==WallpaperKind.Web);
+    Verify("Application rejected", Wallpaper.Resolve(Project("app", """{"type":"application","file":"v.mp4"}""")) is null);
     Verify("Duvar kâğıdı: klasör dışı dosya reddedilir", Wallpaper.Resolve(Project("k", "{\"type\":\"video\",\"file\":\"..\\\\v\\\\v.mp4\"}")) is null);
     Directory.Delete(projects, recursive: true);
 }

@@ -15,18 +15,20 @@ using Forms = System.Windows.Forms;
 
 namespace DeskWidgets.Tools;
 
-/// <summary>Image: Windows'un kendi duvar kâğıdı. Media ve Web: Chromium (WebView2). Legacy: Windows oynatıcısı.</summary>
+/// <summary>Image: Windows'un kendi duvar kâğıdı. MP4 ve Legacy: Windows oynatıcısı. Diğer biçimler ve web: WebView2.</summary>
 public enum WallpaperKind { Image, Media, Legacy, Web }
 
 /// <param name="Path">Listede ve ayarda tutulan yol (dosya ya da Wallpaper Engine'in project.json'u).</param>
 /// <param name="File">Oynatılacak dosya.</param>
 /// <param name="Properties">Web duvar kâğıdının varsayılan ayarları (project.json).</param>
-public sealed record WallpaperSource(string Path, string File, WallpaperKind Kind, string Title, string Preview, string? Properties = null);
+public sealed record WallpaperSource(string Path, string File, WallpaperKind Kind, string Title, string Preview, string? Properties = null)
+{
+    internal bool Personal { get; init; }
+}
 
 /// <summary>
 /// Duvar kâğıdı: durağan resimler Windows'a verilir (uygulama kapalıyken de kalır, bellek harcamaz);
 /// video, hareketli resim ve web sayfaları masaüstü simgelerinin arkasına yerleştirilen bir pencerede oynatılır.
-/// Wallpaper Engine'in video ve web projeleri de açılır; "scene" türü o programa özel olduğu için açılamaz.
 /// </summary>
 public static class Wallpaper
 {
@@ -37,6 +39,9 @@ public static class Wallpaper
 
     /// <summary>Biçimi oynatılamayan son video; pencere bunu dönüştürmeyi önerir.</summary>
     public static string? Unplayable { get; private set; }
+
+    internal static bool PreferNative(WallpaperSource source) => source.Kind == WallpaperKind.Legacy ||
+        source.Kind == WallpaperKind.Media && Path.GetExtension(source.File).ToLowerInvariant() is ".mp4" or ".m4v" or ".mov";
 
     public static WallpaperKind? KindOf(string path) => System.IO.Path.GetExtension(path).ToLowerInvariant() switch
     {
@@ -67,15 +72,17 @@ public static class Wallpaper
                 var full = System.IO.Path.GetFullPath(System.IO.Path.Combine(folder, name));
                 return full.StartsWith(folder + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) && File.Exists(full) ? full : null;
             }
-            if (Text("type").ToLowerInvariant() is "scene" or "application") return null;
+            var type = Text("type").ToLowerInvariant();
+            if (type == "application") return null;
+            var title = Text("title") is { Length: > 0 } t ? t : System.IO.Path.GetFileName(folder);
+            if (type == "scene") return null;
             if (Inside(Text("file")) is not { } file || KindOf(file) is not { } kind) return null;
             var properties = root.TryGetProperty("general", out var general) && general.ValueKind == JsonValueKind.Object
                 && general.TryGetProperty("properties", out var p) && p.ValueKind == JsonValueKind.Object
                 // Wallpaper Engine ayarları ada göre sıralı verir; bazı sayfalar bu sıraya güvenir.
                 ? "{" + string.Join(",", p.EnumerateObject().OrderBy(x => x.Name, StringComparer.Ordinal).Select(x => JsonSerializer.Serialize(x.Name) + ":" + x.Value.GetRawText())) + "}"
                 : null;
-            var title = Text("title") is { Length: > 0 } t ? t : System.IO.Path.GetFileName(folder);
-            return new(path, file, kind, title, Inside(Text("preview")) ?? file, properties);
+            return new(path, file, kind, title, Inside(Text("preview")) ?? file, properties) {Personal=root.TryGetProperty("personal",out var ownProject) && ownProject.ValueKind==JsonValueKind.True};
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
@@ -85,7 +92,7 @@ public static class Wallpaper
     }
 
     /// <summary>Steam'deki Wallpaper Engine öğeleri; Steam yoksa null. Yalnızca project.json dosyaları okunur.</summary>
-    public static (List<string> Usable, int Skipped)? EngineLibrary()
+    internal static IEnumerable<string>? SteamLibraries()
     {
         if (Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) is not string steam || !Directory.Exists(steam)) return null;
         var libraries = new List<string> { System.IO.Path.GetFullPath(steam) };
@@ -93,6 +100,12 @@ public static class Wallpaper
         if (File.Exists(list))
             libraries.AddRange(Regex.Matches(File.ReadAllText(list), "\"path\"\\s+\"([^\"]+)\"").Select(m => System.IO.Path.GetFullPath(m.Groups[1].Value.Replace(@"\\", @"\"))));
 
+        return libraries.Distinct(StringComparer.OrdinalIgnoreCase);
+    }
+
+    public static (List<string> Usable, int Skipped)? EngineLibrary(bool includeScenes=false)
+    {
+        if (SteamLibraries() is not { } libraries) return null;
         var usable = new List<string>();
         var skipped = 0;
         foreach (var library in libraries.Distinct(StringComparer.OrdinalIgnoreCase))
@@ -104,7 +117,7 @@ public static class Wallpaper
                 if (!Directory.Exists(root)) continue;
                 foreach (var project in Directory.GetDirectories(root).Select(d => System.IO.Path.Combine(d, "project.json")).Where(File.Exists))
                 {
-                    if (Resolve(project) is not null) usable.Add(project);
+                    if (Resolve(project) is not null || includeScenes && ImportProject.Read(project)?.Scene==true) usable.Add(project);
                     else skipped++;
                 }
             }
@@ -112,37 +125,42 @@ public static class Wallpaper
         return (usable, skipped);
     }
 
-    public static void Apply(WidgetManager manager, string path)
+    internal static bool Apply(WidgetManager manager, string path)
     {
         var settings = manager.Settings;
-        if (Resolve(path) is not { } source) return;
+        if (Resolve(path) is not { } source) return false;
         Unplayable = null;
         // İlk değişiklikten önceki duvar kâğıdı, geri dönebilmek için saklanır.
-        settings.OriginalWallpaper ??= Current();
+        if (!File.Exists(settings.OriginalWallpaper)) settings.OriginalWallpaper = Current();
         settings.Wallpaper = path;
         manager.Save();
         Stop();
         if (source.Kind == WallpaperKind.Image) SetStatic(source.File);
         else Start(manager, source);
+        return true;
     }
 
     /// <summary>Uygulama açılırken hareketli duvar kâğıdını geri getirir (durağanı Windows zaten hatırlar).</summary>
     public static void Resume(WidgetManager manager)
     {
         if (manager.Settings.Wallpaper is { } path && Resolve(path) is { } source && source.Kind != WallpaperKind.Image)
+        {
             Start(manager, source);
+        }
     }
 
     /// <summary>DeskWidgets'ın koymadan önceki duvar kâğıdına döner.</summary>
-    public static void Restore(WidgetManager manager)
+    public static bool Restore(WidgetManager manager)
     {
         Stop();
         var settings = manager.Settings;
-        if (settings.OriginalWallpaper is { } original) SetStatic(original);
+        if (settings.OriginalWallpaper is { } original && File.Exists(original)) SetStatic(original);
         settings.Wallpaper = null;
         settings.OriginalWallpaper = null;
         manager.Save();
+        return true;
     }
+
 
     /// <summary>Başka bir duvar kâğıdı uygulaması açıksa ikisi aynı anda çalışır; kullanıcı bunu bilmeli.</summary>
     public static bool OtherAppRunning => new[] { "wallpaper64", "wallpaper32", "Lively" }.Any(name => System.Diagnostics.Process.GetProcessesByName(name).Length > 0);
@@ -162,6 +180,7 @@ public static class Wallpaper
         var ui = Application.Current.Dispatcher;
         _host = new Host(manager.Settings, source, message => ui.BeginInvoke(() =>
         {
+            if (manager.Settings.Wallpaper != source.Path) return;
             Stop();
             // Bozuk resim ya da web sayfası dönüştürülemez; kendi ürettiğimiz kopya da yeniden önerilmez.
             if (GifConverter.IsVideo(source.File) && !source.File.Contains(" (H264)", StringComparison.Ordinal))
@@ -172,7 +191,7 @@ public static class Wallpaper
             manager.Settings.Wallpaper = null;
             manager.Save();
             Failed?.Invoke(message);
-            ToastWindow.Show("Duvar kâğıdı açılamadı", message);
+            ToastWindow.Show(L.T("Duvar kâğıdı açılamadı"), message);
         }));
     }
 
@@ -266,9 +285,10 @@ public static class Wallpaper
             var covered = _settings.WallpaperPauseCovered && front != IntPtr.Zero && (IsZoomed(front) || FullscreenDetector.IsFullscreenAppActive())
                 ? Forms.Screen.FromHandle(front).DeviceName
                 : null;
-            var battery = _settings.WallpaperPauseBattery && Forms.SystemInformation.PowerStatus.PowerLineStatus == Forms.PowerLineStatus.Offline;
+            var battery = Forms.SystemInformation.PowerStatus.PowerLineStatus == Forms.PowerLineStatus.Offline;
             foreach (var surface in _surfaces)
-                surface.Update(_locked || battery || covered == surface.Device, _settings.WallpaperMuted, _settings.WallpaperFit);
+                surface.Update(_locked || (battery && _settings.WallpaperPauseBattery) || covered == surface.Device,
+                    _settings.WallpaperMuted, _settings.WallpaperFit, _locked || covered == surface.Device);
         }
 
         public void Refresh() => _dispatcher?.BeginInvoke(() => Guard(Tick));
@@ -319,6 +339,10 @@ public static class Wallpaper
         private readonly Action<string> _failed;
         private HwndSource? _source;
         private MediaElement? _video;
+        private GpuWallpaper? _gpu;
+        private readonly WallpaperSource _wallpaper;
+        private long? _hiddenSince;
+        private TimeSpan? _resumeAt;
         private CoreWebView2Controller? _web;
         private bool _disposed;
         private readonly WallpaperKind _kind;
@@ -332,9 +356,10 @@ public static class Wallpaper
         /// <summary>Pencere kaybolduysa ya da oynatıcı süreci çöktüyse yanlış; ekran yeniden kurulur.</summary>
         public bool Alive => IsWindow(_window) && !(DateTime.UtcNow - _brokenAt > TimeSpan.FromSeconds(3));
 
-        public Surface(IntPtr parent, IntPtr after, Forms.Screen screen, WallpaperSource wallpaper, Action<string> failed)
+        public Surface(IntPtr parent, IntPtr after, Forms.Screen screen, WallpaperSource wallpaper, Action<string> failed, bool useGpu = true)
         {
             Device = screen.DeviceName;
+            _wallpaper = wallpaper;
             Bounds = screen.Bounds;
             _failed = failed;
             _kind = wallpaper.Kind;
@@ -350,33 +375,113 @@ public static class Wallpaper
             SetLayeredWindowAttributes(_window, 0, 255, 2);
             SetWindowPos(_window, after, origin.X, origin.Y, Bounds.Width, Bounds.Height, 0x0010 | 0x0040);
 
-            if (wallpaper.Kind == WallpaperKind.Legacy) PlayLegacy(wallpaper);
+            if (useGpu && PreferNative(wallpaper) && wallpaper.Kind == WallpaperKind.Media)
+            {
+                // The first Update knows whether this monitor is actually visible.
+                _sleepPosition = 0;
+                SetLayeredWindowAttributes(_window, 0, 0, 2);
+            }
+            else if (PreferNative(wallpaper)) PlayNative(wallpaper);
             else _ = LoadWebAsync(wallpaper);
         }
 
-        private void PlayLegacy(WallpaperSource wallpaper)
+        private double? _sleepPosition;
+
+        private void StartGpu(double position)
+        {
+            try
+            {
+                _gpu = new GpuWallpaper(_window, Bounds.Width, Bounds.Height, _wallpaper.File, Fallback, position,
+                    () => SetLayeredWindowAttributes(_window, 0, 255, 2), _muted);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("GPU oynatıcı başlatılamadı", ex);
+                Fallback();
+            }
+        }
+
+        private void Fallback()
+        {
+            if (_disposed) return;
+            _gpu?.Dispose();
+            _gpu = null;
+            SetLayeredWindowAttributes(_window, 0, 255, 2);
+            PlayNative(_wallpaper);
+            if (_video != null) _video.IsMuted = _muted || _paused;
+        }
+
+        private HwndSource CreateSource()
         {
             const int child = 0x40000000, visible = 0x10000000;
-            _source = new HwndSource(new HwndSourceParameters("DeskWidgets oynatıcı")
+            return new HwndSource(new HwndSourceParameters("DeskWidgets oynatıcı")
             {
                 ParentWindow = _window, WindowStyle = child | visible, PositionX = 0, PositionY = 0, Width = Bounds.Width, Height = Bounds.Height,
             });
-            _video = new MediaElement { LoadedBehavior = MediaState.Manual, UnloadedBehavior = MediaState.Manual, IsMuted = true, ScrubbingEnabled = true };
-            _video.MediaEnded += (_, _) =>
+        }
+
+        private void PlayNative(WallpaperSource wallpaper)
+        {
+            try
             {
-                _video.Position = TimeSpan.Zero;
-                _video.Play();
-            };
-            _video.MediaFailed += (_, e) =>
+                _source ??= CreateSource();
+                var root = _source.RootVisual as Grid ?? new Grid { Background = Brushes.Black };
+                var resume = _resumeAt;
+                _resumeAt = null;
+                var video = _video = new MediaElement
+                {
+                    LoadedBehavior = MediaState.Manual, UnloadedBehavior = MediaState.Manual,
+                    IsMuted = true, ScrubbingEnabled = true,
+                    Stretch = _fit ? Stretch.Uniform : Stretch.UniformToFill
+                };
+                video.MediaEnded += (_, _) =>
+                {
+                    if (_disposed || _video != video) return;
+                    video.Position = TimeSpan.Zero;
+                    if (!_paused) video.Play();
+                };
+                video.MediaOpened += (_, _) =>
+                {
+                    if (_disposed || _video != video) return;
+                    if (!video.HasVideo) NativeFailed(wallpaper);
+                    else
+                    {
+                        if (resume.HasValue && video.CanPause) video.Position = resume.Value;
+                        if (_paused) video.Pause();
+                    }
+                };
+                video.MediaFailed += (_, _) =>
+                {
+                    if (!_disposed && _video == video) NativeFailed(wallpaper);
+                };
+                root.Children.Add(video);
+                if (_source.RootVisual == null) _source.RootVisual = root;
+                video.Source = new Uri(wallpaper.File);
+                video.Play();
+            }
+            catch (Exception ex)
             {
-                Logger.Error("Video duvar kâğıdı açılamadı", e.ErrorException);
+                Logger.Error("Video duvar kâğıdı açılamadı", ex);
+                NativeFailed(wallpaper);
+            }
+        }
+
+        private void CloseNative()
+        {
+            var video = _video;
+            _video = null;
+            video?.Close();
+            _source?.Dispose();
+            _source = null;
+        }
+
+        private void NativeFailed(WallpaperSource wallpaper)
+        {
+            CloseNative();
+            if (wallpaper.Kind == WallpaperKind.Legacy)
                 _failed("Windows bu videonun biçimini açamadı. mp4 ya da webm dene.");
-            };
-            _video.Source = new Uri(wallpaper.File);
-            var root = new Grid { Background = Brushes.Black };
-            root.Children.Add(_video);
-            _source.RootVisual = root;
-            _video.Play();
+            else
+                _ = LoadWebAsync(wallpaper);
         }
 
         private async Task LoadWebAsync(WallpaperSource wallpaper)
@@ -480,21 +585,79 @@ public static class Wallpaper
                 Logger.Error("Duvar kâğıdı oynatıcısı açılamadı", ex);
                 // Seçim silinmez: sorun dosyada değil, bir sonraki açılışta çalışabilir.
                 if (!_disposed)
-                    Application.Current?.Dispatcher.BeginInvoke(() => ToastWindow.Show("Duvar kâğıdı açılamadı", "Oynatıcı açılamadı (Microsoft Edge WebView2 gerekli)."));
+                    Application.Current?.Dispatcher.BeginInvoke(() => ToastWindow.Show(L.T("Duvar kâğıdı açılamadı"), L.T("Oynatıcı açılamadı (Microsoft Edge WebView2 gerekli).")));
             }
         }
 
         private Task ApplyFitAsync() => _web?.CoreWebView2.ExecuteScriptAsync(
             $"document.querySelectorAll('video,img,canvas').forEach(e => e.style.objectFit = '{(_fit ? "contain" : "cover")}')") ?? Task.CompletedTask;
 
-        public void Update(bool pause, bool muted, bool fit)
+        private void Hibernate(MediaElement video)
+        {
+            if (!video.HasVideo || !video.CanPause || _source?.RootVisual is not Grid root ||
+                root.ActualWidth <= 0 || root.ActualHeight <= 0) return;
+            try
+            {
+                var frame = new System.Windows.Media.Imaging.RenderTargetBitmap(Bounds.Width, Bounds.Height,
+                    96 * Bounds.Width / root.ActualWidth, 96 * Bounds.Height / root.ActualHeight, PixelFormats.Pbgra32);
+                frame.Render(root);
+                frame.Freeze();
+                _resumeAt = video.Position;
+                root.Background = new ImageBrush(frame);
+                root.Children.Remove(video);
+                _video = null;
+                video.Close();
+            }
+            catch (Exception ex)
+            {
+                _hiddenSince = Environment.TickCount64;
+                Logger.Error("Duvar kâğıdı belleği boşaltılamadı", ex);
+            }
+        }
+
+        public void Update(bool pause, bool muted, bool fit, bool hidden)
         {
             var refit = fit != _fit;
             (_muted, _fit) = (muted, fit);
+            if (!pause || !hidden) _hiddenSince = null;
+            if (_sleepPosition is double position)
+            {
+                if (pause && hidden) return;
+                _sleepPosition = null;
+                StartGpu(position);
+            }
+            if (_gpu != null)
+            {
+                _paused = pause;
+                try
+                {
+                    _gpu.Update(pause, muted, fit);
+                    if (pause && hidden && Environment.TickCount64 - (_hiddenSince ??= Environment.TickCount64) >= 10000)
+                    {
+                        _sleepPosition = _gpu.Position;
+                        SetLayeredWindowAttributes(_window, 0, 0, 2);
+                        _gpu.Dispose();
+                        _gpu = null;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error("GPU oynatma hatası", ex);
+                    Fallback();
+                }
+                return;
+            }
+            if (!pause || !hidden) _hiddenSince = null;
+            else if (_paused && _video is { } idle &&
+                     Environment.TickCount64 - (_hiddenSince ??= Environment.TickCount64) >= 10000)
+                Hibernate(idle);
+            if (_resumeAt.HasValue && (!pause || refit || !hidden)) PlayNative(_wallpaper);
+            if (_video is { HasVideo: true } && _source?.RootVisual is Grid { Background: ImageBrush } root)
+                root.Background = Brushes.Black;
             if (_video is not null)
             {
-                _video.IsMuted = muted;
-                _video.Stretch = fit ? Stretch.Uniform : Stretch.UniformToFill;
+                if (_video.IsMuted != (muted || pause)) _video.IsMuted = muted || pause;
+                if (refit) _video.Stretch = fit ? Stretch.Uniform : Stretch.UniformToFill;
             }
             else if (_web is not null)
             {
@@ -579,8 +742,8 @@ public static class Wallpaper
         public void Dispose()
         {
             _disposed = true;
-            _video?.Close();
-            _source?.Dispose();
+            _gpu?.Dispose();
+            CloseNative();
             _web?.Close();
             DestroyWindow(_window);
         }

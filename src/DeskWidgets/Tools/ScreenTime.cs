@@ -184,9 +184,11 @@ public sealed class ScreenTime
     /// <summary>"3s 12d", "45d", "20sn".</summary>
     public static string Format(int seconds)
     {
-        if (seconds < 60) return seconds + "sn";
+        if (seconds < 60) return seconds + (L.Language == "en" ? "s" : "sn");
         int minutes = seconds / 60;
-        return minutes < 60 ? minutes + "d" : $"{minutes / 60}s {minutes % 60}d";
+        return L.Language == "en"
+            ? minutes < 60 ? minutes + "m" : $"{minutes / 60}h {minutes % 60}m"
+            : minutes < 60 ? minutes + "d" : $"{minutes / 60}s {minutes % 60}d";
     }
 
     // ---- Windows ----
