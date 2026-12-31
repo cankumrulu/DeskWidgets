@@ -2,7 +2,7 @@
 
 [English overview](../README.md) · [Türkçe rehber](FEATURES.tr.md)
 
-This guide covers **0.3.0**, available as a [Windows x64 download](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.3.0). See the [changelog](../CHANGELOG.md). The application interface is currently Turkish.
+This guide covers **0.4.0**, available as a [Windows x64 download](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.4.0). See the [changelog](../CHANGELOG.md). Choose English or Turkish in General settings.
 
 ## Run only the parts you need
 

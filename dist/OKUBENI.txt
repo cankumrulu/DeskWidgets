@@ -1,4 +1,4 @@
-DeskWidgets 0.3.0
+DeskWidgets 0.4.0
 Windows x64 | Windows 10 1809+ / Windows 11
 
 TÜRKÇE
@@ -12,7 +12,7 @@ Güncellemede kayıtlı ayarlar korunur. Kurmadan denemek için DeskWidgets.exe 
 Uygulama henüz dijital imzalı değildir. Windows uyarırsa paketin resmi GitHub deposundan geldiğini kontrol et.
 Devam etmeye karar verirsen "Ek bilgi > Yine de çalıştır" seçeneği görünebilir. Windows güvenliğini kapatma.
 
-Arayüz Türkçe, belgeler İngilizce/Türkçe. İsteğe bağlı kota göstergeleri ilgili uyumlu CLI ve oturumu gerektirir.
+Arayüz ve belgeler Türkçe ve İngilizce. İsteğe bağlı kota göstergeleri ilgili uyumlu CLI ve oturumu gerektirir.
 Pano geçmişi varsayılan bellektedir. Kalıcı sabitler isteğe bağlıdır ve Windows hesabına bağlı şifreli saklanır.
 Kaldir.cmd uygulamayı kaldırır; %AppData%\DeskWidgets altındaki ayarları ve varsa şifreli sabitleri korur.
 Pano kayıtlarını da silmek istersen kaldırmadan önce uygulama içindeki pano gizlilik ekranından temizle.
@@ -28,7 +28,7 @@ The optional downloader obtains additional tools from their official sources on 
 This executable is unsigned. If Windows warns you, verify the ZIP came from the official GitHub repository.
 If you choose to proceed, Windows may offer "More info > Run anyway". Do not disable Windows security.
 
-The application UI is Turkish; documentation is English/Turkish. Quota indicators require compatible signed-in CLIs.
+The interface and documentation are available in English and Turkish. Quota indicators require compatible signed-in CLIs.
 Clipboard history is memory-only by default. Persistent pins are opt-in and encrypted for the current Windows account.
 Kaldir.cmd uninstalls the application but retains settings and any encrypted pins in %AppData%\DeskWidgets.
 To remove clipboard records too, clear them from the app's clipboard privacy settings before uninstalling.

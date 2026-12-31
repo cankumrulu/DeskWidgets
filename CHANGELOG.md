@@ -2,7 +2,7 @@
 
 [English](README.md) · [Türkçe](README.tr.md)
 
-## Unreleased / Henüz yayımlanmadı
+## [0.4.0](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.4.0) — 2026-12-31
 
 - Keep awake now also suppresses the screen saver temporarily; a helper restores its prior state even after an app crash. Native failures no longer leave the toggle falsely enabled. / Uyanık tut artık ekran koruyucuyu da geçici olarak engeller; uygulama çökse bile yardımcı süreç önceki durumu geri yükler. Windows hatasında düğme yanlışlıkla açık görünmez.
 - Downloader link inspection/copying, explicit stream selection, frame/document-scoped expiring cache, duplicate-job protection and clearer failed-link editing. / İndiricide bağlantı kontrolü/kopyalama, akış seçimi, çerçeve/belge bazlı süreli önbellek, yinelenen iş koruması ve anlaşılır bağlantı düzenleme.
@@ -12,7 +12,7 @@
 - Language-aware dates, quota labels and countdowns; English command prefixes and reminder days alongside existing Turkish syntax. / Dile uygun tarih, kota ve kalan süre metinleri; mevcut Türkçe sözdizimine ek İngilizce komut başlangıçları ve hatırlatıcı günleri.
 - Language preference participates in appearance backups; older backups retain the current preference. Windows 10 target and dependencies are unchanged. / Dil tercihi görünüm yedeklerine dahil; eski yedekler mevcut tercihi korur. Windows 10 hedefi ve bağımlılıklar korunur.
 
-These changes are in the working source, not the published 0.3.0 ZIP. / Bu değişiklikler çalışma kaynaklarında; yayımlanmış 0.3.0 ZIP paketine dahil değildir.
+- Local wallpaper imports, GPU playback for compatible videos, compact file indexing and private RAM reporting with WebView2 hosts. / Yerel duvar kâğıdı aktarımı, uyumlu videolarda GPU oynatma, daha az yer kullanan dosya dizini ve WebView2 uygulamalarını gösteren özel RAM ölçümü.
 
 ## [0.3.0](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.3.0) — 2026-12-24
 

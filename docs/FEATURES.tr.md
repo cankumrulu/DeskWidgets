@@ -2,7 +2,7 @@
 
 [Türkçe tanıtım](../README.tr.md) · [English guide](FEATURES.md)
 
-Bu rehber, [Windows x64 paketi yayımlanan **0.3.0** sürümünü](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.3.0) anlatır. [Değişikliklere](../CHANGELOG.md) bakabilirsin. Uygulamanın arayüzü Türkçedir.
+Bu rehber, [Windows x64 paketi yayımlanan **0.4.0** sürümünü](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.4.0) anlatır. [Değişikliklere](../CHANGELOG.md) bakabilirsin. Genel ayarlardan Türkçe veya İngilizce seçebilirsin.
 
 ## Sadece istediğin parçalar çalışsın
 

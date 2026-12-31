@@ -19,18 +19,18 @@ Uygulamalarını aç. Kopyaladığını bul. Dosyalarını taşı. Önemli bilgi
 
 [![Windows için indir](https://img.shields.io/badge/Windows%20i%C3%A7in%20indir-x64%20ZIP-1DB954?style=for-the-badge)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
 
-[Doğrudan ZIP · v0.3.0](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-0.3.0-win-x64.zip) · [Sürüm notları](https://github.com/cankumrulu/DeskWidgets/releases/latest) · [SHA-256](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/SHA256SUMS.txt) · [Hata bildir](https://github.com/cankumrulu/DeskWidgets/issues/new/choose)
+[Doğrudan ZIP · v0.4.0](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.4.0/DeskWidgets-0.4.0-win-x64.zip) · [Sürüm notları](https://github.com/cankumrulu/DeskWidgets/releases/latest) · [SHA-256](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.4.0/SHA256SUMS.txt) · [Hata bildir](https://github.com/cankumrulu/DeskWidgets/issues/new/choose)
 
 Ücretsiz ve açık kaynak · Windows 10/11 · .NET indirme paketine dahil<br>
-**Uygulama arayüzü Türkçe. Belgeler Türkçe ve İngilizce.**
+**Arayüz ve belgeler Türkçe ve İngilizce.**
 
 </div>
 
-Güncel kaynak kodda **Widget paneli → Genel → Arayüz dili** bölümünden **Türkçe / English** seçilebilir. “Dili uygula ve yeniden başlat” ile tüm arayüze uygulanır. Yukarıdaki yayımlanmış 0.3.0 ZIP paketi Türkçe kalır; bu geliştirme [henüz yayımlanmadı](CHANGELOG.md#unreleased--henüz-yayımlanmadı).
+**Widget paneli → Genel → Arayüz dili** bölümünden Türkçe veya İngilizceyi seçip uygulamayı yeniden başlat.
 
-Güncel kaynakta ayrıca pencere ekranlarını, konumlarını ve boyutlarını saklayan **uygulama çalışma alanları** var: **Widget paneli → Düzenler → Çalışma alanlarını yönet**. [Kullanım ve sınırlar](docs/WORKSPACES.md). Yayımlanmış ZIP paketine henüz dahil değildir.
+**Çalışma alanları** ile uygulama pencerelerini kaydettiğin ekran ve konumlara geri getir. [Çalışma alanlarını kullan](docs/WORKSPACES.md).
 
-> **0.3.0 yenilikleri:** komut favorileri ve açılış grupları, Raf ilerleme/iptal desteği, ayar yedekleri, daha esnek Dock ve pano gizlilik ayarları. **Hepsi Windows indirme paketine dahil.** [Sürüm notlarını oku →](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.3.0)
+> **0.4.0 ile** hareketli duvar kâğıtlarını yerel arşivine aktar, video bağlantılarını indirmeden önce kontrol et ve Programlar panelinde özel RAM kullanımını gör. [Sürüm notları →](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.4.0)
 
 ## Arayüze göz at
 
@@ -93,7 +93,7 @@ Kısayollar **Widget paneli → Kısayollar** bölümünden değiştirilebilir v
 
 ## İndir ve başla
 
-1. [Releases](https://github.com/cankumrulu/DeskWidgets/releases/latest) sayfasından **Windows x64 ZIP** paketini indir veya [doğrudan v0.3.0 bağlantısını](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-0.3.0-win-x64.zip) kullan. `DeskWidgets-…-win-x64.zip` dosyasını seç; **Source code** arşivi hazır uygulama değildir.
+1. [Releases](https://github.com/cankumrulu/DeskWidgets/releases/latest) sayfasından **Windows x64 ZIP** paketini indir veya [doğrudan v0.4.0 bağlantısını](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.4.0/DeskWidgets-0.4.0-win-x64.zip) kullan. `DeskWidgets-…-win-x64.zip` dosyasını seç; **Source code** arşivi hazır uygulama değildir.
 2. **ZIP'in tamamını bir klasöre çıkar.** Kurulumu arşivin içinden çalıştırma.
 3. **`Kur.cmd` dosyasını aç.** Normal kurulum için yönetici izni veya ayrıca .NET kurulumu gerekmez.
 
@@ -124,9 +124,9 @@ Uygulama henüz dijital olarak imzalı değil; Windows SmartScreen uyarı göste
 
 </details>
 
-### 0.3.0 ile neler geldi?
+### Diğer özellikler
 
-Bu yenilikler **0.3.0 Windows indirme paketine dahildir**:
+
 
 | Yenilik | Ne işine yarar? |
 |---|---|
@@ -138,7 +138,7 @@ Bu yenilikler **0.3.0 Windows indirme paketine dahildir**:
 | Uyarlanan üst çubuk ve kota kartları | Taşma menüsünden araçlara ulaş; isteğe bağlı kota bağlantısını ve yenilenme saatini gör |
 | Pano gizlilik kontrolleri | Saklama sınırları ve hariç uygulamalar seç; kalıcı sabitleri istersen Windows hesabına bağlı şifreli sakla |
 
-[Sürüm notları](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.3.0) · [Güncel kaynağı derle](CONTRIBUTING.md#build-and-test) · [Sonraki adımlar](ROADMAP.md)
+[Sürüm notları](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.4.0) · [Güncel kaynağı derle](CONTRIBUTING.md#build-and-test) · [Sonraki adımlar](ROADMAP.md)
 
 ## Kontrol sende
 
@@ -149,7 +149,7 @@ Bu yenilikler **0.3.0 Windows indirme paketine dahildir**:
 
 ## Kısa cevaplar
 
-**Uygulama İngilizce mi?** Henüz değil. Belgeler iki dilde; uygulamanın arayüzü ve kurulum dosyalarının adları Türkçe.
+**İngilizce kullanabilir miyim?** Evet. Genel ayarlardan arayüz dilini değiştirebilirsin. Kurulum dosyasının adı her iki dilde de `Kur.cmd`.
 
 **Hangi Windows sürümleri?** Proje Windows 10 1809+ ve Windows 11'i hedefler. Hazır paket **x64** mimarisindedir. Yeni geliştirmeler için fiziksel Windows 10 ve karma DPI/çoklu monitör kontrolleri henüz tamamlanmadı.
 
@@ -163,6 +163,6 @@ Masaüstünü daha kullanışlı hale getiriyorsa **[depoya yıldız ver](https:
 
 ## Geliştiriciler için
 
-**C# / WPF / .NET 8**. Güncel kaynakta **407 otomatik kontrol** ve ilgili WPF akışları geçti; bu, her donanım/Windows birleşiminin doğrulandığı anlamına gelmez. [Derleme ve katkı rehberi](CONTRIBUTING.md), [sürüm değişiklikleri](CHANGELOG.md) ve [yol haritası](ROADMAP.md) üzerinden devam edebilirsin.
+**C# / WPF / .NET 8**. Güncel kaynakta **504 otomatik kontrol** ve ilgili WPF akışları geçti; bu, her donanım/Windows birleşiminin doğrulandığı anlamına gelmez. [Derleme ve katkı rehberi](CONTRIBUTING.md), [sürüm değişiklikleri](CHANGELOG.md) ve [yol haritası](ROADMAP.md) üzerinden devam edebilirsin.
 
 **Lisans:** [MIT](LICENSE). Birlikte kullanılan kütüphanelerin, [GuideLine.WPF](src/ThirdParty/GuideLine/LICENSE) dahil, kendi lisansları geçerlidir.

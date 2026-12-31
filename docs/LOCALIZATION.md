@@ -1,8 +1,8 @@
 # Interface languages / Arayüz dilleri
 
-Current working source supports Turkish (`tr`, default) and English (`en`). Choose **Widget panel → General → Interface language**, then **Apply language and restart**. The normal application exit waits for Shelf cancellation and saves widget state; ongoing transfers are stopped safely. Existing installations and user content are preserved. These changes are not included in the published 0.3.0 ZIP.
+DeskWidgets 0.4.0 supports Turkish (`tr`, default) and English (`en`). Choose **Widget panel → General → Interface language**, then **Apply language and restart**. The normal application exit waits for Shelf cancellation and saves widget state; ongoing transfers are stopped safely. Existing installations and user content are preserved.
 
-Güncel çalışma kaynaklarında Türkçe (`tr`, varsayılan) ve İngilizce (`en`) desteklenir. **Widget paneli → Genel → Arayüz dili** bölümünden seçip **Dili uygula ve yeniden başlat** düğmesine bas. Normal kapanış raf aktarımının güvenli iptalini bekler ve widget durumunu kaydeder. Mevcut ayarlar ve kişisel içerikler korunur. Bu geliştirme yayımlanmış 0.3.0 ZIP paketine dahil değildir.
+DeskWidgets 0.4.0 Türkçe (`tr`, varsayılan) ve İngilizce (`en`) destekler. **Widget paneli → Genel → Arayüz dili** bölümünden seçip **Dili uygula ve yeniden başlat** düğmesine bas. Normal kapanış raf aktarımının güvenli iptalini bekler ve widget durumunu kaydeder. Mevcut ayarlar ve kişisel içerikler korunur.
 
 `AppSettings.Language` persists the preference. Missing/unsupported values fall back to Turkish. Appearance backups include it; an older backup without this field keeps the current preference. Localization is applied before windows and services are created. Numeric parsing culture, stored type IDs, shortcut IDs and command references remain unchanged. English command prefixes and reminder days are additive aliases; existing Turkish syntax still works.
 

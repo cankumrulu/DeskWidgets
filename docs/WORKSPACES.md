@@ -1,6 +1,6 @@
 # Workspaces / Çalışma alanları
 
-This feature is in the current working source and is not yet part of the published 0.3.0 ZIP. / Bu özellik güncel çalışma kaynaklarında; yayımlanmış 0.3.0 ZIP paketine henüz dahil değil.
+Available in DeskWidgets 0.4.0. / DeskWidgets 0.4.0 ile kullanılabilir.
 
 Open **Widget panel → Layouts → Manage workspaces**, the top-bar/tray **Workspaces…** entry or the **Workspaces** command. Select open windows, enter a name and save. **Restore** places existing windows and can optionally launch closed apps. **Update positions** replaces the layout using the same currently open windows. Rename/delete changes only the saved record. Workspaces are searchable with `workspace <name>` or `alan <ad>` and can be favourited in the command box.
 
