@@ -5,6 +5,11 @@ using DeskWidgets.Core;
 using DeskWidgets.Tools;
 
 int failed = 0;
+if (args is ["--demo", var demoLanguage, var demoFolder])
+{
+    DemoRender.Run(demoLanguage, demoFolder);
+    return 0;
+}
 if (args.Contains("--window-live"))
 {
     System.Windows.Forms.Application.SetHighDpiMode(System.Windows.Forms.HighDpiMode.PerMonitorV2);

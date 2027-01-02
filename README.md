@@ -4,7 +4,7 @@
 
 # DeskWidgets
 
-[![DeskWidgets — Your desktop, your way. Dock, top bar, clock, weather, notes and tasks together in a sample workspace](docs/cover.png)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
+[![DeskWidgets — Your desktop, your way. Dock, top bar, clock, system monitor, weather and music together in a sample workspace](docs/cover.png)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
 
 ### Make your Windows desktop work for you.
 
@@ -36,9 +36,9 @@ Choose **English** or **Türkçe** in **Widget panel → General → Interface l
 
 **Dock, top bar and four widgets — together in 12 seconds.** Watch Dock magnification, a task being checked off and a note widget finding a new home. A staged workspace made with real WPF components and sample data; app labels are Turkish.
 
-![DeskWidgets sample desktop with top bar, magnifying Dock, clock, weather, notes and to-do widgets](docs/desktop-demo-en.gif)
+![DeskWidgets sample desktop with top bar, magnifying Dock, widgets and focus mode](docs/desktop-demo-en.gif)
 
-[Watch the silent desktop MP4 / pause and seek](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-desktop-demo-en.mp4) · [Türkçe demo](README.tr.md#arayüze-göz-at)
+[Watch the silent desktop MP4 / pause and seek](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.5.1/DeskWidgets-desktop-demo-en.mp4) · [Türkçe demo](README.tr.md#arayüze-göz-at)
 
 <details>
 <summary><b>See the command box demo: favorites, calculation and workspace commands</b></summary>
@@ -47,14 +47,14 @@ See favorites, live calculation and a saved workspace command in **12 seconds**.
 
 ![DeskWidgets demo: favorites, typing 250*18% to calculate 45, then finding an app-and-folder launch group](docs/preview-en.gif)
 
-[Watch the silent MP4 / pause and seek](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.3.0/DeskWidgets-demo-en.mp4) · [Türkçe demo](README.tr.md#arayüze-göz-at) · Static screenshots below.
+[Watch the silent MP4 / pause and seek](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.5.1/DeskWidgets-demo-en.mp4) · [Türkçe demo](README.tr.md#arayüze-göz-at) · Static screenshots below.
 
 </details>
 
 <details>
 <summary><b>Prefer still images? See the desktop, calendar and command box</b></summary>
 
-![Static view of the sample desktop, with the Dock, top bar and four widgets](docs/screenshots/desktop-en.png)
+![Static view of the sample desktop, with the Dock, top bar and six widgets](docs/screenshots/desktop-en.png)
 
 <table>
 <tr>
