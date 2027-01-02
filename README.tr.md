@@ -30,9 +30,7 @@ Uygulamalarını aç. Kopyaladığını bul. Dosyalarını taşı. Önemli bilgi
 
 **Çalışma alanları** ile uygulama pencerelerini kaydettiğin ekran ve konumlara geri getir. [Çalışma alanlarını kullan](docs/WORKSPACES.md).
 
-> **0.4.0 ile** hareketli duvar kâğıtlarını yerel arşivine aktar, video bağlantılarını indirmeden önce kontrol et ve Programlar panelinde özel RAM kullanımını gör. [Sürüm notları →](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.4.0)
-
-> **Güncel kaynakta, henüz yayımlanmadı:** QR ile telefona/telefondan aktarım, odak modu ve sinematik masaüstü, kısayolla pencere düzeni, kablosuz cihaz pilleri, cam temalar ve yenilenen widget'lar. [Tüm değişiklikler →](CHANGELOG.md)
+> **0.5.0 ile** telefonla QR aktarımı, odak modu ve sinematik masaüstü, kısayolla pencere düzeni, kablosuz cihaz pilleri ve yeni cam görünüm geldi. [Sürüm notları →](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.5.0)
 
 ## Arayüze göz at
 
@@ -88,8 +86,8 @@ Saat, müzik, notlar, kopyaladığın içerikler ve hızlı araçlar için süre
 | Dosyaları taşımadan önce tek yerde toplamak | **Raf** · `Ctrl+Alt+R` |
 | Müzik, takvim, pano ve sistem araçları arasında geçmek | **Üst panel** · `Ctrl+Alt+P` |
 | Ekran görüntüsü almak veya ekrandaki yazıyı kopyalamak | **Ekran görüntüsü** · `Ctrl+Alt+X` / **OCR** · `Ctrl+Alt+O` |
-| Telefonla dosya ya da metin alışverişi yapmak *(henüz yayımlanmadı)* | **Telefona gönder / Telefondan al** · `Ctrl+Alt+G` |
-| Dikkat dağıtanları gizlemek *(henüz yayımlanmadı)* | **Odak** · `Ctrl+Alt+F` / **Sinema** · `Ctrl+Alt+H` |
+| Telefonla dosya ya da metin alışverişi yapmak | **Telefona gönder / Telefondan al** · `Ctrl+Alt+G` |
+| Dikkat dağıtanları gizlemek | **Odak** · `Ctrl+Alt+F` / **Sinema** · `Ctrl+Alt+H` |
 | Dosyayı açmadan içine bakmak | Gezgin'de veya masaüstünde seç, **Space**'e bas |
 | Düzenini görünür ve ulaşılabilir tutmak | **Widget'lar, Dock ve üst çubuk** |
 
@@ -141,7 +139,7 @@ Kurulum tamamlanmazsa internet bağlantını kontrol edip yeniden çalıştır. 
 | Uyarlanan üst çubuk ve kota kartları | Taşma menüsünden araçlara ulaş; isteğe bağlı kota bağlantısını ve yenilenme saatini gör |
 | Pano gizlilik kontrolleri | Saklama sınırları ve hariç uygulamalar seç; kalıcı sabitleri istersen Windows hesabına bağlı şifreli sakla |
 
-[Sürüm notları](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.4.0) · [Güncel kaynağı derle](CONTRIBUTING.md#build-and-test) · [Sonraki adımlar](ROADMAP.md)
+[Sürüm notları](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.5.0) · [Güncel kaynağı derle](CONTRIBUTING.md#build-and-test) · [Sonraki adımlar](ROADMAP.md)
 
 ## Kontrol sende
 

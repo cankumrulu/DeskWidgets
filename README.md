@@ -30,9 +30,7 @@ Choose **English** or **Türkçe** in **Widget panel → General → Interface l
 
 **Workspaces** bring your apps back to the screens, positions and sizes you saved. [Set up a workspace](docs/WORKSPACES.md).
 
-> **New in 0.4.0** — Import live wallpapers into your local library, check video links before downloading and see private RAM usage in Programs. [Release notes →](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.4.0)
-
-> **In the current source, not released yet:** QR transfer to and from your phone, focus mode and cinematic desktop, keyboard window placement, wireless device batteries, glass themes and redesigned widgets. [All changes →](CHANGELOG.md)
+> **New in 0.5.0:** QR transfer to and from your phone, focus mode and cinematic desktop, keyboard window placement, wireless device batteries and a new glass look. [Release notes →](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.5.0)
 
 ## Take a look
 
@@ -88,8 +86,8 @@ Your clock, music, notes, copied items and quick tools do not need to live behin
 | Collect files before moving them somewhere else | **Shelf** · `Ctrl+Alt+R` |
 | Switch between music, calendar, clipboard and system tools | **Top panel** · `Ctrl+Alt+P` |
 | Capture a region or copy text from the screen | **Screenshot** · `Ctrl+Alt+X` / **OCR** · `Ctrl+Alt+O` |
-| Exchange files or text with your phone *(not released yet)* | **Send to / receive from phone** · `Ctrl+Alt+G` |
-| Hide distractions *(not released yet)* | **Focus** · `Ctrl+Alt+F` / **Cinema** · `Ctrl+Alt+H` |
+| Exchange files or text with your phone | **Send to / receive from phone** · `Ctrl+Alt+G` |
+| Hide distractions | **Focus** · `Ctrl+Alt+F` / **Cinema** · `Ctrl+Alt+H` |
 | Look inside a file before opening it | Select it in Explorer or on the desktop, then press **Space** |
 | Keep your workspace visible and organised | **Desktop widgets, Dock and top bar** |
 
@@ -141,7 +139,7 @@ If setup fails, check your internet connection and run it again. If a keyboard s
 | Adaptive top bar and quota cards | Reach overflow items; see optional quota connection state and reset times |
 | Clipboard privacy controls | Choose retention and exclusions; opt into Windows-account-encrypted persistent pins |
 
-[Release notes](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.4.0) · [Build the current source](CONTRIBUTING.md#build-and-test) · [Planned next steps](ROADMAP.md)
+[Release notes](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.5.0) · [Build the current source](CONTRIBUTING.md#build-and-test) · [Planned next steps](ROADMAP.md)
 
 ## You stay in control
 

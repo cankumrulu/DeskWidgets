@@ -26,10 +26,10 @@ Included in the Windows x64 download. / Windows x64 indirme paketine dahil. [Rel
 
 Stages are ordered; each includes tests, a build and Windows 10 review. / Aşamalar sırayla uygulanacak; her aşamada test, derleme ve Windows 10 uyumluluk kontrolü yapılacak.
 
-1. [x] Turkish/English interface selection (current source, unreleased) / Türkçe/İngilizce arayüz seçimi (güncel kaynakta, henüz yayımlanmadı)
-2. [x] Workspaces with saved app window positions and monitors (current source, unreleased) / Pencere ve ekran konumlarıyla çalışma alanları (güncel kaynakta, henüz yayımlanmadı)
+1. [x] Turkish/English interface selection (0.5.0) / Türkçe/İngilizce arayüz seçimi (0.5.0)
+2. [x] Workspaces with saved app window positions and monitors (0.5.0) / Pencere ve ekran konumlarıyla çalışma alanları (0.5.0)
 3. [ ] Scheduled light/dark appearance / Saatlere göre açık/koyu görünüm
-4. [x] Optional wallpaper-derived accent colour (current source, unreleased) / Duvar kâğıdından isteğe bağlı vurgu rengi (güncel kaynakta, henüz yayımlanmadı)
+4. [x] Optional wallpaper-derived accent colour (0.5.0) / Duvar kâğıdından isteğe bağlı vurgu rengi (0.5.0)
 5. [ ] Shelf bulk rename with preview and undo / Raf’ta önizlemeli ve geri alınabilir toplu adlandırma
 6. [ ] Inline command result previews / Komut sonuçlarında içerik önizlemesi
 7. [ ] Indexed file and content search / İndeksli dosya ve içerik araması
@@ -41,7 +41,7 @@ Stages are ordered; each includes tests, a build and Windows 10 review. / Aşama
 13. [ ] Folder shortcuts in Open/Save dialogs / Aç/Kaydet pencerelerinde klasöre hızlı geçiş
 14. [ ] Community plugin and widget gallery / Topluluk eklenti ve widget galerisi
 
-- [x] Focus mode with Pomodoro (current source, unreleased) / Pomodoro ile odak modu (güncel kaynakta, henüz yayımlanmadı)
+- [x] Focus mode with Pomodoro (0.5.0) / Pomodoro ile odak modu (0.5.0)
 - [ ] Focus mode linked to workspace layouts / Çalışma alanı düzenleriyle bağlantılı odak modu
 - [ ] Unified notification history / Birleşik bildirim geçmişi
 - [ ] Physical Windows 10, mixed-DPI and multiple-monitor verification / Fiziksel Windows 10, karma DPI ve çoklu monitör doğrulaması

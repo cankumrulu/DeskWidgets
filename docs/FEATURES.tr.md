@@ -2,7 +2,7 @@
 
 [Türkçe tanıtım](../README.tr.md) · [English guide](FEATURES.md)
 
-Bu rehber, [Windows x64 paketi yayımlanan **0.4.0** sürümünü](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.4.0) anlatır. [Değişikliklere](../CHANGELOG.md) bakabilirsin. Genel ayarlardan Türkçe veya İngilizce seçebilirsin.
+Bu rehber, [Windows x64 paketi yayımlanan **0.5.0** sürümünü](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.5.0) anlatır. [Değişikliklere](../CHANGELOG.md) bakabilirsin. Genel ayarlardan Türkçe veya İngilizce seçebilirsin.
 
 ## Sadece istediğin parçalar çalışsın
 
@@ -56,7 +56,7 @@ Saat ve Tarih · Hava Durumu · Şu An Çalan (sarma, ses, şarkı sözleri) · 
 ### 🎨 Kişiselleştirme
 Koyu ya da açık tema, vurgu ve kart rengi (özel renk dahil), üst çubuk/Dock zemini, köşe yuvarlaklığı, yazı tipi, boyut, saydamlık.
 
-### 🆕 Güncel kaynakta (henüz yayımlanmadı)
+### 🆕 0.5.0 ile gelenler
 - **Telefonla aktarım:** aynı Wi-Fi'de QR okutarak dosya, klasör (ZIP), metin ya da bağlantı gönder; **Telefondan al** ile telefondan yükle (`İndirilenler\Telefondan`). Var olan dosyanın üzerine yazılmaz. Bağlantı şifrelenmemiş HTTP'dir; ortak ağlarda hassas dosya gönderme.
 - **Odak ve sinema:** odak modu 25 dakikalık sayaçla üst çubuğu sadeleştirir ve Dock'u gizler; sinematik masaüstü her şeyi gizler (boş alana çift tık). Windows bildirimlerine dokunulmaz.
 - **Pencere düzeni:** öndeki pencereyi yarıya, köşeye, ortaya ya da sonraki ekrana taşı.
@@ -78,9 +78,9 @@ Aşağıdakiler varsayılanlar; `Ctrl+Alt` kısayollarını **Widget paneli → 
 | `Ctrl+Alt+O` | Ekrandaki yazıyı oku |
 | `Ctrl+Alt+U` | Öndeki pencereyi üstte sabitle |
 | `Ctrl+Alt+W` | Widget'ları gizle / göster |
-| `Ctrl+Alt+G` | Telefona gönder / telefondan al *(henüz yayımlanmadı)* |
-| `Ctrl+Alt+F` · `Ctrl+Alt+H` | Odak modu · sinematik masaüstü *(henüz yayımlanmadı)* |
-| `Ctrl+Alt+oklar` · `Home` `PageUp` `End` `PageDown` · `N` | Pencere: yarım, kapla, ortala · köşeler · sonraki ekran *(henüz yayımlanmadı)* |
+| `Ctrl+Alt+G` | Telefona gönder / telefondan al |
+| `Ctrl+Alt+F` · `Ctrl+Alt+H` | Odak modu · sinematik masaüstü |
+| `Ctrl+Alt+oklar` · `Home` `PageUp` `End` `PageDown` · `N` | Pencere: yarım, kapla, ortala · köşeler · sonraki ekran |
 | `Space` | Explorer ya da masaüstünde dosya önizleme (`Esc` / `Space` kapatır, oklar gezer, `Enter` açar) |
 | `Tab` · `Ctrl+P` · `Ctrl+D` | Pano geçmişinde: tür değiştir · sabitle · sil |
 

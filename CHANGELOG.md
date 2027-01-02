@@ -2,7 +2,7 @@
 
 [English](README.md) · [Türkçe](README.tr.md)
 
-## Unreleased / Henüz yayımlanmadı
+## [0.5.0](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.5.0) — 2027-01-02
 
 | English | Türkçe |
 |---|---|
