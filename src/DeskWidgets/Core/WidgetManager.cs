@@ -44,6 +44,7 @@ public sealed class WidgetManager
     {
         MigrateLyricsWidget();
         ThemeService.Apply(Settings);
+        SyncPalette();
         if (Settings.HideOnFullscreen) _fullscreenTimer.Start();
 
         foreach (var config in Settings.Widgets.ToList())
@@ -111,6 +112,13 @@ public sealed class WidgetManager
         try
         {
             var widget = descriptor.Create();
+            if (widget is Widgets.Calendar.CalendarWidget calendar)
+            {
+                calendar.Reminders = () => Settings.Reminders;
+                calendar.Add = reminder => ChangeReminder(null, reminder);
+            }
+            if (widget is Widgets.Todo.TodoWidget todo)
+                todo.Remind = ChangeReminder;
             if (widget is DeskWidgets.Widgets.ClipboardHistory.ClipboardWidget clipboard)
                 clipboard.UseHistory(ClipboardHistory);
             widget.Config = config;
@@ -136,10 +144,33 @@ public sealed class WidgetManager
         Changed?.Invoke();
     }
 
-    public bool Hidden => _userHidden || _fullscreenHidden;
+    public bool Hidden => _userHidden || _fullscreenHidden || Cinema;
+
+    /// <summary>Sinematik masaüstü: widget'lar, Dock, üst çubuk ve masaüstü simgeleri gizli; yalnızca duvar kâğıdı kalır.</summary>
+    public bool Cinema { get; private set; }
+
+    public void SetCinema(bool on)
+    {
+        if (on == Cinema) return;
+        Cinema = on;
+        if (on) Settings.CinemaHidIcons = DesktopKeeper.ShowIcons(false);
+        else RestoreIcons();
+        ApplyVisibility();
+        Save();
+        Changed?.Invoke();
+    }
+
+    /// <summary>Simgeleri yalnızca biz gizlediysek geri getirir; uygulama sinemada kapanmış olsa da sonraki açılışta çalışır.</summary>
+    internal void RestoreIcons()
+    {
+        if (!Settings.CinemaHidIcons) return;
+        DesktopKeeper.ShowIcons(true);
+        Settings.CinemaHidIcons = false;
+    }
 
     public void SetHidden(bool hidden)
     {
+        if (!hidden) SetCinema(false);
         _userHidden = hidden;
         if (!hidden) _fullscreenHidden = false;
         ApplyVisibility();
@@ -176,8 +207,16 @@ public sealed class WidgetManager
         Changed?.Invoke();
     }
 
+    internal void SetBarOrder(List<string> order)
+    {
+        Settings.BarOrder = order;
+        Save();
+        Changed?.Invoke();
+    }
+
     public void SetBarItem(string item, bool visible)
     {
+        Settings.BarProfile = "";
         Settings.HiddenBarItems.Remove(item);
         if (!visible) Settings.HiddenBarItems.Add(item);
         Save();
@@ -226,7 +265,7 @@ public sealed class WidgetManager
             if (bounds.Width == 0 || bounds.Right <= bar.Left || bounds.Left >= bar.Right ||
                 bounds.Top >= bar.Bottom || bounds.Bottom <= bar.Top) continue;
             var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(window);
-            window.Top += (bar.Bottom - bounds.Top) / dpi.DpiScaleY - WidgetWindow.ShadowMargin * Settings.Scale;
+            window.Top += (bar.Bottom - bounds.Top) / dpi.DpiScaleY - WidgetWindow.ShadowMargin * window.Scale;
         }
     }
 
@@ -244,20 +283,47 @@ public sealed class WidgetManager
         Changed?.Invoke();
     }
 
-    public void SetTheme(string? accent = null, string? card = null, string? bar = null, int? radius = null, string? font = null)
+    /// <summary>Hatırlatıcı kaldırır, ekler ya da değiştirir ve kaydeder.</summary>
+    internal void ChangeReminder(Reminder? remove, Reminder? add)
     {
+        if (remove is not null) Settings.Reminders.Remove(remove);
+        if (add is not null) Settings.Reminders.Add(add);
+        Save();
+    }
+
+    public void SetTheme(string? accent = null, string? card = null, string? bar = null, int? radius = null, string? font = null,
+        string? style = null, string? tone = null, bool? palette = null, bool? cursorLight = null)
+    {
+        // Elle seçilen renk, otomatik paletin ve tonun önüne geçer.
+        if (accent is not null || card is not null) Settings.WallpaperPalette = false;
+        if (card is not null) Settings.ThemeTone = "";
+        if (style is not null) Settings.ThemeStyle = style;
+        // Elle renk seçen kullanıcı hazır temadan çıkmak ister; yoksa seçimi görünmez.
+        else if ((accent is not null || card is not null) && ThemeService.Presets.ContainsKey(Settings.ThemeStyle))
+            Settings.ThemeStyle = "glass";
+        if (tone is not null) Settings.ThemeTone = tone;
+        if (palette is not null) Settings.WallpaperPalette = palette.Value;
+        if (cursorLight is not null) Settings.CursorLight = cursorLight.Value;
         if (accent is not null) Settings.Accent = accent;
         if (card is not null) Settings.CardColor = card;
         if (bar is not null) Settings.BarColor = bar;
         if (radius is not null) Settings.CardRadius = radius.Value;
         if (font is not null) Settings.FontName = font;
+        RefreshTheme();
+        SyncPalette();
+        Save();
+    }
+
+    private void SyncPalette() => WallpaperPalette.Sync(Settings, RefreshTheme);
+
+    private void RefreshTheme()
+    {
         bool light = ThemeService.Light;
         ThemeService.Apply(Settings);
         // Koddan kurulan pencereler renklerini açılırken alır.
         if (light != ThemeService.Light)
             ToastWindow.Ask(ThemeService.Light ? "Açık temaya geçildi" : "Koyu temaya geçildi",
                 "Her yere uygulanması için DeskWidgets yeniden başlatılmalı.", ("Yeniden başlat", false, () => Restart()));
-        Save();
         Changed?.Invoke();
     }
 
@@ -276,29 +342,74 @@ public sealed class WidgetManager
         Changed?.Invoke();
     }
 
-    /// <summary>Widget'ları sağ kenardan başlayarak sütunlar halinde, çakışmadan dizer.</summary>
+    /// <summary>Widget'ları bulundukları tarafın kenarına, sütunlar halinde ve çakışmadan dizer.</summary>
     public void Arrange()
     {
         SetHidden(false);
-        var area = SystemParameters.WorkArea;
-        double right = area.Right, top = area.Top, columnWidth = 0;
+        ArrangeWindows(_windows);
+    }
 
-        // Geniş olanlar aynı sütunda toplansın.
-        foreach (var window in _windows.OrderByDescending(w => w.ActualWidth).ThenByDescending(w => w.ActualHeight))
+    private static Rect UsableArea(bool dock)
+    {
+        var area = SystemParameters.WorkArea;
+        // Dock kendiliğinden gizlense de açıldığında kartların altını kapatmasın.
+        if (dock) area.Height = Math.Max(200, area.Height - 70);
+        return area;
+    }
+
+    private static Rect Box(WidgetWindow w) => new(w.Left, w.Top, w.ActualWidth, w.ActualHeight);
+
+    private void ArrangeWindows(IEnumerable<WidgetWindow> windows)
+    {
+        foreach (var window in windows) window.UpdateLayout();
+        // Robot kendi gezer; yerinden oynatılmaz, kartlar onun üstünde durur.
+        var cards = windows.Where(w => w.Config.Type != "robot" && w.ActualWidth > 0).ToList();
+        var robots = windows.Where(w => w.Config.Type == "robot").Select(Box).ToList();
+        var places = WidgetLayout.Arrange(UsableArea(Settings.Dock), cards.Select(Box).ToList(), robots);
+        for (int i = 0; i < cards.Count; i++)
         {
-            window.UpdateLayout();
-            if (top > area.Top && top + window.ActualHeight > area.Bottom)
-            {
-                right -= columnWidth - WidgetWindow.ShadowMargin;
-                top = area.Top;
-                columnWidth = 0;
-            }
-            window.Left = window.Config.Left = Math.Max(area.Left, right - window.ActualWidth);
-            window.Top = window.Config.Top = top;
-            top += window.ActualHeight - WidgetWindow.ShadowMargin; // Gölge payları üst üste binsin.
-            columnWidth = Math.Max(columnWidth, window.ActualWidth);
+            cards[i].Left = cards[i].Config.Left = places[i].X;
+            cards[i].Top = cards[i].Config.Top = places[i].Y;
         }
         Save();
+    }
+
+    private DispatcherTimer? _screenCheck;
+    private bool _displayChanged;
+
+    /// <summary>
+    /// Ekran ölçüsü değişince (başka bilgisayar, çözünürlük, ölçek) widget'ları yeniden dizer. Kartların
+    /// boyu veri gelince büyüdüğü için birkaç saniye beklenir. Aynı ekranda kullanıcının yerleşimi korunur.
+    /// </summary>
+    public void WatchScreen()
+    {
+        _screenCheck = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _screenCheck.Tick += (_, _) => CheckScreen();
+        _screenCheck.Start();
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) =>
+            Application.Current?.Dispatcher.BeginInvoke(() => { _displayChanged = true; _screenCheck.Stop(); _screenCheck.Start(); });
+    }
+
+    private void CheckScreen()
+    {
+        _screenCheck!.Stop();
+        // Açık pencereler yeni ölçeği her zaman almıyor; yeniden başlatmayı kullanıcı onaylar (aktarım, sayaç kesilmesin).
+        if (_displayChanged && Application.Current.Windows.OfType<Window>().Any(DisplayLayout.StaleDpi))
+            ToastWindow.Ask("Ekran ölçeği değişti", "Her yere uygulanması için DeskWidgets yeniden başlatılmalı.",
+                ("Yeniden başlat", false, () => Restart()));
+        _displayChanged = false;
+        string screen = FormattableString.Invariant(
+            $"{SystemParameters.PrimaryScreenWidth:0}x{SystemParameters.PrimaryScreenHeight:0}");
+        if (Settings.LayoutScreen == screen) return;
+        // İkinci ekrandaki kartlara dokunulmaz.
+        var primary = new Rect(0, 0, SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight);
+        var windows = _windows.Where(w => w.IsVisible && DisplayLayout.ForWindow(w).Primary).ToList();
+        bool first = string.IsNullOrEmpty(Settings.LayoutScreen);
+        Settings.LayoutScreen = screen;
+        // İlk kez görülen yerleşim düzgünse olduğu gibi kalır.
+        if (!first || WidgetLayout.NeedsArrange(primary, windows.Where(w => w.Config.Type != "robot").Select(Box).ToList()))
+            ArrangeWindows(windows);
+        else Save();
     }
 
     public void SaveProfile(string name)
@@ -388,7 +499,7 @@ public sealed class WidgetManager
     public void Snap(WidgetWindow window)
     {
         const double distance = 14;
-        double margin = WidgetWindow.ShadowMargin * Settings.Scale;
+        double margin = WidgetWindow.ShadowMargin * window.Scale;
         var area = DisplayLayout.WorkArea(window);
 
         // Kartın görünen kenarları (pencerede gölge payı var).

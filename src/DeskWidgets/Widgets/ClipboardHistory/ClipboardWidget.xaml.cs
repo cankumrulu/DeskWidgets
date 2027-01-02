@@ -35,7 +35,17 @@ public partial class ClipboardWidget : WidgetBase
         {
             string preview = string.Join(" ", item.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
             var button = new Button { Style = (Style)FindResource("RowButton"), ToolTip = item.Pinned ? L.T("Sabit kayıt · tekrar kopyala") : L.T("Tekrar kopyala"),
-                Content = new TextBlock { Text = (item.Pinned ? "★ " : "") + (preview.Length > 120 ? preview[..120] : preview), TextTrimming = TextTrimming.CharacterEllipsis } };
+                Margin = new Thickness(0, 2, 0, 2) };
+            // Tür simgesi (bağlantı ya da yazı) ve tek satır önizleme.
+            var glyph = new TextBlock { Text = item.Kind == ClipKind.Link ? "\uE71B" : "\uE8D2", FontSize = 13, Margin = new Thickness(0, 0, 8, 0),
+                VerticalAlignment = VerticalAlignment.Center };
+            glyph.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
+            glyph.SetResourceReference(TextBlock.ForegroundProperty, item.Pinned ? "Accent" : "TextSecondary");
+            var row = new DockPanel();
+            row.Children.Add(glyph);
+            row.Children.Add(new TextBlock { Text = (item.Pinned ? "★ " : "") + (preview.Length > 120 ? preview[..120] : preview),
+                TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+            button.Content = row;
             button.Click += (_, _) => ClipPaster.SetClipboard(item); ItemsPanel.Children.Add(button);
         }
         Hint.Text = _history?.Status ?? L.T("Pano geçmişi bu görünüm için hazır değil.");

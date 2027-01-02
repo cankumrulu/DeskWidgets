@@ -10,7 +10,7 @@ namespace DeskWidgets.Core;
 /// Win+D (masaüstünü göster) widget'ları küçültmez, masaüstünü onların önüne çıkarır. Bu sırada widget'lar geçici
 /// olarak üste alınır; başka bir pencereye geçilince yeniden bütün pencerelerin arkasına, masaüstünün üstüne döner.
 /// </summary>
-public static class DesktopKeeper
+public static partial class DesktopKeeper
 {
     private const int Above = 3; // GW_HWNDPREV
     private static readonly DispatcherTimer Timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
@@ -69,6 +69,18 @@ public static class DesktopKeeper
     }
 
     private static bool IsTopmost(IntPtr window) => (GetWindowLong(window, -20) & 0x8) != 0;
+
+    /// <summary>Masaüstü simgelerini gösterir ya da gizler; durum gerçekten değiştiyse true.</summary>
+    public static bool ShowIcons(bool show)
+    {
+        var icons = Icons();
+        if (icons == IntPtr.Zero || IsWindowVisible(icons) == show) return false;
+        ShowWindow(icons, show ? 5 : 0);
+        return true;
+    }
+
+    private static IntPtr Icons() =>
+        FindWindowEx(FindWindowEx(Desktop(), IntPtr.Zero, "SHELLDLL_DefView", null), IntPtr.Zero, "SysListView32", null);
 
     private static bool Place(IntPtr window, IntPtr after) =>
         SetWindowPos(window, after, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010); // boyut, yer, odak değişmez; görünmez sahip pencere de birlikte taşınır

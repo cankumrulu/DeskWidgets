@@ -26,8 +26,9 @@ public sealed partial class TopBarWindow
             {
                 _compact = compact;
                 _app.MaxWidth = compact ? Math.Clamp(ActualWidth * .18, 36, 120) : 160;
-                _title.MaxWidth = compact ? 160 : 320;
-                _song.MaxWidth = compact ? 140 : 230;
+                _title.MaxWidth = compact ? 90 : 180;
+                _song.MaxWidth = compact ? 145 : 180;
+                _clock.Width = compact ? 58 : 143;
                 _clock.Content = DateTime.Now.ToString(compact ? "HH:mm" : "d MMM ddd   HH:mm", Tr);
                 _clock.ToolTip = DateTime.Now.ToString("d MMMM yyyy dddd HH:mm", Tr) + L.T(" · Takvim ve hatırlatıcılar");
                 RenderUsage();
@@ -41,17 +42,42 @@ public sealed partial class TopBarWindow
                 var list = new List<BarWidth>();
                 foreach (var (key, holder) in _items)
                 {
-                    if (_manager.Settings.HiddenBarItems.Contains(key) || holder is not Border { Child: FrameworkElement child } || child.Visibility != Visibility.Visible) continue;
+                    if (Off(key) || holder is not Border { Child: FrameworkElement child } || child.Visibility != Visibility.Visible) continue;
                     double width = WidthOf(child) + holder.Margin.Left + holder.Margin.Right;
                     if (width > 0) list.Add(new(key, width));
                 }
                 return list;
             }
             Form(false); var widths = Widths(); double fixedWidth = FixedWidth();
-            double available = Math.Max(0, ActualWidth - 8);
-            if (fixedWidth + widths.Sum(item => item.Width) > available)
+            double available = Math.Max(0, ActualWidth - 64);
+            var pinned = _manager.Settings.BarPinned;
+            bool OnLeft(string key) => _items[key].Parent == _layoutLeft;
+            double Side(bool left) => widths.Where(w => w.Key != "media" && OnLeft(w.Key) == left)
+                .Sum(w => w.Width) + (left ? fixedWidth : 0);
+            if (fixedWidth + widths.Sum(item => item.Width) > available ||
+                (widths.Any(w=>w.Key=="media") && 2*Math.Max(Side(true),Side(false))+160 > available))
             { Form(true); widths = Widths(); fixedWidth = FixedWidth(); }
-            var hidden = TopBarOverflowPolicy.Fit(available, fixedWidth, widths, 36);
+            var hidden = new HashSet<string>();
+            double mediaWidth = 0;
+            if (widths.Any(w => w.Key == "media") && available >= 540)
+            {
+                double budget = (available - 192) / 2;
+                var left = widths.Where(w => OnLeft(w.Key)).ToArray();
+                var right = widths.Where(w => w.Key != "media" && !OnLeft(w.Key)).ToArray();
+                hidden.UnionWith(TopBarOverflowPolicy.Fit(budget, fixedWidth, left, 0, pinned));
+                hidden.UnionWith(TopBarOverflowPolicy.Fit(budget, hidden.Count > 0 ? 36 : 0, right, hidden.Count > 0 ? 0 : 36, pinned));
+                double l = fixedWidth + left.Where(w => !hidden.Contains(w.Key)).Sum(w => w.Width);
+                double r = right.Where(w => !hidden.Contains(w.Key)).Sum(w => w.Width) + (hidden.Count > 0 ? 36 : 0);
+                mediaWidth = Math.Clamp(available - 2*Math.Max(l,r), 0, 245);
+            }
+            else
+            {
+                bool moveMedia = widths.Any(w => w.Key == "media");
+                if (moveMedia) hidden.Add("media");
+                hidden.UnionWith(TopBarOverflowPolicy.Fit(available, fixedWidth + (moveMedia ? 36 : 0),
+                    widths.Where(w=>w.Key!="media").ToList(), moveMedia ? 0 : 36, pinned));
+            }
+            _items["media"].MaxWidth = mediaWidth;
             if (!_overflowed.SetEquals(hidden) && _overflowPopup?.IsOpen == true) _overflowPopup.IsOpen = false;
             if (hidden.Count == 0 && _openPopup?.PlacementTarget == _overflow) _openPopup.IsOpen = false;
             _overflowed = hidden;
@@ -60,8 +86,13 @@ public sealed partial class TopBarWindow
                 holder.Visibility = active.Contains(key) && !hidden.Contains(key) ? Visibility.Visible : Visibility.Collapsed;
             _overflow.Width = 32;
             _overflow.Visibility = hidden.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            _rightShell.Visibility = _layoutRight.Children.OfType<FrameworkElement>().Any(e=>e.Visibility == Visibility.Visible)
+                ? Visibility.Visible : Visibility.Collapsed;
+            if (_items["media"].Visibility != Visibility.Visible) ClosePlayer();
             _overflow.ToolTip = L.T("Diğer öğeler · ") + hidden.Count + L.T(" öğe");
             foreach (var row in _overflowRows) row.Text.Text = OverflowSummary(row.Key);
+            // Genişlik yeniden hesaplandı; balonun yeri ölçüm bitince güncellenir.
+            if (_bubble != null) Dispatcher.BeginInvoke(PlaceBubble, System.Windows.Threading.DispatcherPriority.Loaded);
         }
         finally { _layingOut = false; }
     }
@@ -73,7 +104,7 @@ public sealed partial class TopBarWindow
     private string OverflowSummary(string key) => key switch
     {
         "title" => _title.Text, "media" => _song.Text, "claude" => _claude.Text, "codex" => _codex.Text,
-        "load" => _load.Text, "screen" => _screen.Text, "battery" => _battery.Text,
+        "load" => _load.Text + "  " + _ram.Text, "screen" => _screen.Text, "battery" => _battery.Text,
         "weather" => _weather.ToolTip?.ToString() ?? "", "reminder" => _reminder.Content?.ToString() ?? "",
         "clock" => DateTime.Now.ToString("d MMMM dddd HH:mm", Tr),
         "volume" => _volume.Content is StackPanel content ? string.Join("", content.Children.OfType<TextBlock>().Select(text => text.Text).Where(text => text.TrimStart().StartsWith('%'))) : "Ses düzeyi",
@@ -110,8 +141,17 @@ public sealed partial class TopBarWindow
                 foreach (var original in tools.Children.OfType<Button>())
                     AddAction(original.ToolTip?.ToString() ?? "Araç", () => original.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)));
             }
+            else if (key=="load" || key=="screen" || key=="control")
+            {
+                var originalButton=(Button)((Border)_items[key]).Child;
+                AddAction(OverflowName(key),()=>originalButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)),key);
+                if (key==new[]{"load","screen","control"}.First(_overflowed.Contains))
+                    AddAction(L.T("Sistem özeti"),()=>ShowQuick(_overflow,key));
+            }
+            else if (key=="battery") AddAction(L.T("Pil"),()=>ShowQuick(_overflow,"battery"),key);
             else if (key == "media")
             {
+                if (_snapshot == null) { AddAction(_song.Text, () => StepIdle(1)); continue; }
                 AddAction("Önceki parça", () => _ = _media.PreviousAsync());
                 AddAction("Oynat / duraklat", () => _ = _media.TogglePlayPauseAsync(), key);
                 AddAction("Sonraki parça", () => _ = _media.NextAsync());

@@ -8,6 +8,9 @@ internal sealed class DockBehaviorView : StackPanel
     public DockBehaviorView(AppSettings settings, Action changed)
     {
         Margin = new Thickness(0, 0, 8, 12);
+        AddChoice(L.T("Son üç uygulama"), L.T("Son kullanılanları yalnızca bu oturumda tutar."),
+            new[] { (L.T("Gizle"), 0d), (L.T("Göster"), 1d) },
+            () => settings.DockShowRecent ? 1 : 0, value => settings.DockShowRecent = value == 1, changed);
         AddChoice(L.T("İkon büyümesi"), L.T("Fare yaklaşınca büyür. Kapalı seçeneği sıçrama ve kayma animasyonlarını kapatmaz."),
             new[] { (L.T("Kapalı"), 0d), ("%20", .2), ("%45", .45), ("%70", .7) },
             () => settings.DockMagnification, value => settings.DockMagnification = value, changed);
@@ -30,7 +33,7 @@ internal sealed class DockBehaviorView : StackPanel
             HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
         reset.Click += (_, _) =>
         {
-            settings.DockMagnification = .45; settings.DockShowDelayMs = 0; settings.DockHideDelayMs = 0;
+            settings.DockShowRecent = false; settings.DockMagnification = .45; settings.DockShowDelayMs = 0; settings.DockHideDelayMs = 0;
             settings.DockBottomGap = 6; settings.DockShowBackgroundApps = true; changed();
         };
         Children.Add(reset);

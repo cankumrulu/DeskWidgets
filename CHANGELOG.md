@@ -2,6 +2,20 @@
 
 [English](README.md) · [Türkçe](README.tr.md)
 
+## Unreleased / Henüz yayımlanmadı
+
+| English | Türkçe |
+|---|---|
+| Phone transfer over QR in both directions: files, folders (as ZIP), text and links; optional Explorer “Send to” entry | QR ile iki yönlü telefon aktarımı: dosya, klasör (ZIP), metin ve bağlantı; isteğe bağlı Gezgin “Gönder” girişi |
+| Focus mode, cinematic desktop and keyboard window placement | Odak modu, sinematik masaüstü ve kısayolla pencere yerleştirme |
+| Battery levels for wireless mice, headsets and other peripherals (most readers are experimental) | Kablosuz fare, kulaklık ve diğer çevre birimlerinin pil düzeyi (okuyucuların çoğu deneysel) |
+| Glass themes, optional accent from the wallpaper, redesigned widgets, new Calendar widget and widget sizes | Cam temalar, duvar kâğıdından isteğe bağlı renk, yenilenen widget'lar, yeni Takvim widget'ı ve widget boyutları |
+| Top-bar activity island with single-line live lyrics; customisable control centre with a volume mixer and audio output choice | Üst çubukta etkinlik adası ve tek satır canlı söz; ses karıştırıcısı ve çıkış seçimi olan, düzenlenebilir denetim merkezi |
+| More conversions: Office ↔ PDF, audio, MP4 and ZIP | Daha fazla dönüştürme: Office ↔ PDF, ses, MP4 ve ZIP |
+| Single EXE setup that fetches what it needs, with an updater | Gerekenleri kendisi indiren tek EXE kurulum ve güncelleyici |
+| Lower idle processor use; the chosen static wallpaper is restored at startup if it was reverted | Boşta daha az işlemci kullanımı; seçili durağan duvar kâğıdı eskiye dönmüşse açılışta geri konur |
+| Welcome tour covers the new features | Karşılama turu yeni özellikleri anlatıyor |
+
 ## [0.4.0](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.4.0) — 2026-12-31
 
 - Keep awake now also suppresses the screen saver temporarily; a helper restores its prior state even after an app crash. Native failures no longer leave the toggle falsely enabled. / Uyanık tut artık ekran koruyucuyu da geçici olarak engeller; uygulama çökse bile yardımcı süreç önceki durumu geri yükler. Windows hatasında düğme yanlışlıkla açık görünmez.

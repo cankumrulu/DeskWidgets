@@ -4,12 +4,13 @@ using System.Text;
 
 namespace DeskWidgets.Core;
 
-public sealed record ForegroundInfo(IntPtr Handle, string App, string Title);
+public sealed record ForegroundInfo(IntPtr Handle, string App, string Title, string? Path = null);
 
 /// <summary>Öndeki pencerenin uygulama adı ve başlığı. DeskWidgets'ın kendi pencereleri ve masaüstü sayılmaz.</summary>
 public sealed class ActiveWindow
 {
     private readonly Dictionary<int, string> _names = new();
+    private readonly Dictionary<int, string?> _paths = new();
 
     /// <summary>Son görülen başka uygulama penceresi; kapandıysa null.</summary>
     public ForegroundInfo? Last { get; private set; }
@@ -29,7 +30,7 @@ public sealed class ActiveWindow
             // Mağaza uygulamalarının çerçevesi ortak bir sürece ait; adı başlıktan al.
             Last = className.ToString() == "ApplicationFrameWindow"
                 ? new ForegroundInfo(window, title.ToString(), "")
-                : new ForegroundInfo(window, AppName(processId), title.ToString());
+                : new ForegroundInfo(window, AppName(processId), title.ToString(), _paths.GetValueOrDefault(processId));
         }
         else if (Last is not null && !IsWindow(Last.Handle)) Last = null;
         return Last;
@@ -43,6 +44,8 @@ public sealed class ActiveWindow
         {
             using var process = Process.GetProcessById(processId);
             name = process.ProcessName;
+            if (_paths.Count > 200) _paths.Clear();
+            _paths[processId] = process.MainModule?.FileName;
             var description = process.MainModule?.FileVersionInfo.FileDescription;
             if (!string.IsNullOrWhiteSpace(description) && !description.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 name = description;

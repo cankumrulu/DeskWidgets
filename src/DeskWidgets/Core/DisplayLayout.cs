@@ -27,6 +27,15 @@ internal static class DisplayLayout
             : Drawing.Rectangle.Empty;
     }
 
+    /// <summary>Ölçek uygulama açıkken değişti ama pencere eski DPI'da kaldı mı?</summary>
+    public static bool StaleDpi(Window window)
+    {
+        var handle = new WindowInteropHelper(window).Handle;
+        if (handle == IntPtr.Zero || !window.IsVisible) return false;
+        return GetDpiForMonitor(MonitorFromWindow(handle, 2 /* en yakın */), 0 /* etkin */, out uint x, out _) == 0
+            && x != GetDpiForWindow(handle);
+    }
+
     public static Rect WorkArea(Window window)
     {
         var work = ForWindow(window).WorkingArea;
@@ -60,5 +69,8 @@ internal static class DisplayLayout
     [StructLayout(LayoutKind.Sequential)]
     private struct NativeRect { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out NativeRect rect);
+    [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr window);
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+    [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint x, out uint y);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
 }

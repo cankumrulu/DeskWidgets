@@ -21,7 +21,7 @@ public static class GifConverter
         if (!File.Exists(ffmpeg) || !File.Exists(video)) return null;
         var folder = Path.GetDirectoryName(video) ?? "";
         // Yarım kalan çıktı görünmesin: önce geçici ada yazılır.
-        var temp = Path.Combine(folder, $".dw-{Guid.NewGuid():N}.gif");
+        var temp = FileConverter.TempPath(folder, ".gif");
         var info = new ProcessStartInfo(ffmpeg) { CreateNoWindow = true, UseShellExecute = false };
         foreach (var argument in new[] { "-v", "error", "-n", "-t", Seconds.ToString(), "-i", video,
                      "-filter_complex", "fps=12,scale='min(480,iw)':-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse", temp })
@@ -44,7 +44,7 @@ public static class GifConverter
         }
         finally
         {
-            try { File.Delete(temp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            FileConverter.Discard(temp);
         }
     }
 

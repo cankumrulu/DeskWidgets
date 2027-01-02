@@ -179,13 +179,22 @@ public sealed class ClipboardHistoryService : IDisposable
                     if ((long)image.PixelWidth * image.PixelHeight > MaxPixels) return;
                     image.Freeze(); item = new ClipItem { Kind = ClipKind.Image, Image = image, Key = "i:" + Fingerprint(image), SourceApp = source, Time = _now() };
                 }
-                if (item is not null && sequence == GetClipboardSequenceNumber()) Add(item);
+                if (item is not null && sequence == GetClipboardSequenceNumber() && Add(item))
+                    IslandEvents.Send("copy", Preview(item) is { Length: > 0 } preview ? L.T("Kopyalandı") + "  ·  " + preview : L.T("Kopyalandı"));
                 return;
             }
             catch (ExternalException)
             { try { await Task.Delay(60, _stop.Token); } catch (OperationCanceledException) { return; } }
         }
     }
+    /// <summary>Kopyalanan yazının tek satırlık kısa başlangıcı; resimlerde boş.</summary>
+    internal static string Preview(ClipItem item)
+    {
+        if (item.Kind == ClipKind.Image) return "";
+        var line = string.Join(" ", item.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return line.Length <= 32 ? line : line[..31] + "…";
+    }
+
     private static string SourceApplication()
     {
         var owner = GetClipboardOwner(); if (owner == IntPtr.Zero) return "";

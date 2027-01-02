@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using DeskWidgets.Core;
 using DeskWidgets.Docking;
+using DeskWidgets.Tools;
 
 internal static class DockBehaviorUiTests
 {
@@ -23,6 +24,8 @@ internal static class DockBehaviorUiTests
     }
     private static void CheckWindows(string? snapshot)
     {
+        bool benchmark=Environment.GetCommandLineArgs().Contains("--zoom-probe");
+        if (benchmark) RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         foreach (var name in new[] { "Styles", "Panel", "Menu" }) app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"pack://application:,,,/DeskWidgets;component/Themes/{name}.xaml") });
         var settings = new AppSettings { FirstRunDone = true, TourDone = true, DockAutoHide = false, DockItems = new() };
@@ -40,21 +43,77 @@ internal static class DockBehaviorUiTests
         {
             if (!child.StandardOutput.ReadLineAsync().Wait(TimeSpan.FromSeconds(10))) throw new Exception("Test süreci hazır değil.");
             dock.Show(); window.Show(); Pump(300);
+            var dockTimer = (DispatcherTimer)typeof(DockWindow).GetField("_timer", Private)!.GetValue(dock)!;
+            if (FullscreenDetector.IsFullscreenAppActive())
+            {
+                // The following assertions exercise a visible shelf, independently of the foreground app.
+                dockTimer.Stop();
+                dock.Show();
+                Pump(50);
+            }
             void Check(bool ok, string text) { if (!ok) throw new Exception(text); Console.WriteLine("PASS: " + text); }
             var buttons = Descendants(view).OfType<Button>().ToArray();
             Button Find(string name) => buttons.Single(button => System.Windows.Automation.AutomationProperties.GetName(button) == name);
             void Click(string name) { Find(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Pump(50); }
+            var job = new DownloadJob { Url="https://example.org", Folder="", Format=DownloadFormat.Best, Percent=50 };
+            Downloader.Jobs.Add(job);
+            Call(dock, "UpdateDownloads");
+            var ring = (System.Windows.Shapes.Ellipse)typeof(DockWindow).GetField("_ring",Private)!.GetValue(dock)!;
+            Check(ring.IsVisible && Math.Abs(ring.StrokeDashArray[0]*2-ring.StrokeDashArray[1])<.01, "Dock indirme halkası yarı dolu");
+            job.Finished = true;
+            Call(dock,"UpdateDownloads");
+            Check(!ring.IsVisible,"Biten indirme halkası gizlendi");
+            Downloader.Jobs.Clear();
+            Call(dock, "Fan", dock.OnboardingShelf, new List<DockItem>{new("Deneme","example")});
+            var popup = (System.Windows.Controls.Primitives.Popup)typeof(DockWindow).GetField("_fan",Private)!.GetValue(dock)!;
+            Check(popup.IsOpen,"Dock yelpazesi açıldı");
+            Call(dock,"CloseFan");
+            Check(!popup.IsOpen,"Dock yelpazesi kapandı");
             Check(Math.Abs(dock.OnboardingShelf.Margin.Bottom - 6) < .01, "Mevcut alt kenar boşluğu korunur");
             double oldHeight = dock.Height;
             Click("Alt kenar boşluğu · 24");
             var bounds = DisplayLayout.Bounds(dock); var screen = DisplayLayout.ForWindow(dock);
             Check(settings.DockBottomGap == 24 && dock.OnboardingShelf.Margin.Bottom == 24 && Math.Abs(dock.Height - oldHeight - 18) <= 1 && Math.Abs(bounds.Bottom - screen.Bounds.Bottom) <= 1, "Boşluk anında uygulanır ve Dock fiziksel alt kenara bağlı kalır");
             Click("İkon büyümesi · Kapalı");
+            var strip=(StackPanel)typeof(DockWindow).GetField("_icons",Private)!.GetValue(dock)!;
+            FrameworkElement[] Slots()=>strip.Children.Cast<FrameworkElement>().ToArray();
+            dock.UpdateLayout();
             Call(dock, "Zoom", 20d);
-            Check(Descendants(dock).OfType<FrameworkElement>().Where(item => item.LayoutTransform is ScaleTransform).All(item => ((ScaleTransform)item.LayoutTransform).ScaleX == 1), "Büyütme kapalıyken simgeler doğal boyutunda kalır");
+            Check(Slots().Length > 0 && Slots().All(item => item.RenderTransform.Value.IsIdentity), "Büyütme kapalıyken simgeler doğal boyutunda kalır");
             Click("İkon büyümesi · %70");
             Call(dock, "Zoom", 20d);
-            Check(Descendants(dock).OfType<FrameworkElement>().Any(item => item.LayoutTransform is ScaleTransform scale && scale.ScaleX > 1), "Büyütme artırıldığında gerçek simgeler büyür");
+            Check(Slots().Any(item => item.RenderTransform.Value.M11 > 1), "Büyütme artırıldığında gerçek simgeler büyür");
+            var slots=Slots();
+            var slotBounds=slots.Select(item=>item.TransformToAncestor(strip).TransformBounds(new Rect(item.RenderSize))).ToArray();
+            Check(slotBounds.Zip(slotBounds.Skip(1)).All(pair=>pair.First.Right<=pair.Second.Left+.01),"Büyüyen simgeler örtüşmez");
+            Call(dock,"Zoom",20d);
+            Check(slots.Select(item=>item.TransformToAncestor(strip).TransformBounds(new Rect(item.RenderSize))).SequenceEqual(slotBounds),
+                "Sabit imleçte simgeler kaymaz");
+            Call(dock,"Zoom",(object?)null);
+            Check(slots.All(item=>item.RenderTransform.Value.IsIdentity) && dock.OnboardingShelf.RenderTransform.Value.IsIdentity,
+                "İmleç çıkınca raf doğal boyutuna döner");
+            if (benchmark)
+            {
+                var zoom=typeof(DockWindow).GetMethod("Zoom",Private)!.CreateDelegate<Action<double?>>(dock);
+                var icons=(StackPanel)typeof(DockWindow).GetField("_icons",Private)!.GetValue(dock)!;
+                zoom(null);
+                dock.UpdateLayout();
+                double span=icons.ActualWidth;
+                for(int round=0;round<4;round++)
+                {
+                    long start=GC.GetAllocatedBytesForCurrentThread();
+                    var clock=Stopwatch.StartNew();
+                    for(int i=0;i<480;i++)
+                    {
+                        zoom(span*Math.Abs((i%240)-120)/120);
+                        dock.UpdateLayout();
+                    }
+                    clock.Stop();
+                    long bytes=GC.GetAllocatedBytesForCurrentThread()-start;
+                    Console.WriteLine($"Zoom {icons.Children.Count} slots, 480 updates: {clock.Elapsed.TotalMilliseconds:F2} ms, {bytes} B");
+                }
+                zoom(null);
+            }
             Click("Görünme gecikmesi · 300 ms"); Click("Gizlenme gecikmesi · 1 sn");
             Check(settings.DockShowDelayMs == 300 && settings.DockHideDelayMs == 1000, "Görünme ve gizlenme gecikmeleri ayrı kaydedilir");
             void WaitForScan()
@@ -82,7 +141,6 @@ internal static class DockBehaviorUiTests
             Check(HasTestEntry(), "Sabitlenen arka plan uygulaması gizlenmez");
             settings.DockItems.Clear(); toggle.IsChecked = true; toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(HasTestEntry(), "Arka plan seçeneği tekrar açılınca simge geri gelir");
-            var dockTimer = (DispatcherTimer)typeof(DockWindow).GetField("_timer", Private)!.GetValue(dock)!;
             dockTimer.Stop(); settings.DockAutoHide = true;
             Call(dock, "SetHidden", true); Pump(220);
             Click("Alt kenar boşluğu · 40");

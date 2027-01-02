@@ -7,6 +7,7 @@ using DeskWidgets.Widgets.NowPlaying;
 using DeskWidgets.Widgets.Robot;
 using DeskWidgets.Widgets.SystemMonitor;
 using DeskWidgets.Widgets.Timer;
+using DeskWidgets.Widgets.Calendar;
 using DeskWidgets.Widgets.Todo;
 using DeskWidgets.Widgets.Weather;
 
@@ -27,6 +28,7 @@ public static class WidgetRegistry
         new WidgetDescriptor("weather", "Hava Durumu", () => new WeatherWidget(), "Anlık hava ve 3 günlük tahmin", "\uE753"),
         new WidgetDescriptor("nowplaying", "Şu An Çalan", () => new NowPlayingWidget(), "Çalan şarkı, sarma, ses ve şarkı sözleri", "\uE8D6"),
         new WidgetDescriptor("system", "CPU / RAM", () => new SystemWidget(), "İşlemci ve bellek kullanımı", "\uE950"),
+        new WidgetDescriptor("calendar", "Takvim", () => new CalendarWidget(), "Bu hafta ve yaklaşan etkinlikler", "\uE787"),
         new WidgetDescriptor("todo", "Yapılacaklar", () => new TodoWidget(), "İşaretlenebilir görev listesi", "\uE73A"),
         new WidgetDescriptor("note", "Not", () => new NoteWidget(), "Kendiliğinden kaydedilen not kâğıdı", "\uE70B"),
         new WidgetDescriptor("timer", "Zamanlayıcı", () => new TimerWidget(), "Pomodoro, geri sayım ve kronometre", "\uE916"),

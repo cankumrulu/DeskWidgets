@@ -11,7 +11,7 @@ namespace DeskWidgets.Tools;
 public static class UsageService
 {
     private static readonly ClaudeUsage Reader = new();
-    private static DispatcherTimer? _timer;
+
     private static WidgetManager? _manager;
     private static int _reading;
 
@@ -65,15 +65,24 @@ public static class UsageService
     public static void Configure(WidgetManager manager)
     {
         _manager = manager;
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
-        _timer.Tick += (_, _) =>
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+        bool claude=false, codex=false;
+        void Sync(bool periodic)
         {
-            Refresh();
-            RefreshCodex();
-        };
-        _timer.Start();
-        Refresh();
-        RefreshCodex();
+            var settings=manager.Settings;
+            bool showClaude=settings.TopBar && !settings.HiddenBarItems.Contains("claude");
+            bool showCodex=settings.TopBar && !settings.HiddenBarItems.Contains("codex");
+            timer.IsEnabled=showClaude || showCodex;
+            bool readClaude=showClaude && (periodic || !claude);
+            bool readCodex=showCodex && (periodic || !codex);
+            claude=showClaude;
+            codex=showCodex;
+            if (readClaude) Refresh();
+            if (readCodex) RefreshCodex();
+        }
+        timer.Tick += (_,_)=>Sync(true);
+        manager.Changed += ()=>Sync(false);
+        Sync(false);
     }
 
     /// <summary>Elle girilen gerçek yüzde. resets: yerel saatte sıfırlanma anı.</summary>

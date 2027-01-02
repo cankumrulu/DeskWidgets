@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
@@ -41,12 +40,23 @@ internal sealed class ProcessSnapshot
         return result;
     }
 
+    // One reusable buffer across the Dock, process panel and system widgets.
+    private static readonly object BufferGate = new();
+    private static byte[]? _scratch;
+
     private bool TryRead()
     {
-        int capacity = 1024 * 1024;
+        lock (BufferGate) return ReadLocked();
+    }
+
+    private bool ReadLocked()
+    {
+        int capacity = _scratch?.Length ?? 1024 * 1024;
         while (capacity <= 32 * 1024 * 1024)
         {
-            var buffer = ArrayPool<byte>.Shared.Rent(capacity);
+            if (_scratch == null || _scratch.Length < capacity)
+                _scratch = GC.AllocateUninitializedArray<byte>(capacity, pinned: true);
+            var buffer = _scratch;
             var pin = GCHandle.Alloc(buffer, GCHandleType.Pinned);
             try
             {
@@ -84,7 +94,7 @@ internal sealed class ProcessSnapshot
             finally
             {
                 pin.Free();
-                ArrayPool<byte>.Shared.Return(buffer);
+                if (buffer.Length > 4 * 1024 * 1024) _scratch = null;
             }
         }
         return false;

@@ -28,9 +28,14 @@ public partial class ClockWidget : WidgetBase
         TimeText.Text = now.ToString(ShowSeconds ? "HH:mm:ss" : "HH:mm", Tr);
         DateText.Text = now.ToString("d MMMM yyyy, dddd", Tr); // 12 Aralık 2026, Cumartesi
 
-        // Bir sonraki saniye başına hizala; kayma birikmesin.
+        double passed = now.TimeOfDay.TotalHours / 24 * 100;
+        DayBar.Value = passed;
+        DayText.Text = L.F($"Günün %{(int)passed} kadarı geçti");
+        WeekText.Text = L.F($"{ISOWeek.GetWeekOfYear(now)}. hafta");
+
+        // Bir sonraki saniye (saniye gizliyse dakika) başına hizala; kayma birikmesin.
         _timer.Stop();
-        _timer.Interval = TimeSpan.FromMilliseconds(1000 - now.Millisecond + 5);
+        _timer.Interval = TimeSpan.FromMilliseconds((ShowSeconds ? 1000 : 60000 - now.Second * 1000) - now.Millisecond + 5);
         _timer.Start();
     }
 

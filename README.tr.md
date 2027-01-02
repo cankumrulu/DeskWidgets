@@ -17,9 +17,9 @@ Uygulamalarını aç. Kopyaladığını bul. Dosyalarını taşı. Önemli bilgi
 [![MIT lisansı](https://img.shields.io/badge/Lisans-MIT-1DB954)](LICENSE)
 [![WPF ile geliştirildi](https://img.shields.io/badge/WPF-.NET%208-512BD4)](#geliştiriciler-için)
 
-[![Windows için indir](https://img.shields.io/badge/Windows%20i%C3%A7in%20indir-x64%20ZIP-1DB954?style=for-the-badge)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
+[![Windows için indir](https://img.shields.io/badge/Windows%20i%C3%A7in%20indir-x64%20EXE-1DB954?style=for-the-badge)](https://github.com/cankumrulu/DeskWidgets/releases/latest/download/DeskWidgets-Setup.exe)
 
-[Doğrudan ZIP · v0.4.0](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.4.0/DeskWidgets-0.4.0-win-x64.zip) · [Sürüm notları](https://github.com/cankumrulu/DeskWidgets/releases/latest) · [SHA-256](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.4.0/SHA256SUMS.txt) · [Hata bildir](https://github.com/cankumrulu/DeskWidgets/issues/new/choose)
+[Kurulum dosyasını indir](https://github.com/cankumrulu/DeskWidgets/releases/latest/download/DeskWidgets-Setup.exe) · [Sürüm notları](https://github.com/cankumrulu/DeskWidgets/releases/latest) · [SHA-256](https://github.com/cankumrulu/DeskWidgets/releases/latest/download/SHA256SUMS.txt) · [Hata bildir](https://github.com/cankumrulu/DeskWidgets/issues/new/choose)
 
 Ücretsiz ve açık kaynak · Windows 10/11 · .NET indirme paketine dahil<br>
 **Arayüz ve belgeler Türkçe ve İngilizce.**
@@ -31,6 +31,8 @@ Uygulamalarını aç. Kopyaladığını bul. Dosyalarını taşı. Önemli bilgi
 **Çalışma alanları** ile uygulama pencerelerini kaydettiğin ekran ve konumlara geri getir. [Çalışma alanlarını kullan](docs/WORKSPACES.md).
 
 > **0.4.0 ile** hareketli duvar kâğıtlarını yerel arşivine aktar, video bağlantılarını indirmeden önce kontrol et ve Programlar panelinde özel RAM kullanımını gör. [Sürüm notları →](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.4.0)
+
+> **Güncel kaynakta, henüz yayımlanmadı:** QR ile telefona/telefondan aktarım, odak modu ve sinematik masaüstü, kısayolla pencere düzeni, kablosuz cihaz pilleri, cam temalar ve yenilenen widget'lar. [Tüm değişiklikler →](CHANGELOG.md)
 
 ## Arayüze göz at
 
@@ -86,6 +88,8 @@ Saat, müzik, notlar, kopyaladığın içerikler ve hızlı araçlar için süre
 | Dosyaları taşımadan önce tek yerde toplamak | **Raf** · `Ctrl+Alt+R` |
 | Müzik, takvim, pano ve sistem araçları arasında geçmek | **Üst panel** · `Ctrl+Alt+P` |
 | Ekran görüntüsü almak veya ekrandaki yazıyı kopyalamak | **Ekran görüntüsü** · `Ctrl+Alt+X` / **OCR** · `Ctrl+Alt+O` |
+| Telefonla dosya ya da metin alışverişi yapmak *(henüz yayımlanmadı)* | **Telefona gönder / Telefondan al** · `Ctrl+Alt+G` |
+| Dikkat dağıtanları gizlemek *(henüz yayımlanmadı)* | **Odak** · `Ctrl+Alt+F` / **Sinema** · `Ctrl+Alt+H` |
 | Dosyayı açmadan içine bakmak | Gezgin'de veya masaüstünde seç, **Space**'e bas |
 | Düzenini görünür ve ulaşılabilir tutmak | **Widget'lar, Dock ve üst çubuk** |
 
@@ -93,18 +97,17 @@ Kısayollar **Widget paneli → Kısayollar** bölümünden değiştirilebilir v
 
 ## İndir ve başla
 
-1. [Releases](https://github.com/cankumrulu/DeskWidgets/releases/latest) sayfasından **Windows x64 ZIP** paketini indir veya [doğrudan v0.4.0 bağlantısını](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.4.0/DeskWidgets-0.4.0-win-x64.zip) kullan. `DeskWidgets-…-win-x64.zip` dosyasını seç; **Source code** arşivi hazır uygulama değildir.
-2. **ZIP'in tamamını bir klasöre çıkar.** Kurulumu arşivin içinden çalıştırma.
-3. **`Kur.cmd` dosyasını aç.** Normal kurulum için yönetici izni veya ayrıca .NET kurulumu gerekmez.
+1. Son sürümden **[`DeskWidgets-Setup.exe`](https://github.com/cankumrulu/DeskWidgets/releases/latest/download/DeskWidgets-Setup.exe)** dosyasını indir.
+2. **Dosyayı aç.** DeskWidgets'i ve eksikse Microsoft'un .NET 8 Desktop Runtime bileşenini kendisi indirir (Windows yalnızca bunun için izin ister). İnternet bağlantısı gerekir.
 
-Uygulama `%LocalAppData%\Programs\DeskWidgets` altına kurulur. İlk kullanım turunu takip et; ardından widget panelinden yalnızca istediğin parçaları açık bırak. Güncellemeden önce aktarımların bitmesini bekleyip uygulamadan normal şekilde çık; ardından yeni paketi çıkarıp `Kur.cmd` dosyasını yeniden çalıştır. `Kaldir.cmd` uygulamayı kaldırır, kayıtlı ayarlarını korur.
+Uygulama `%LocalAppData%\Programs\DeskWidgets` altına kurulur. İlk kullanım turunu takip et; ardından widget panelinden yalnızca istediğin parçaları açık bırak. Güncellemek için Başlat menüsünden **DeskWidgets Güncelle**'yi çalıştır; yalnızca yeni sürüm varsa indirir. Kaldırmak için Windows **Yüklü uygulamalar** listesini kullan; ayarların korunur.
 
 <details>
 <summary><b>Windows uyarı gösteriyorsa veya kurulum çalışmıyorsa</b></summary>
 
 Uygulama henüz dijital olarak imzalı değil; Windows SmartScreen uyarı gösterebilir. Çalıştırmaya karar vermeden önce paketi bu deponun resmi Releases sayfasından indirdiğini kontrol et. Devam etmeyi seçersen **Ek bilgi → Yine de çalıştır** seçeneği görünebilir. Windows güvenlik korumalarını kapatma.
 
-`Kur.cmd`, `DeskWidgets.exe` dosyasını bulamıyorsa önce tüm dosyaları çıkar. Bir kısayol başka bir uygulamayla çakışıyorsa **Widget paneli → Kısayollar** üzerinden değiştir. Sorun sürerse Windows ve DeskWidgets sürümünü belirterek [kurulum sorunu bildir](https://github.com/cankumrulu/DeskWidgets/issues/new/choose).
+Kurulum tamamlanmazsa internet bağlantını kontrol edip yeniden çalıştır. Bir kısayol başka bir uygulamayla çakışıyorsa **Widget paneli → Kısayollar** üzerinden değiştir. Sorun sürerse Windows sürümünü ve indirdiğin paketi belirterek [kurulum sorunu bildir](https://github.com/cankumrulu/DeskWidgets/issues/new/choose).
 
 </details>
 
@@ -149,7 +152,7 @@ Uygulama henüz dijital olarak imzalı değil; Windows SmartScreen uyarı göste
 
 ## Kısa cevaplar
 
-**İngilizce kullanabilir miyim?** Evet. Genel ayarlardan arayüz dilini değiştirebilirsin. Kurulum dosyasının adı her iki dilde de `Kur.cmd`.
+**İngilizce kullanabilir miyim?** Evet. Genel ayarlardan arayüz dilini değiştirebilirsin. Kurulum dosyası Windows dilini kullanır.
 
 **Hangi Windows sürümleri?** Proje Windows 10 1809+ ve Windows 11'i hedefler. Hazır paket **x64** mimarisindedir. Yeni geliştirmeler için fiziksel Windows 10 ve karma DPI/çoklu monitör kontrolleri henüz tamamlanmadı.
 
@@ -163,6 +166,6 @@ Masaüstünü daha kullanışlı hale getiriyorsa **[depoya yıldız ver](https:
 
 ## Geliştiriciler için
 
-**C# / WPF / .NET 8**. Güncel kaynakta **504 otomatik kontrol** ve ilgili WPF akışları geçti; bu, her donanım/Windows birleşiminin doğrulandığı anlamına gelmez. [Derleme ve katkı rehberi](CONTRIBUTING.md), [sürüm değişiklikleri](CHANGELOG.md) ve [yol haritası](ROADMAP.md) üzerinden devam edebilirsin.
+**C# / WPF / .NET 8**. Güncel kaynakta **607 otomatik kontrol** ve ilgili WPF akışları geçti; bu, her donanım/Windows birleşiminin doğrulandığı anlamına gelmez. [Derleme ve katkı rehberi](CONTRIBUTING.md), [sürüm değişiklikleri](CHANGELOG.md) ve [yol haritası](ROADMAP.md) üzerinden devam edebilirsin.
 
 **Lisans:** [MIT](LICENSE). Birlikte kullanılan kütüphanelerin, [GuideLine.WPF](src/ThirdParty/GuideLine/LICENSE) dahil, kendi lisansları geçerlidir.

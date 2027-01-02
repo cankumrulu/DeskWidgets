@@ -46,7 +46,7 @@ public static class BrowserBridge
             var body = new byte[length];
             if (input.ReadAtLeast(body, length, throwOnEndOfStream: false) != length) return;
 
-            var reply = Forward(Encoding.UTF8.GetString(body));
+            var reply = Forward(Encoding.UTF8.GetString(body), PipeName);
             var bytes = Encoding.UTF8.GetBytes(reply);
             output.Write(BitConverter.GetBytes(bytes.Length));
             output.Write(bytes);
@@ -54,13 +54,13 @@ public static class BrowserBridge
         }
     }
 
-    private static string Forward(string message)
+    internal static string Forward(string message, string pipeName)
     {
         for (int attempt = 0; attempt < 2; attempt++)
         {
             try
             {
-                using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.CurrentUserOnly);
+                using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.CurrentUserOnly);
                 pipe.Connect(attempt == 0 ? 500 : 15000);
                 using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
                 using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
@@ -86,20 +86,24 @@ public static class BrowserBridge
     // ---- Açık uygulama ----
 
     /// <summary>İstekleri sırayla dinler. <paramref name="handle"/> yanıt metnini döndürür.</summary>
-    public static async void Listen(Func<BrowserRequest, Task<string>> handle)
+    public static void Listen(Func<BrowserRequest, Task<string>> handle) => Listen(PipeName,
+        line => Parse(line) is { } request ? handle(request) : Task.FromResult(Reply(false, "Geçersiz istek.")));
+
+    /// <summary>Bir kanaldaki tek satırlık iletileri sırayla dinler.</summary>
+    internal static async void Listen(string pipeName, Func<string, Task<string>> handle)
     {
         while (true)
         {
             try
             {
-                using var pipe = new NamedPipeServerStream(PipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                using var pipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
                     PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);
                 await pipe.WaitForConnectionAsync();
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                 using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
                 using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
                 var line = await reader.ReadLineAsync(timeout.Token);
-                var reply = line is not null && Parse(line) is { } request ? await handle(request) : Reply(false, "Geçersiz istek.");
+                var reply = line is not null ? await handle(line) : Reply(false, "Geçersiz istek.");
                 await writer.WriteLineAsync(reply);
                 pipe.WaitForPipeDrain();
             }

@@ -13,8 +13,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
-                    <Border Background="{DynamicResource PopupBackground}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1"
-                            CornerRadius="10" Padding="4">
+                    <Border Background="{DynamicResource GlassPopup}" BorderBrush="{DynamicResource GlassRim}" BorderThickness="1"
+                            CornerRadius="12" Padding="5">
                         <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
                     </Border>
                 </ControlTemplate>
@@ -46,8 +46,8 @@
                         </Border>
                         <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="2" AllowsTransparency="True" Focusable="False"
                                IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
-                            <Border Background="{DynamicResource PopupBackground}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1"
-                                    CornerRadius="10" Padding="4">
+                            <Border Background="{DynamicResource GlassPopup}" BorderBrush="{DynamicResource GlassRim}" BorderThickness="1"
+                                    CornerRadius="12" Padding="5">
                                 <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
                             </Border>
                         </Popup>

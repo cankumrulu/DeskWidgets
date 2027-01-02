@@ -56,7 +56,7 @@ public static class PdfTools
         var folder = Path.GetDirectoryName(source) ?? "";
         var name = Path.GetFileNameWithoutExtension(source);
         // Yarım kalan bölme görünmesin: önce geçici klasöre yazılır.
-        var temp = Path.Combine(folder, $".dw-{Guid.NewGuid():N}");
+        var temp = FileConverter.TempPath(folder);
         try
         {
             using var input = PdfReader.Open(source, PdfDocumentOpenMode.Import);

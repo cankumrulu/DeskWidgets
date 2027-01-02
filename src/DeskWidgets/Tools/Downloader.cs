@@ -258,7 +258,7 @@ public static class Downloader
                 else if (ParseProgress(line) is var (percent, speed, eta))
                 {
                     job.Percent = percent;
-                    job.Status = percent >= 100 ? "İşleniyor…" : $"%{percent:0}  ·  {speed}  ·  kalan {eta}";
+                    job.Status = percent >= 100 ? "İşleniyor…" : L.Language=="en" ? $"{percent:0}%  ·  {speed}  ·  {eta} left" : $"%{percent:0}  ·  {speed}  ·  kalan {eta}";
                 }
                 else if (line.StartsWith('[') && line.Contains("Merg", StringComparison.Ordinal)) job.Status = "Ses ve görüntü birleştiriliyor…";
                 else if (line.StartsWith("[ExtractAudio]", StringComparison.Ordinal)) job.Status = "Sese dönüştürülüyor…";

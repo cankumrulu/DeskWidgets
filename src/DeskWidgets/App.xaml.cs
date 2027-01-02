@@ -22,27 +22,6 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        if (e.Args is [ScreenSaverLease.WatchArgument, var parentId, var token] && int.TryParse(parentId, out int owner))
-        {
-            Shutdown(ScreenSaverLease.WatchAndRestore(owner, token));
-            return;
-        }
-        // Görev çubuğu bekçisi olarak başlatıldıysa arayüz açılmaz.
-        if (e.Args is [TaskbarHider.WatchArgument, var id, var state])
-        {
-            TaskbarHider.WatchAndRestore(int.Parse(id), int.Parse(state));
-            Shutdown();
-            return;
-        }
-
-        // Tarayıcı eklentisi başlattıysa yalnızca isteği açık uygulamaya iletir.
-        if (BrowserBridge.IsHostLaunch(e.Args))
-        {
-            BrowserBridge.RunHost();
-            Shutdown();
-            return;
-        }
-
         // Tek örnek: uygulama zaten açıksa ikinci kopya sessizce kapanır.
         _mutex = new Mutex(true, "DeskWidgets.SingleInstance", out _ownsMutex);
         if (!_ownsMutex)
@@ -61,12 +40,22 @@ public partial class App : Application
 
         _manager = new WidgetManager();
         Core.Localization.Use(_manager.Settings.Language);
+        // Apply before creating WPF windows. No system-wide graphics changes.
+        if (e.Args is ["--low-memory-ui"] or ["--resume-awake", "--low-memory-ui"])
+            _manager.Settings.LowMemoryUi=true;
+        if (_manager.Settings.LowMemoryUi)
+            System.Windows.Media.RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;
         _clipboard = new ClipboardHistoryService(_manager.Settings, _manager.Save);
         _manager.ClipboardHistory = _clipboard;
         Shortcuts.Use(_manager.Settings, _manager.Save);
         bool startTour = OnboardingState.ShouldAutoStart(_manager.Settings);
         if (startTour) _manager.Settings.TourPending = true;
         _manager.RestoreAll();
+        _manager.WatchScreen();
+        LiveTimers.Restore(_manager.Settings.Reminders, DateTime.Now);
+        if (StartupHelper.OtherCopy() is { } other)
+            Dispatcher.InvokeAsync(() => ToastWindow.Show(L.T("Açılışta başka bir kopya çalışacak"),
+                L.F($"Windows açılışı şu konumdaki kopyayı başlatıyor: {Path.GetDirectoryName(other)}. Bunu kullanmak istiyorsan Genel sekmesinde \"Windows ile başlat\" seçeneğini kapatıp aç."), sticky: true));
         if (SettingsStore.RestoreFailed)
             Dispatcher.InvokeAsync(() => ToastWindow.Show(L.T("Ayarlar geri yüklenemedi"),
                 L.T("Mevcut ayarların korundu. Genel → Yedekleme ve geri yükleme bölümünden dosyayı kontrol edebilirsin."), sticky: true));
@@ -78,7 +67,7 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += (_, _) => _taskbar.Restore();
         SessionEnding += (_, _) => _taskbar.Restore();
         _assistant = new AssistantService(_manager);
-        if (e.Args is ["--resume-awake"]) _assistant.SetKeepAwake(true);
+        if (e.Args is ["--resume-awake"] or ["--resume-awake", "--low-memory-ui"]) _assistant.SetKeepAwake(true);
         var commands = new CommandEngine(_manager, _assistant);
         OnboardingService.Configure(_manager, commands);
         void ShowCommands()
@@ -89,9 +78,17 @@ public partial class App : Application
         _tray = new TrayService(_manager, ExitApp, ShowCommands);
         Shortcuts.Bind(Shortcuts.Hide, () => _manager.SetHidden(!_manager.Hidden));
         Shortcuts.Bind(Shortcuts.Command, ShowCommands);
+        Shortcuts.Bind(Shortcuts.Focus, FocusMode.Toggle);
+        Shortcuts.Bind(Shortcuts.Cinema, () => _manager.SetCinema(!_manager.Cinema));
         Shortcuts.Bind(Shortcuts.Capture, () => _ = ScreenTools.CaptureAsync());
         Shortcuts.Bind(Shortcuts.Ocr, () => _ = ScreenTools.ReadTextAsync());
         Shortcuts.Bind(Shortcuts.Pin, WindowPinner.ToggleForeground);
+        foreach (var (id, place) in new[] { (Shortcuts.Left, WindowPlace.LeftHalf), (Shortcuts.Right, WindowPlace.RightHalf),
+            (Shortcuts.Center, WindowPlace.Center), (Shortcuts.TopLeft, WindowPlace.TopLeft), (Shortcuts.TopRight, WindowPlace.TopRight),
+            (Shortcuts.BottomLeft, WindowPlace.BottomLeft), (Shortcuts.BottomRight, WindowPlace.BottomRight) })
+            Shortcuts.Bind(id, () => WindowArranger.OnForeground(window => WindowArranger.Place(window, place)));
+        Shortcuts.Bind(Shortcuts.Max, () => WindowArranger.OnForeground(WindowArranger.Maximize));
+        Shortcuts.Bind(Shortcuts.NextScreen, () => WindowArranger.OnForeground(WindowArranger.NextMonitor));
         void SyncTopBar()
         {
             if (_manager.Settings.TopBar && _topBar is null)
@@ -142,6 +139,7 @@ public partial class App : Application
         });
         StartPanel.Configure(_manager, commands);
         Shortcuts.Bind(Shortcuts.Start, StartPanel.Toggle);
+        Shortcuts.Bind(Shortcuts.Phone, PhoneShare.Choose);
         Shortcuts.Apply();
         _winKey = new WinKeyService(() => _manager.Settings.StartWinKey, StartPanel.Toggle);
         _manager.Changed += _winKey.Sync;
@@ -159,11 +157,16 @@ public partial class App : Application
         ScreenTime.Shared.Start(() => _manager.Settings.ScreenTimeEnabled);
         CalendarFeed.Configure(_manager);
         BrowserBridge.Listen(OnBrowserRequest);
+        PhoneShare.Listen();
         _downloadButton = new DownloadButton(_manager);
         Wallpaper.Resume(_manager);
         DesktopKeeper.Start();
+        _manager.RestoreIcons(); // Önceki oturum sinemada kapandıysa.
+        DesktopKeeper.OnEmptyDoubleClick(() => _manager.SetCinema(!_manager.Cinema));
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => _manager.RestoreIcons();
+        SessionEnding += (_, _) => _manager.RestoreIcons();
         DeskWidgets.Tools.MemoryAlerts.Start(_manager);
-        _ = FileIndex.GetAsync();
+        _ = FileIndex.Preload();
         _ = WarmUpAsync(); // Komut kutusu ve Başlat paneli ilk açılışta beklemesin.
     }
 

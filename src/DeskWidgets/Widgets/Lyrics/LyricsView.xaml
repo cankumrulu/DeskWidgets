@@ -21,7 +21,7 @@
             </Grid.OpacityMask>
             <!-- Canvas: sütun görünür alandan uzun olabilsin diye. -->
             <Canvas>
-                <StackPanel x:Name="SyncedPanel" Width="312">
+                <StackPanel x:Name="SyncedPanel" Width="282">
                     <StackPanel.RenderTransform>
                         <TranslateTransform x:Name="ScrollTransform" />
                     </StackPanel.RenderTransform>

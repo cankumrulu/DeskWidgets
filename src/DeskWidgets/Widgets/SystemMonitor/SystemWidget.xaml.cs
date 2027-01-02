@@ -11,7 +11,7 @@ namespace DeskWidgets.Widgets.SystemMonitor;
 public partial class SystemWidget : WidgetBase
 {
     private const int HistoryLength = 60;
-    private const double GraphWidth = 123; // Sütun genişliği.
+    private const double GraphWidth = 286; // Kartın iç genişliği.
     private const double GraphHeight = 34;
     private const double CoreHeight = 36;
     private const double GiB = 1024.0 * 1024 * 1024;
@@ -27,6 +27,7 @@ public partial class SystemWidget : WidgetBase
     private bool _readingProcesses;
     private bool _readingGpu;
     private int _gpuTicks;
+    private bool _gpuCovered;
 
     public SystemWidget()
     {
@@ -43,7 +44,8 @@ public partial class SystemWidget : WidgetBase
 
     public override void OnStart()
     {
-        ReadGpu();
+        _gpuCovered = GpuCovered();
+        if (!_gpuCovered) ReadGpu();
         _cpuTemperature = new CpuTemperature();
         _temperatureTicks = 0;
         ApplyDetails();
@@ -54,6 +56,7 @@ public partial class SystemWidget : WidgetBase
     public override void OnStop()
     {
         _timer.Stop();
+        _ = ReleaseSensorsLater();
         _cpuTemperature?.Dispose();
         _cpuTemperature = null;
     }
@@ -70,9 +73,18 @@ public partial class SystemWidget : WidgetBase
 
     private void Update()
     {
+        // Kartın üstü tümüyle kapalıyken ölçmek ve çizmek boşuna; açılınca bir saniye içinde güncellenir.
+        if (IsVisible && GpuCovered())
+        {
+            if (++_gpuTicks % 5 == 0) _ = Task.Run(GpuSensorHost.Shared.ReleaseIdle);
+            _gpuCovered = true;
+            return;
+        }
+
         if (_stats.ReadCpu() is { } cpu)
         {
             CpuText.Text = $"%{Math.Round(cpu)}";
+            CpuRing.Set(cpu);
             Plot(CpuGraph, _cpuHistory, cpu);
         }
 
@@ -80,8 +92,9 @@ public partial class SystemWidget : WidgetBase
         {
             double percent = 100.0 * used / total;
             RamText.Text = $"%{Math.Round(percent)}";
+            RamRing.Set(percent);
             Plot(RamGraph, _ramHistory, percent);
-            RamDetailText.Text = string.Format(Tr, "{0:0.0} / {1:0.0} GB bellek", used / GiB, total / GiB);
+            RamDetailText.Text = string.Format(Tr, "{0:0.0} / {1:0.0} GB", used / GiB, total / GiB);
         }
 
         if (_temperatureTicks++ % 2 == 0)
@@ -96,7 +109,12 @@ public partial class SystemWidget : WidgetBase
         // Sorgu ayrık ekran kartını uyanık tutabiliyor: seyrek oku, pildeyken yalnızca ayrıntılar açıkken.
         bool onBattery = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
                          System.Windows.Forms.PowerLineStatus.Offline;
-        if (++_gpuTicks % 5 == 0 && (!onBattery || ShowDetails)) ReadGpu();
+        if (++_gpuTicks % 5 == 0 || _gpuCovered)
+        {
+            if (onBattery && !ShowDetails) _ = Task.Run(GpuSensorHost.Shared.ReleaseIdle);
+            else ReadGpu();
+        }
+        _gpuCovered = false;
 
         var (down, up) = _stats.ReadNetwork();
         DownText.Text = L.F($"↓ {Rate(down)}");
@@ -120,6 +138,15 @@ public partial class SystemWidget : WidgetBase
         UptimeText.Text = L.F($"Açık kalma süresi: {(up.Days > 0 ? $"{up.Days} gün " : "")}{up.Hours} sa {up.Minutes} dk");
     }
 
+    private IntPtr _cover;
+    private bool GpuCovered() => !IsVisible || Window.GetWindow(this) is { } window && FullscreenDetector.CoversWidget(window, ref _cover);
+
+    private static async Task ReleaseSensorsLater()
+    {
+        await Task.Delay(16000).ConfigureAwait(false);
+        GpuSensorHost.Shared.ReleaseIdle();
+    }
+
     private async void ReadGpu()
     {
         if (_readingGpu) return;
@@ -127,15 +154,16 @@ public partial class SystemWidget : WidgetBase
         try
         {
             // Uykudaki kartı uyandırmak zaman alabiliyor; arayüzü bekletmesin.
-            var gpu = await Task.Run(NvidiaGpu.Read);
+            var gpu = await Task.Run(GpuSensorHost.Shared.Read);
             if (gpu is null) return;
 
-            GpuPanel.Visibility = Visibility.Visible;
-            GpuText.Text = L.F($"GPU  %{gpu.Usage}");
+            GpuSlot.Width = new GridLength(1, GridUnitType.Star);
+            GpuDetailText.Visibility = Visibility.Visible;
+            GpuText.Text = $"%{gpu.Usage}";
+            GpuRing.Set(gpu.Usage);
             GpuTempText.Text = L.F($"{gpu.Temperature} °C");
             GpuTempText.ToolTip = L.T("Ekran kartı sıcaklığı");
             GpuTempText.Foreground = gpu.Temperature >= 80 ? Brushes.OrangeRed : (Brush)FindResource("TextPrimary");
-            GpuBar.Value = gpu.Usage;
             var power = gpu.Watts is { } watts ? string.Format(Tr, "  ·  {0:0} W", watts) : "";
             GpuDetailText.Text = string.Format(Tr, "{0:0.0} / {1:0.0} GB görüntü belleği",
                 gpu.MemoryUsed / GiB, gpu.MemoryTotal / GiB) + power;

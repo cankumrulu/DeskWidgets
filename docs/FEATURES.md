@@ -56,6 +56,13 @@ Clock & date · Weather · Now playing (seek, volume, lyrics) · CPU / RAM · To
 ### 🎨 Personalisation
 Dark or light theme, accent and card colour (custom colours too), top bar/Dock background, corner radius, font, size and opacity.
 
+### 🆕 In the current source (not released yet)
+- **Phone transfer:** scan a QR code on the same Wi-Fi to send files, folders (as ZIP), text or links; **Receive from phone** uploads from the phone to `Downloads\Telefondan`. Existing files are never overwritten. The connection is unencrypted HTTP, so avoid sensitive files on shared networks.
+- **Focus and cinema:** focus mode starts a 25-minute countdown, simplifies the top bar and hides the Dock; cinematic desktop hides everything (double-click empty space). Windows notifications are not changed.
+- **Window layout:** move the front window to a half, corner, centre or the next screen.
+- **Device batteries:** wireless mice, headsets and controllers; see the [battery notes](../BATTERY.md) (Turkish) for support and limits.
+- **Appearance:** glass themes, optional accent from the wallpaper, widget sizes and a Calendar widget.
+
 ## Keyboard shortcuts
 
 These are the defaults; you can change or turn off any `Ctrl+Alt` shortcut in **Widget panel → Kısayollar** (Shortcuts).
@@ -71,6 +78,9 @@ These are the defaults; you can change or turn off any `Ctrl+Alt` shortcut in **
 | `Ctrl+Alt+O` | Read text from the screen |
 | `Ctrl+Alt+U` | Keep the foreground window on top |
 | `Ctrl+Alt+W` | Hide / show widgets |
+| `Ctrl+Alt+G` | Send to phone / receive from phone *(not released yet)* |
+| `Ctrl+Alt+F` · `Ctrl+Alt+H` | Focus mode · cinematic desktop *(not released yet)* |
+| `Ctrl+Alt+arrows` · `Home` `PageUp` `End` `PageDown` · `N` | Window: halves, maximise, centre · corners · next screen *(not released yet)* |
 | `Space` | Preview a file in Explorer or on the desktop (`Esc` / `Space` closes, arrows browse, `Enter` opens) |
 | `Tab` · `Ctrl+P` · `Ctrl+D` | In clipboard history: change type · pin · delete |
 
@@ -119,7 +129,7 @@ dotnet run --project tests/DeskWidgets.Tests
 .\publish.ps1
 ```
 
-Produces `publish\DeskWidgets.exe` (single file, no .NET required) and `publish\DeskWidgets-<version>-win-x64.zip`. Install scripts are in `dist\`; the app is installed to `%LocalAppData%\Programs\DeskWidgets`.
+Produces `publish\DeskWidgets.exe` (single file, no .NET required) and `publish\DeskWidgets-<version>-win-x64.zip`. It also produces `publish\DeskWidgets-Setup.exe` (source in `installer\`); the app is installed to `%LocalAppData%\Programs\DeskWidgets`.
 
 ### Project layout
 

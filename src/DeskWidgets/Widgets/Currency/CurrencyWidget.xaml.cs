@@ -87,23 +87,34 @@ public partial class CurrencyWidget : WidgetBase
             double last = values[^1];
             double change = values.Count > 1 ? (last / values[^2] - 1) * 100 : 0;
 
-            var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
-            foreach (var width in new[] { 44.0, 86.0, 70.0 })
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
-            row.ColumnDefinitions.Add(new ColumnDefinition());
+            // Simge rozeti · ad · son bir ayın grafiği · fiyat ve günlük değişim
+            var row = new Grid { Margin = new Thickness(0, 5, 0, 5) };
+            foreach (var width in new[] { new GridLength(42), new GridLength(40), new GridLength(1, GridUnitType.Star), GridLength.Auto })
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
 
-            Add(row, 0, new TextBlock { Text = code, FontSize = 13, Foreground = (Brush)FindResource("TextSecondary") });
-            Add(row, 1, new TextBlock { Text = string.Format(Tr, "{0:0.00} ₺", last), FontSize = 15 });
+            var symbol = new TextBlock
+            {
+                Text = code == "USD" ? "$" : code == "EUR" ? "€" : "£", FontSize = 16, FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            };
+            symbol.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+            var badge = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(17), HorizontalAlignment = HorizontalAlignment.Left, Child = symbol };
+            badge.SetResourceReference(Border.BackgroundProperty, "SubtleFill");
+            Add(row, 0, badge);
+            Add(row, 1, new TextBlock { Text = code, FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
             Add(row, 2, Sparkline(values));
-            Add(row, 3, new TextBlock
+
+            var price = new StackPanel { MinWidth = 78 };
+            price.Children.Add(new TextBlock { Text = string.Format(Tr, "{0:0.00} ₺", last), FontSize = 16, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Right });
+            var delta = new TextBlock
             {
                 Text = string.Format(Tr, "{0}{1:0.00}%", change >= 0 ? "▲ " : "▼ ", Math.Abs(change)),
-                FontSize = 11,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center,
-                Foreground = change >= 0 ? (Brush)FindResource("Accent") : Brushes.OrangeRed,
-                ToolTip = L.T("Bir önceki iş gününe göre"),
-            });
+                FontSize = 11, TextAlignment = TextAlignment.Right, ToolTip = L.T("Bir önceki iş gününe göre"),
+            };
+            if (change >= 0) delta.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+            else delta.Foreground = Brushes.OrangeRed;
+            price.Children.Add(delta);
+            Add(row, 3, price);
             RatesPanel.Children.Add(row);
         }
 
@@ -120,7 +131,7 @@ public partial class CurrencyWidget : WidgetBase
     /// <summary>Son bir ayın küçük grafiği.</summary>
     private System.Windows.Shapes.Polyline Sparkline(List<double> values)
     {
-        const double width = 62, height = 16;
+        const double width = 80, height = 22;
         double min = values.Min(), range = Math.Max(values.Max() - min, 1e-9);
         var points = new PointCollection(values.Select((v, i) => new Point(
             values.Count == 1 ? width : width * i / (values.Count - 1),
@@ -129,7 +140,9 @@ public partial class CurrencyWidget : WidgetBase
         {
             Points = points,
             Stroke = (Brush)FindResource("TextSecondary"),
-            StrokeThickness = 1.2,
+            StrokeThickness = 1.5,
+            StrokeLineJoin = PenLineJoin.Round,
+            HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             ToolTip = L.T("Son 30 gün"),
         };

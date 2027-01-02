@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
@@ -33,7 +34,40 @@ public partial class LyricsView : UserControl
     private string? _trackKey;
     private int _shownIndex = int.MinValue;
 
-    public LyricsView() => InitializeComponent();
+    // Tekerlekle satır aranırken görünüm şarkıyı takip etmez.
+    private bool _browsing;
+
+    public LyricsView()
+    {
+        InitializeComponent();
+        SyncedView.Background = Brushes.Transparent;
+        SyncedView.PreviewMouseWheel += (_, e) =>
+        {
+            _browsing = true;
+            double y = ScrollTransform.Y + e.Delta / 3.0, middle = SyncedView.ActualHeight / 2;
+            ScrollTransform.BeginAnimation(TranslateTransform.YProperty, null);
+            ScrollTransform.Y = Math.Clamp(y, middle - SyncedPanel.ActualHeight, middle);
+            e.Handled = true;
+        };
+        SyncedView.MouseLeave += (_, _) => Follow();
+    }
+
+    private void Follow()
+    {
+        if (!_browsing) return;
+        _browsing = false;
+        _shownIndex = -2; // Aynı satırda olsa da yeniden ortalansın.
+        UpdateLine();
+    }
+
+    /// <summary>Tıklanan satır şu an söyleniyor: bu şarkının sözleri ona göre kaydırılır.</summary>
+    private void AlignTo(TimeSpan line)
+    {
+        if (_current is not { } s) return;
+        LyricsService.SetSync(s, line - s.CurrentPosition - TimeSpan.FromMilliseconds(OffsetMs));
+        _browsing = true;
+        Follow();
+    }
 
     /// <summary>Kullanıcının elle yaptığı zamanlama düzeltmesi.</summary>
     public int OffsetMs { get; set; }
@@ -142,7 +176,7 @@ public partial class LyricsView : UserControl
         var lines = _lyrics?.Synced;
         if (s is null || lines is null || lines.Count == 0) return;
 
-        var position = s.CurrentPosition + TimeSpan.FromMilliseconds(LeadMs + OffsetMs);
+        var position = s.CurrentPosition + TimeSpan.FromMilliseconds(LeadMs + OffsetMs) + LyricsService.Sync(s);
 
         int index = -1;
         while (index + 1 < lines.Count && lines[index + 1].Time <= position) index++;
@@ -171,6 +205,7 @@ public partial class LyricsView : UserControl
         }
 
         // Aktif satırı ortaya kaydır; girişte ilk satır ortanın üstünde bekler.
+        if (_browsing) return;
         SyncedView.UpdateLayout();
         var row = _rows[Math.Max(index, 0)];
         double center = VisualTreeHelper.GetOffset(row).Y + row.ActualHeight / 2;
@@ -181,6 +216,7 @@ public partial class LyricsView : UserControl
     {
         SyncedPanel.Children.Clear();
         _rows.Clear();
+        _browsing = false;
         _shownIndex = int.MinValue;
 
         foreach (var line in lines)
@@ -197,6 +233,14 @@ public partial class LyricsView : UserControl
                 Margin = new Thickness(16, 6, 16, 6),
                 RenderTransformOrigin = new Point(0.5, 0.5),
                 RenderTransform = new ScaleTransform(),
+            };
+            row.Background = Brushes.Transparent;
+            row.Cursor = Cursors.Hand;
+            row.ToolTip = L.T("Şu an bu satır söyleniyorsa tıkla");
+            row.MouseLeftButtonDown += (_, e) =>
+            {
+                e.Handled = true; // Pencere sürüklenmesin.
+                AlignTo(line.Time);
             };
             _rows.Add(row);
             SyncedPanel.Children.Add(row);

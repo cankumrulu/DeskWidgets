@@ -89,9 +89,9 @@ public partial class WeatherWidget : WidgetBase
 
     private void Render(string cityName, WeatherData data)
     {
-        var (text, icon) = WeatherCodes.Describe(data.WeatherCode, data.IsDay);
+        var (text, _) = WeatherCodes.Describe(data.WeatherCode, data.IsDay);
         CityText.Text = cityName;
-        IconText.Text = icon;
+        IconHost.Child = new WeatherArt(data.WeatherCode, data.IsDay, 112);
         TempText.Text = Degrees(data.Temperature);
         DescText.Text = text;
         DetailText.Text = L.F($"Hissedilen {Degrees(data.FeelsLike)} · Nem %{data.Humidity} · Rüzgâr {Math.Round(data.WindSpeed)} km/sa");
@@ -99,30 +99,22 @@ public partial class WeatherWidget : WidgetBase
         ForecastGrid.Children.Clear();
         foreach (var (day, index) in data.Daily.Skip(1).Take(3).Select((d, i) => (d, i)))
         {
-            var (_, dayIcon) = WeatherCodes.Describe(day.WeatherCode);
-            var cell = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
-            cell.Children.Add(new TextBlock
-            {
-                Text = index == 0 ? L.T("Yarın") : day.Date.ToString("dddd", Tr),
-                FontSize = 12,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Foreground = (System.Windows.Media.Brush)FindResource("TextSecondary"),
-            });
-            cell.Children.Add(new TextBlock
-            {
-                Text = dayIcon,
-                FontFamily = new System.Windows.Media.FontFamily("Segoe UI Emoji"),
-                FontSize = 20,
-                Margin = new Thickness(0, 2, 0, 2),
-                HorizontalAlignment = HorizontalAlignment.Center,
-            });
+            var (description, _) = WeatherCodes.Describe(day.WeatherCode);
+            var cell = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, ToolTip = description };
+            var name = new TextBlock { Text = day.Date.ToString("ddd", Tr), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center };
+            name.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+            cell.Children.Add(name);
+            cell.Children.Add(new WeatherArt(day.WeatherCode, true, 30) { Margin = new Thickness(0, 4, 0, 4) });
             cell.Children.Add(new TextBlock
             {
                 Text = L.F($"{Degrees(day.Max)} / {Degrees(day.Min)}"),
                 FontSize = 12,
                 HorizontalAlignment = HorizontalAlignment.Center,
             });
-            ForecastGrid.Children.Add(cell);
+            // Sütunlar ince dikey çizgiyle ayrılır.
+            var column = new Border { Child = cell, BorderThickness = new Thickness(index == 0 ? 0 : 1, 0, 0, 0) };
+            column.SetResourceReference(Border.BorderBrushProperty, "CardBorder");
+            ForecastGrid.Children.Add(column);
         }
     }
 

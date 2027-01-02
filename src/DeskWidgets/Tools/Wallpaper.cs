@@ -37,6 +37,9 @@ public static class Wallpaper
     /// <summary>Hareketli duvar kâğıdı açılamadığında (arayüz iş parçacığında) açıklama.</summary>
     public static event Action<string>? Failed;
 
+    /// <summary>Seçili duvar kâğıdı değişince (renk paleti için).</summary>
+    public static event Action? Changed;
+
     /// <summary>Biçimi oynatılamayan son video; pencere bunu dönüştürmeyi önerir.</summary>
     public static string? Unplayable { get; private set; }
 
@@ -137,17 +140,26 @@ public static class Wallpaper
         Stop();
         if (source.Kind == WallpaperKind.Image) SetStatic(source.File);
         else Start(manager, source);
+        Changed?.Invoke();
         return true;
     }
 
-    /// <summary>Uygulama açılırken hareketli duvar kâğıdını geri getirir (durağanı Windows zaten hatırlar).</summary>
+    /// <summary>Uygulama açılırken seçili duvar kâğıdını geri getirir.</summary>
     public static void Resume(WidgetManager manager)
     {
-        if (manager.Settings.Wallpaper is { } path && Resolve(path) is { } source && source.Kind != WallpaperKind.Image)
-        {
-            Start(manager, source);
-        }
+        if (manager.Settings.Wallpaper is not { } path || Resolve(path) is not { } source) return;
+        if (source.Kind != WallpaperKind.Image) Start(manager, source);
+        else if (Reverted(Current(), source.File, manager.Settings.OriginalWallpaper)) SetStatic(source.File);
     }
+
+    /// <summary>
+    /// Durağan resmi Windows hatırlar; yine de yeniden başlatmada eskiye ya da başka bir duvar kâğıdı uygulamasının
+    /// görseline dönülmüşse geri konur. Kullanıcının Windows ayarlarından seçtiği başka bir resme dokunulmaz.
+    /// </summary>
+    internal static bool Reverted(string current, string chosen, string? original) =>
+        !current.Equals(chosen, StringComparison.OrdinalIgnoreCase) &&
+        (!File.Exists(current) || current.Equals(original, StringComparison.OrdinalIgnoreCase) ||
+         System.IO.Path.GetFileName(current).StartsWith("WallpaperEngine", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>DeskWidgets'ın koymadan önceki duvar kâğıdına döner.</summary>
     public static bool Restore(WidgetManager manager)
@@ -158,6 +170,7 @@ public static class Wallpaper
         settings.Wallpaper = null;
         settings.OriginalWallpaper = null;
         manager.Save();
+        Changed?.Invoke();
         return true;
     }
 
@@ -195,7 +208,7 @@ public static class Wallpaper
         }));
     }
 
-    private static string Current()
+    internal static string Current()
     {
         var buffer = new StringBuilder(520);
         SystemParametersInfo(0x0073, buffer.Capacity, buffer, 0);
@@ -286,9 +299,14 @@ public static class Wallpaper
                 ? Forms.Screen.FromHandle(front).DeviceName
                 : null;
             var battery = Forms.SystemInformation.PowerStatus.PowerLineStatus == Forms.PowerLineStatus.Offline;
-            foreach (var surface in _surfaces)
-                surface.Update(_locked || (battery && _settings.WallpaperPauseBattery) || covered == surface.Device,
-                    _settings.WallpaperMuted, _settings.WallpaperFit, _locked || covered == surface.Device);
+            for (int i = 0; i < _surfaces.Count; i++)
+            {
+                var surface = _surfaces[i];
+                bool hidden = _locked || (_settings.WallpaperPauseCovered &&
+                    (surface.IsCovered(screens[i].WorkingArea) || covered == surface.Device));
+                surface.Update(hidden || FocusMode.Active || (battery && _settings.WallpaperPauseBattery),
+                    _settings.WallpaperMuted, _settings.WallpaperFit, hidden);
+            }
         }
 
         public void Refresh() => _dispatcher?.BeginInvoke(() => Guard(Tick));
@@ -352,6 +370,8 @@ public static class Wallpaper
         private static int _crashes;
 
         public string Device { get; }
+        private IntPtr _cover;
+        public bool IsCovered(System.Drawing.Rectangle area) => FullscreenDetector.Covered(ref _cover, area);
         public Drawing.Rectangle Bounds { get; }
         /// <summary>Pencere kaybolduysa ya da oynatıcı süreci çöktüyse yanlış; ekran yeniden kurulur.</summary>
         public bool Alive => IsWindow(_window) && !(DateTime.UtcNow - _brokenAt > TimeSpan.FromSeconds(3));

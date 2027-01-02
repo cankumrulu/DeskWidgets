@@ -68,9 +68,17 @@ public sealed partial class CommandEngine
         var images = Selection.Where(FileConverter.IsImage).ToList();
         var videos = Selection.Where(GifConverter.IsVideo).ToList();
         var pdfs = Selection.Where(PdfTools.IsPdf).ToList();
+        var documents = Selection.Where(OfficeConverter.IsDocument).ToList();
+        // "çevir zip", "çevir mp3 / m4a / wav", "çevir mp4".
+        var word = argument.Trim().ToLowerInvariant();
+        if (word is "zip" or "mp3" or "m4a" or "wav" or "mp4") return Media(word);
+        // "çevir word", ya da yalnızca PDF seçiliyken "çevir": PDF → Word.
+        if (argument.Length > 0 && IsStartOf(argument, "word")) return ToWord(pdfs);
+        // Yalnızca belge seçiliyken "çevir" ya da "çevir pdf": belge → PDF.
+        if (documents.Count > 0 && images.Count == 0 && (argument.Length == 0 || IsStartOf(argument, "pdf"))) return ToPdf(documents);
         // "çevir böl / birleştir", ya da yalnızca PDF seçiliyken "çevir".
         if (argument.Length > 0 ? IsStartOf(argument, "böl") || IsStartOf(argument, "birleştir") : pdfs.Count > 0 && images.Count == 0 && videos.Count == 0)
-            return Pdf(argument, pdfs);
+            return argument.Length == 0 ? Pdf(argument, pdfs).Concat(ToWord(pdfs.ToList())) : Pdf(argument, pdfs);
         // "çevir gif", ya da yalnızca video seçiliyken "çevir": GIF.
         if (argument.StartsWith("g", StringComparison.OrdinalIgnoreCase) || (argument.Length == 0 && images.Count == 0 && videos.Count > 0))
             return Gif(videos);
@@ -88,6 +96,34 @@ public sealed partial class CommandEngine
                     made.Count == 1 ? L.F($"{Path.GetFileName(made[0])} kaynağın yanında oluşturuldu.")
                     : made.Count > 1 ? L.F($"{made.Count} yeni dosya oluşturuldu.") : L.T("Resim okunamadı ya da yeni dosya yazılamadı."));
             }));
+    }
+
+    private IEnumerable<Command> Media(string format)
+    {
+        var files = (Selection ?? Array.Empty<string>()).Where(path => format == "zip" ? File.Exists(path) || Directory.Exists(path)
+            : GifConverter.IsVideo(path) || (format != "mp4" && MediaConverter.IsAudio(path))).ToList();
+        // Seçim yoksa ses ve video işleri en son videoyu alır; sıkıştırma yalnızca seçimle.
+        if (files.Count == 0 && format != "zip" && ConvertCommand.Latest(wanted: GifConverter.IsVideo) is { } latest) files.Add(latest);
+        if (files.Count == 0) yield break;
+        var what = files.Count == 1 ? Path.GetFileName(files[0]) : $"{files.Count} dosya";
+        yield return new Command("\uE8B7", format == "zip" ? L.F($"ZIP yap: {what}") : L.F($"{format.ToUpperInvariant()} yap: {what}"),
+            L.T("Yeni dosya olur"), () => _ = MediaConverter.ConvertWithToastAsync(files, format));
+    }
+
+    private static IEnumerable<Command> ToPdf(List<string> documents)
+    {
+        var what = documents.Count == 1 ? Path.GetFileName(documents[0]) : $"{documents.Count} belge";
+        yield return new Command("\uE8A5", L.F($"PDF yap: {what}"), L.T("Office ile  ·  yeni dosya olur"),
+            () => _ = OfficeConverter.ConvertWithToastAsync(documents));
+    }
+
+    private static IEnumerable<Command> ToWord(List<string> pdfs)
+    {
+        if (pdfs.Count == 0 && ConvertCommand.Latest(wanted: PdfTools.IsPdf) is { } latest) pdfs.Add(latest);
+        if (pdfs.Count == 0) yield break;
+        var what = pdfs.Count == 1 ? Path.GetFileName(pdfs[0]) : $"{pdfs.Count} PDF";
+        yield return new Command("\uE8A5", L.F($"Word'e çevir: {what}"), L.T("Karmaşık sayfalarda düzen bozulabilir  ·  yeni dosya olur"),
+            () => _ = OfficeConverter.ConvertWithToastAsync(pdfs));
     }
 
     private static bool IsStartOf(string typed, string word) => word.StartsWith(typed, StringComparison.CurrentCultureIgnoreCase);
@@ -180,13 +216,10 @@ public sealed partial class CommandEngine
         AddBuiltIns(results, text);
         AddClipboardTools(results, text);
 
-        results.AddRange(apps
-            .Where(a => Contains(a.Name, text))
-            .OrderByDescending(a => a.Name.StartsWith(text, true, Tr))
-            .ThenBy(a => a.Name.Length)
+        results.AddRange(RankApps(apps, text, _manager.Settings.LearnAppSearch, DateTime.Now)
             .Take(6)
             .Select(a => new Command("", a.Name, L.T("Uygulamayı aç"),
-                () => Start("explorer.exe", $"shell:AppsFolder\\{a.Id}")) { Target = a.Id }));
+                () => OpenApp(a)) { Target = a.Id }));
 
         // Windows ayar sayfaları.
         if (text.Length >= 2)
@@ -218,6 +251,25 @@ public sealed partial class CommandEngine
         var folders = new[] { Environment.SystemDirectory, Environment.GetFolderPath(Environment.SpecialFolder.Windows) };
         return folders.SelectMany(folder => names.Select(n => Path.Combine(folder, n)))
             .FirstOrDefault(path => Path.GetExtension(path).ToLowerInvariant() is ".exe" or ".msc" or ".cpl" && File.Exists(path));
+    }
+
+    /// <summary>Tam ad önce, sonra adın başıyla eşleşenler; aynı düzeyde sık ve yeni açılan öne geçer.</summary>
+    internal static IEnumerable<InstalledApp> RankApps(IEnumerable<InstalledApp> apps, string text, bool learn, DateTime now)
+    {
+        bool Starts(string name) => name.StartsWith(text, true, Tr) || name.StartsWith(text, StringComparison.OrdinalIgnoreCase);
+        return apps.Where(a => Contains(a.Name, text))
+            .OrderByDescending(a => Starts(a.Name) && a.Name.Length == text.Length)
+            .ThenByDescending(a => Starts(a.Name))
+            .ThenByDescending(a => learn ? AppLearning.Score(a.Id, now) : 0)
+            .ThenBy(a => a.Name.Length);
+    }
+
+    private void OpenApp(InstalledApp app)
+    {
+        // Hedefi silinmiş bir kısayol ya da başlatılamayan uygulama sayılmaz.
+        bool missing = app.Target.Length > 0 && Path.IsPathFullyQualified(app.Target) && !File.Exists(app.Target) && !Directory.Exists(app.Target);
+        if (Start("explorer.exe", $"shell:AppsFolder\\{app.Id}") && !missing && _manager.Settings.LearnAppSearch)
+            AppLearning.Record(app.Id);
     }
 
     private static Command FileCommand(FileEntry file)
@@ -259,8 +311,12 @@ public sealed partial class CommandEngine
             new("\uE7E8", L.T("DeskWidgets'tan çık"), L.T("Uygulamayı kapat"), () => _manager.Exit()),
             new("\uE80F", _manager.Settings.TopBar ? L.T("Üst çubuğu gizle") : L.T("Üst çubuğu göster"), L.T("Ekranın üstündeki çubuk"),
                 () => _manager.SetTopBar(!_manager.Settings.TopBar)),
+            new("\uE7ED", L.T("Odak modu"), Shortcuts.Lead(Shortcuts.Focus) + L.T("25 dk Pomodoro, sade üst çubuk, sessiz bildirimler"), FocusMode.Toggle),
+            new("\uE91B", L.T("Sinematik masaüstü"), Shortcuts.Lead(Shortcuts.Cinema) + L.T("her şeyi gizle; masaüstüne çift tıklayınca da olur"), () => _manager.SetCinema(!_manager.Cinema)),
+            PhoneCommand(),
+            new("\uE896", L.T("Telefondan al (QR)"), L.T("telefondaki dosya, fotoğraf ya da metin bilgisayara gelsin"), PhoneShare.Receive),
         };
-        var ids = new[] { "toggle-widgets", "settings", "shortcuts", "arrange", "awake", "start", "wallpaper", "island", "shelf", "screens", "capture", "ocr", "color", "pin", "screens-folder", "lock", "taskbar", "tidy", "exit", "topbar" };
+        var ids = new[] { "toggle-widgets", "settings", "shortcuts", "arrange", "awake", "start", "wallpaper", "island", "shelf", "screens", "capture", "ocr", "color", "pin", "screens-folder", "lock", "taskbar", "tidy", "exit", "topbar", "focus", "cinema", "phone", "phone-receive" };
         for (int i = 0; i < ids.Length; i++)
         {
             var reference = new CommandReference("builtin", ids[i], builtIns[i].Title);
@@ -275,6 +331,18 @@ public sealed partial class CommandEngine
             new Command("", L.F($"Hatırlatıcıyı sil: {r.Text}"), L.F($"{r.When:d MMM HH:mm}"), () => _assistant.RemoveReminder(r))));
 
         results.AddRange(builtIns.Where(c => Contains(c.Title, text)));
+    }
+
+    /// <summary>Komut kutusu açılırken dosya seçiliyse onu, değilse seçme penceresini açar.</summary>
+    private Command PhoneCommand()
+    {
+        var selected = Selection ?? Array.Empty<string>();
+        return new("\uE8EA", L.T("Telefona gönder (QR)"), Shortcuts.Lead(Shortcuts.Phone) + (selected.Count switch
+        {
+            0 => L.T("dosya, klasör ya da panodaki"),
+            1 => Path.GetFileName(selected[0]),
+            _ => L.F($"{selected.Count} dosya"),
+        }), () => { if (selected.Count > 0) _ = PhoneShare.ShowForAsync(selected); else PhoneShare.Choose(); });
     }
 
     /// <summary>Panodaki metin üzerinde çalışan komutlar.</summary>
@@ -433,15 +501,17 @@ public sealed partial class CommandEngine
         new("", L.F($"Web'de ara: {query}"), L.T("Tarayıcıda Google araması"),
             () => Start("https://www.google.com/search?q=" + Uri.EscapeDataString(query)));
 
-    private static void Start(string file, string arguments = "")
+    private static bool Start(string file, string arguments = "")
     {
         try
         {
             Process.Start(new ProcessStartInfo(file, arguments) { UseShellExecute = true });
+            return true;
         }
         catch (Exception ex)
         {
             Logger.Error("Komut çalıştırılamadı", ex);
+            return false;
         }
     }
 

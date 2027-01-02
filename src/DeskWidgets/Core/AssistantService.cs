@@ -40,17 +40,9 @@ public sealed class AssistantService : IDisposable
         }
     }
 
-    public void AddReminder(DateTime when, string text)
-    {
-        _manager.Settings.Reminders.Add(new Reminder(when, text));
-        _manager.Save();
-    }
+    public void AddReminder(DateTime when, string text) => _manager.ChangeReminder(null, new Reminder(when, text));
 
-    public void RemoveReminder(Reminder reminder)
-    {
-        _manager.Settings.Reminders.Remove(reminder);
-        _manager.Save();
-    }
+    public void RemoveReminder(Reminder reminder) => _manager.ChangeReminder(reminder, null);
 
     private void Tick()
     {
@@ -95,8 +87,14 @@ public sealed class AssistantService : IDisposable
         }
     }
 
+    private DateTime _nextPeripheral;
     private void CheckBattery()
     {
+        if (_manager.Settings.PeripheralAlerts && DateTime.UtcNow>=_nextPeripheral)
+        {
+            _nextPeripheral=DateTime.UtcNow.AddMinutes(5);
+            _=DeskWidgets.Tools.DeviceBattery.WarnLowAsync(_manager.Settings);
+        }
         if (!_manager.Settings.BatteryWarning) return;
         var power = Forms.SystemInformation.PowerStatus;
         int percent = (int)Math.Round(power.BatteryLifePercent * 100);

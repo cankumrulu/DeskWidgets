@@ -11,6 +11,8 @@ public sealed class WidgetConfig
     public double Top { get; set; }
     public double Opacity { get; set; } = 1.0;
     public bool Topmost { get; set; }
+    /// <summary>Bu widget'ın boyutu: 0,85 küçük · 1 orta · 1,2 büyük; genel ölçekle çarpılır.</summary>
+    public double Size { get; set; } = 1.0;
 
     /// <summary>Widget'a özel ayarlar (şehir, saniye gösterimi vb.).</summary>
     public Dictionary<string, string> Settings { get; set; } = new();
@@ -28,6 +30,9 @@ public sealed record DockItem(string Name, string Id)
 
     /// <summary>Başlat panelindeki grup karosunun içindekiler; tek öğede null.</summary>
     public List<DockItem>? Children { get; init; }
+
+    /// <summary>Grup karosunda ikonlar yerine gösterilecek simge.</summary>
+    public string? Glyph { get; init; }
 
     [System.Text.Json.Serialization.JsonIgnore]
     public string Label => Renamed ? Name : AppNames.Clean(Name);
@@ -55,6 +60,12 @@ public sealed class StartLook
     public bool Media { get; set; } = true;
     public bool System { get; set; } = true;
     public bool Tools { get; set; } = true;
+    /// <summary>Sabitlenen karolarda sütun sayısı; 0 genişliğe göre.</summary>
+    public int Columns { get; set; }
+    /// <summary>"Tümü" bölümü: 0 kategori, 1 liste, 2 gizli.</summary>
+    public int AllView { get; set; }
+    /// <summary>Ajanda boşken yaklaşan etkinlik ya da pil özeti gösterilir.</summary>
+    public bool AgendaSummary { get; set; } = true;
     /// <summary>0 keskin, 1 yumuşak, 2 yuvarlak.</summary>
     public int Corners { get; set; } = 1;
     /// <summary>Alt şeritte gösterilen klasörler.</summary>
@@ -64,6 +75,7 @@ public sealed class StartLook
 public sealed class AppSettings
 {
     public string Language { get; set; } = "tr";
+    public bool LowMemoryUi { get; set; }
     /// <summary>Günde bir kez, kişisel içerik ve gizli adresler olmadan yerel ayar yedeği.</summary>
     public bool AutoSettingsBackup { get; set; } = true;
     public bool CommandKeepRecents { get; set; } = true;
@@ -80,6 +92,8 @@ public sealed class AppSettings
     /// <summary>Varsayılandan farklı kısayollar; boş değer kapalı demek (bkz. <see cref="Core.Shortcuts"/>).</summary>
     public Dictionary<string, string> Hotkeys { get; set; } = new();
     public bool Locked { get; set; }
+    /// <summary>Widget yerleşiminin son uygulandığı ana ekran ölçüsü ("1536x864"); değişince yeniden dizilir.</summary>
+    public string LayoutScreen { get; set; } = "";
     public string Accent { get; set; } = "#1DB954";
     public string CardColor { get; set; } = "#D91C1C22";
     public double Scale { get; set; } = 1.0;
@@ -89,13 +103,26 @@ public sealed class AppSettings
     public string FontName { get; set; } = "";
     /// <summary>Üst çubuk ve Dock zemini: boş = kartla aynı, "accent" = vurgu rengi, aksi halde renk kodu.</summary>
     public string BarColor { get; set; } = "";
+    /// <summary>Yüzey görünümü: "glass", "minimal", "dynamic" ya da ThemeService.Presets anahtarı.</summary>
+    public string ThemeStyle { get; set; } = "glass";
+    /// <summary>Cam tonu: boş = kart rengine göre, "dark", "light" ya da "clear". Kayıtlı renkleri değiştirmez.</summary>
+    public string ThemeTone { get; set; } = "";
+    /// <summary>Vurgu ve zemin rengi duvar kâğıdından alınır; kayıtlı renkler korunur.</summary>
+    public bool WallpaperPalette { get; set; }
+    public bool CursorLight { get; set; } = true;
+    /// <summary>Cam yüzeylerin opaklığı (%); 0 ise temanın kendi değeri.</summary>
+    public int GlassOpacity { get; set; }
+    /// <summary>Camdaki ışığın gücü (%).</summary>
+    public int GlassShine { get; set; } = 100;
     public bool HideOnFullscreen { get; set; }
+    public bool CinemaHidIcons { get; set; }
     public bool TopBar { get; set; } = true;
     public bool Dock { get; set; } = true;
     public bool DockAutoHide { get; set; } = true;
 
     public int DockIconSize { get; set; } = 46;
     public double DockMagnification { get; set; } = .45;
+    public bool DockShowRecent { get; set; }
     public int DockShowDelayMs { get; set; }
     public int DockHideDelayMs { get; set; }
     public int DockBottomGap { get; set; } = 6;
@@ -187,8 +214,28 @@ public sealed class AppSettings
 
     /// <summary>Üst çubukta gizlenen öğeler (ör. "weather"). Araç düğmeleri denetim merkezinde de olduğu için varsayılan gizli.</summary>
     public List<string> HiddenBarItems { get; set; } = new() { "tools" };
+    public List<string> BarPinned { get; set; } = new();
+    public List<string> BarCustomHidden { get; set; } = new();
+    public string BarProfile { get; set; } = "";
+    public bool IslandActivities { get; set; } = true;
+    public List<string> HiddenActivities { get; set; } = new();
+    public int BarUsageMode { get; set; }
+    public List<string> BarOrder { get; set; } = new();
     public bool BreakReminder { get; set; }
     public bool WaterReminder { get; set; }
+    public bool PeripheralAlerts { get; set; } = true;
+    public string PeripheralPin { get; set; } = "";
+    public bool EarbudScan { get; set; }
+    public Dictionary<string,string> PeripheralNames { get; set; } = new();
+    public List<string> HiddenPeripherals { get; set; } = new();
+    public Dictionary<string,int> PeripheralLow { get; set; } = new();
+    /// <summary>Denetim merkezi kutularının sırası ve gizlenenler (sabit kimliklerle).</summary>
+    public List<string> ControlOrder { get; set; } = new();
+    public List<string> HiddenControls { get; set; } = new();
+    /// <summary>Aramada sık ve yeni açılan uygulamalar öne alınır (yalnızca yerel sayaç).</summary>
+    public bool LearnAppSearch { get; set; } = true;
+    /// <summary>Müzik yokken orta kapsülde gösterilmeyecek kartlar: date, weather, event.</summary>
+    public List<string> HiddenIdleCards { get; set; } = new();
     public bool BatteryWarning { get; set; } = true;
     public List<Reminder> Reminders { get; set; } = new();
 

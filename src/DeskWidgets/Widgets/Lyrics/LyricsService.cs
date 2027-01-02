@@ -8,6 +8,8 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using DeskWidgets.Core;
 
+using DeskWidgets.Widgets.NowPlaying;
+
 namespace DeskWidgets.Widgets.Lyrics;
 
 public sealed record LyricLine(TimeSpan Time, string Text);
@@ -52,6 +54,39 @@ public static class LyricsService
 
         if (result is not null) WriteCache(key, result);
         return result;
+    }
+
+    // Klipli sürümlerde giriş uzun olabiliyor: kullanıcının şarkı başına yaptığı hizalama (ms).
+    private static readonly string SyncFile = Path.Combine(CacheFolder, "sync.json");
+    private static Dictionary<string, int>? _sync;
+
+    private static Dictionary<string, int> Syncs()
+    {
+        if (_sync is not null) return _sync;
+        try
+        {
+            if (File.Exists(SyncFile))
+                _sync = JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(SyncFile));
+        }
+        catch (Exception ex) { Logger.Error("Söz hizalaması okunamadı", ex); }
+        return _sync ??= new();
+    }
+
+    private static string SyncKey(MediaSnapshot track) =>
+        Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes($"{track.SourceId}|{track.Title}|{track.Artist}")));
+
+    public static TimeSpan Sync(MediaSnapshot track) =>
+        TimeSpan.FromMilliseconds(Syncs().GetValueOrDefault(SyncKey(track)));
+
+    public static void SetSync(MediaSnapshot track, TimeSpan shift)
+    {
+        Syncs()[SyncKey(track)] = (int)shift.TotalMilliseconds;
+        try
+        {
+            Directory.CreateDirectory(CacheFolder);
+            File.WriteAllText(SyncFile, JsonSerializer.Serialize(_sync));
+        }
+        catch (Exception ex) { Logger.Error("Söz hizalaması yazılamadı", ex); }
     }
 
     private static LyricsResult? ReadCache(string key)

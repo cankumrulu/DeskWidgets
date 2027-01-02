@@ -63,15 +63,21 @@ public sealed class SystemStats
     }
 
     /// <summary>İndirme ve yükleme hızı (bayt/sn). Yalnızca ağ geçidi olan bağdaştırıcılar sayılır.</summary>
+    private NetworkInterface[]? _adapters;
+    private long _adaptersAt;
+
     public (double Down, double Up) ReadNetwork()
     {
-        long received = 0, sent = 0;
-        foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
+        // Bağdaştırıcı listesini çıkarmak pahalı: 10 saniyede bir yenilenir, sayaçlar her seferinde okunur.
+        if (_adapters is null || Environment.TickCount64 - _adaptersAt > 10_000)
         {
-            if (adapter.OperationalStatus != OperationalStatus.Up ||
-                adapter.NetworkInterfaceType == NetworkInterfaceType.Loopback ||
-                adapter.GetIPProperties().GatewayAddresses.Count == 0) continue;
-
+            _adapters = NetworkInterface.GetAllNetworkInterfaces().Where(a => a.OperationalStatus == OperationalStatus.Up &&
+                a.NetworkInterfaceType != NetworkInterfaceType.Loopback && a.GetIPProperties().GatewayAddresses.Count > 0).ToArray();
+            _adaptersAt = Environment.TickCount64;
+        }
+        long received = 0, sent = 0;
+        foreach (var adapter in _adapters)
+        {
             var statistics = adapter.GetIPStatistics();
             received += statistics.BytesReceived;
             sent += statistics.BytesSent;

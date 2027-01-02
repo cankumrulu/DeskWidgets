@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -21,7 +21,7 @@ public sealed class WallpaperWindow : Window
     private readonly WrapPanel _filters = new();
     private readonly List<WallpaperSource> _library = new();
     private int _filter;
-    private readonly TextBox _search = new() { Width = 140, Padding = new Thickness(5), VerticalContentAlignment = VerticalAlignment.Center };
+    private readonly TextBox _search = new() { Width = 140, Height = 32, Padding = new Thickness(8, 0, 8, 0), Style = (Style)Application.Current.FindResource("CardTextBox"), VerticalContentAlignment = VerticalAlignment.Center };
 
     public static void Open(WidgetManager manager)
     {

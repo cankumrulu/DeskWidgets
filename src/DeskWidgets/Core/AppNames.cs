@@ -18,6 +18,15 @@ public static class AppNames
         return result;
     }
 
+    private static readonly Dictionary<string, string> Shorter = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Visual Studio Code"] = "VS Code", ["Google Chrome"] = "Chrome", ["Microsoft Edge"] = "Edge",
+        ["Windows PowerShell"] = "PowerShell", ["Microsoft Teams"] = "Teams", ["OMEN Gaming Hub"] = "OMEN Hub",
+    };
+
+    /// <summary>Dar karoya sığsın diye bilinen uzun adların kısası.</summary>
+    public static string Short(string name) => Shorter.GetValueOrDefault(name, name);
+
     /// <summary>
     /// "X Launcher" adını, <paramref name="known"/> içinde "X" de varsa "X" yapar: aynı uygulamanın başlatıcısıdır.
     /// "Minecraft Launcher" gibi tek başına duran adlar değişmez.

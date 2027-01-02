@@ -162,6 +162,7 @@ public partial class NowPlayingWidget : WidgetBase
         BackButton.IsEnabled = ForwardButton.IsEnabled = snapshot.CanSeek;
         BackButton.Opacity = ForwardButton.Opacity = snapshot.CanSeek ? 1 : 0.3;
 
+        TintFrom(snapshot.Art);
         if (snapshot.Art is not null)
         {
             ArtBorder.Background = new ImageBrush(snapshot.Art) { Stretch = Stretch.UniformToFill };
@@ -260,6 +261,35 @@ public partial class NowPlayingWidget : WidgetBase
             area.ReleaseMouseCapture();
             commit(fraction);
         };
+    }
+
+    private System.Windows.Media.Imaging.BitmapImage? _tintedArt;
+    private bool _tinted;
+
+    /// <summary>Kapağın baskın rengi ilerleme dalgasına ve kapağın arkasındaki ışığa verilir.</summary>
+    private void TintFrom(System.Windows.Media.Imaging.BitmapImage? art)
+    {
+        if (_tinted && ReferenceEquals(art, _tintedArt)) return;
+        (_tintedArt, _tinted) = (art, true);
+        Color? color = null;
+        if (art is { PixelWidth: > 0, PixelHeight: > 0 })
+        {
+            var small = new System.Windows.Media.Imaging.TransformedBitmap(art, new ScaleTransform(32d / art.PixelWidth, 32d / art.PixelHeight));
+            color = Glass.IconColor(small);
+        }
+        if (color is not { } tint)
+        {
+            Progress.Resources.Remove("Accent");
+            ArtGlow.Fill = null;
+        }
+        else
+        {
+            var brush = new SolidColorBrush(tint);
+            brush.Freeze();
+            Progress.Resources["Accent"] = brush;
+            ArtGlow.Fill = new RadialGradientBrush(Color.FromArgb(0x66, tint.R, tint.G, tint.B), Color.FromArgb(0, tint.R, tint.G, tint.B));
+        }
+        Progress.InvalidateVisual();
     }
 
     private void SetLyricsVisible(bool visible)

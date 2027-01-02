@@ -1,3 +1,4 @@
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using DeskWidgets.Core;
 using Windows.Media.Control;
@@ -43,7 +44,7 @@ public sealed class MediaService : IDisposable
     private string? _artKey;
     private BitmapImage? _artCache;
 
-    /// <summary>Birden fazla oturum varsa Spotify'ı öne al.</summary>
+    /// <summary>Seçim yeniden yapılırken birden fazla uygulama çalıyorsa Spotify'ı öne al.</summary>
     public bool PreferSpotify { get; set; } = true;
 
     /// <summary>Şarkı, oynatma durumu veya oturum değişti. Arka plan iş parçacığında tetiklenir.</summary>
@@ -61,6 +62,11 @@ public sealed class MediaService : IDisposable
 
     private void OnSessionChanged(GlobalSystemMediaTransportControlsSession sender, object args) => Changed?.Invoke();
 
+    private List<GlobalSystemMediaTransportControlsSession> _watched = new();
+
+    // Gösterilen uygulama duraklayınca o an çalan başka bir uygulamaya geçilsin.
+    private void OnPlaybackChanged(GlobalSystemMediaTransportControlsSession sender, object args) => SelectSession();
+
     public void SelectSession()
     {
         lock (_gate)
@@ -71,12 +77,11 @@ public sealed class MediaService : IDisposable
             GlobalSystemMediaTransportControlsSession? next = null;
             try
             {
-                if (PreferSpotify)
-                {
-                    next = manager.GetSessions().FirstOrDefault(s =>
-                        s.SourceAppUserModelId.Contains("Spotify", StringComparison.OrdinalIgnoreCase));
-                }
-                next ??= manager.GetCurrentSession();
+                Watch(manager.GetSessions());
+                next = Pick(_watched, _session, manager.GetCurrentSession(),
+                    s => s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
+                    s => PreferSpotify && s.SourceAppUserModelId.Contains("Spotify", StringComparison.OrdinalIgnoreCase),
+                    (a, b) => a.SourceAppUserModelId == b.SourceAppUserModelId);
             }
             catch (Exception ex)
             {
@@ -90,11 +95,41 @@ public sealed class MediaService : IDisposable
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Gösterilen uygulama çaldığı sürece değişmez; sonradan başlayan ve duraklatılmış olan onun
+    /// önüne geçmez. Hiçbiri çalmıyorsa gösterilen (kapandıysa Windows'un güncel oturumu) kalır.
+    /// </summary>
+    internal static T? Pick<T>(IEnumerable<T> sessions, T? shown, T? current, Func<T, bool> playing, Func<T, bool> preferred,
+        Func<T, T, bool> same) where T : class
+    {
+        var all = sessions.ToList();
+        var active = all.Where(playing).ToList();
+        bool Is(T session, T? other) => other is not null && same(session, other);
+        return active.FirstOrDefault(s => Is(s, shown))
+            ?? active.FirstOrDefault(preferred)
+            ?? active.FirstOrDefault(s => Is(s, current))
+            ?? active.FirstOrDefault()
+            ?? all.FirstOrDefault(s => Is(s, shown))
+            ?? current;
+    }
+
+    // Gösterilmeyen uygulamalar da izlenir: Windows "güncel oturum" haberini oynatma durumu
+    // henüz "çalıyor" olmadan verebiliyor, o zaman sonradan başlayan kaçıyordu.
+    private void Watch(IEnumerable<GlobalSystemMediaTransportControlsSession> sessions)
+    {
+        foreach (var session in _watched)
+        {
+            try { session.PlaybackInfoChanged -= OnPlaybackChanged; }
+            catch { /* Oturum çoktan kapanmış olabilir. */ }
+        }
+        _watched = sessions.ToList();
+        foreach (var session in _watched) session.PlaybackInfoChanged += OnPlaybackChanged;
+    }
+
     private void Attach()
     {
         if (_session is null) return;
         _session.MediaPropertiesChanged += OnSessionChanged;
-        _session.PlaybackInfoChanged += OnSessionChanged;
         _session.TimelinePropertiesChanged += OnSessionChanged;
     }
 
@@ -104,7 +139,6 @@ public sealed class MediaService : IDisposable
         try
         {
             _session.MediaPropertiesChanged -= OnSessionChanged;
-            _session.PlaybackInfoChanged -= OnSessionChanged;
             _session.TimelinePropertiesChanged -= OnSessionChanged;
         }
         catch
@@ -188,12 +222,23 @@ public sealed class MediaService : IDisposable
             bitmap.StreamSource = memory;
             bitmap.EndInit();
             bitmap.Freeze(); // Farklı iş parçacıklarından güvenle kullanılabilsin.
-            return bitmap;
+            return IsBlank(bitmap) ? null : bitmap;
         }
         catch
         {
             return null;
         }
+    }
+
+    /// <summary>Video siteleri kapak yerine düz siyah kare verebiliyor; onun yerine nota simgesi gösterilir.</summary>
+    internal static bool IsBlank(BitmapSource image)
+    {
+        var bgra = new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0);
+        var pixels = new byte[bgra.PixelWidth * bgra.PixelHeight * 4];
+        bgra.CopyPixels(pixels, bgra.PixelWidth * 4, 0);
+        for (int i = 0; i < pixels.Length; i += 4)
+            if (Math.Max(pixels[i], Math.Max(pixels[i + 1], pixels[i + 2])) > 16) return false;
+        return true;
     }
 
     private static string FriendlyAppName(string appId)
@@ -215,6 +260,7 @@ public sealed class MediaService : IDisposable
         lock (_gate)
         {
             Detach();
+            Watch([]);
             _session = null;
             if (_manager is not null)
             {

@@ -8,6 +8,9 @@ internal static class DockBehaviorTests
     {
         var settings = JsonSerializer.Deserialize<AppSettings>("{}")!;
         verify("Dock davranışı: eski ayarlarla görünüm ve zamanlama korunur", settings.DockMagnification == .45 && settings.DockBottomGap == 6 && settings.DockShowDelayMs == 0 && settings.DockHideDelayMs == 0 && settings.DockShowBackgroundApps, "");
+        var recent = new List<DockItem>();
+        foreach (var id in new[]{"a","b","c","d","C"}) DockWindow.Remember(recent,new DockItem(id,id));
+        verify("Dock: son üç uygulama isteğe bağlı ve tekrarsız", !settings.DockShowRecent && string.Join("",recent.Select(i=>i.Id))=="Cdb", "");
         settings.DockMagnification = double.NaN;
         verify("Dock davranışı: bozuk büyüme güvenli varsayılana döner", DockBehavior.Magnification(settings) == .45, "");
         settings.DockMagnification = 20; settings.DockBottomGap = -100; settings.DockShowDelayMs = -10; settings.DockHideDelayMs = int.MaxValue;

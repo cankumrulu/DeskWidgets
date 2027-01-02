@@ -65,8 +65,14 @@ public sealed class WidgetWindow : Window
             FitToWorkArea();
         }));
 
-    public void ApplyScale(double scale) =>
-        Widget.LayoutTransform = new ScaleTransform(Math.Clamp(scale, 0.6, 1.6), Math.Clamp(scale, 0.6, 1.6));
+    /// <summary>Genel ölçek ile bu widget'ın boyutunun çarpımı.</summary>
+    internal double Scale { get; private set; } = 1;
+
+    public void ApplyScale(double scale)
+    {
+        Scale = Math.Clamp(scale, 0.6, 1.6) * Math.Clamp(Config.Size, 0.7, 1.4);
+        Widget.LayoutTransform = new ScaleTransform(Scale, Scale);
+    }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
@@ -106,6 +112,8 @@ public sealed class WidgetWindow : Window
         // Gölge payı ekran dışında kalabilir.
         double highestAllowed = area.Bottom + ShadowMargin - ActualHeight;
         Top = Math.Max(area.Top - ShadowMargin, Math.Min(Config.Top, highestAllowed));
+        // Büyütülen ya da genişleyen kart sağ kenardan taşmaz; kayıtlı konum değişmez.
+        Left = Math.Max(area.Left - ShadowMargin, Math.Min(Config.Left, area.Right + ShadowMargin - ActualWidth));
     }
 
     private ContextMenu BuildContextMenu()
@@ -125,6 +133,21 @@ public sealed class WidgetWindow : Window
             _manager.Save();
         };
         menu.Items.Add(topmost);
+
+        var sizeMenu = new MenuItem { Header = L.T("Boyut") };
+        foreach (var (name, size) in new[] { ("Küçük", 0.85), ("Orta", 1.0), ("Büyük", 1.2) })
+        {
+            var item = new MenuItem { Header = L.T(name), IsCheckable = true, IsChecked = Math.Abs(Config.Size - size) < .01 };
+            item.Click += (_, _) =>
+            {
+                Config.Size = size;
+                ApplyScale(_manager.Settings.Scale);
+                foreach (MenuItem other in sizeMenu.Items) other.IsChecked = ReferenceEquals(other, item);
+                _manager.Save();
+            };
+            sizeMenu.Items.Add(item);
+        }
+        menu.Items.Add(sizeMenu);
 
         var opacityMenu = new MenuItem { Header = L.T("Saydamlık") };
         foreach (var percent in new[] { 100, 85, 70, 55, 40 })

@@ -76,17 +76,23 @@ public sealed class PreviewWindow : Window
         var close = new Button { Content = "", ToolTip = L.T("Kapat (Esc)"), Width = 28, Height = 28, FontSize = 12, Style = (Style)Application.Current.FindResource("IconButton") };
         close.Click += (_, _) => Dismiss();
 
+        var phone = new Button { Content = "\uE8EA", ToolTip = L.T("Telefona gönder (QR)"), Width = 28, Height = 28, FontSize = 13, Style = (Style)Application.Current.FindResource("IconButton") };
+        phone.Click += (_, _) => { var shown = _siblings[_index]; Dismiss(); PhoneShare.ShowFor(shown); };
+
         var header = new Grid { Margin = new Thickness(0, 0, 0, 10) };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition());
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(titles, 1);
         Grid.SetColumn(_counter, 2);
-        Grid.SetColumn(close, 3);
+        Grid.SetColumn(phone, 3);
+        Grid.SetColumn(close, 4);
         header.Children.Add(_icon);
         header.Children.Add(titles);
         header.Children.Add(_counter);
+        header.Children.Add(phone);
         header.Children.Add(close);
 
         var hint = new TextBlock

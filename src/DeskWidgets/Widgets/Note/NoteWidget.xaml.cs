@@ -17,13 +17,21 @@ public partial class NoteWidget : WidgetBase
     public override void OnStart()
     {
         NoteBox.Text = GetSetting("text", "");
+        Count();
         NoteBox.TextChanged += (_, _) =>
         {
+            Count();
             // Metin hemen ayarlara yazılır; kaldırma ya da çıkışta kaybolmaz.
             Config.Settings["text"] = NoteBox.Text;
             _saveTimer.Stop();
             _saveTimer.Start();
         };
+    }
+
+    private void Count()
+    {
+        int words = NoteBox.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+        CountText.Text = words == 0 ? "" : L.F($"{words} kelime");
     }
 
     /// <summary>Notun sonuna yeni satır ekler.</summary>

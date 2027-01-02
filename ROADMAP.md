@@ -29,7 +29,7 @@ Stages are ordered; each includes tests, a build and Windows 10 review. / Aşama
 1. [x] Turkish/English interface selection (current source, unreleased) / Türkçe/İngilizce arayüz seçimi (güncel kaynakta, henüz yayımlanmadı)
 2. [x] Workspaces with saved app window positions and monitors (current source, unreleased) / Pencere ve ekran konumlarıyla çalışma alanları (güncel kaynakta, henüz yayımlanmadı)
 3. [ ] Scheduled light/dark appearance / Saatlere göre açık/koyu görünüm
-4. [ ] Optional wallpaper-derived accent colour / Duvar kâğıdından isteğe bağlı vurgu rengi
+4. [x] Optional wallpaper-derived accent colour (current source, unreleased) / Duvar kâğıdından isteğe bağlı vurgu rengi (güncel kaynakta, henüz yayımlanmadı)
 5. [ ] Shelf bulk rename with preview and undo / Raf’ta önizlemeli ve geri alınabilir toplu adlandırma
 6. [ ] Inline command result previews / Komut sonuçlarında içerik önizlemesi
 7. [ ] Indexed file and content search / İndeksli dosya ve içerik araması
@@ -41,7 +41,8 @@ Stages are ordered; each includes tests, a build and Windows 10 review. / Aşama
 13. [ ] Folder shortcuts in Open/Save dialogs / Aç/Kaydet pencerelerinde klasöre hızlı geçiş
 14. [ ] Community plugin and widget gallery / Topluluk eklenti ve widget galerisi
 
-- [ ] Focus mode linked to Pomodoro and workspace layouts / Pomodoro ve çalışma alanı düzenleriyle bağlantılı odak modu
+- [x] Focus mode with Pomodoro (current source, unreleased) / Pomodoro ile odak modu (güncel kaynakta, henüz yayımlanmadı)
+- [ ] Focus mode linked to workspace layouts / Çalışma alanı düzenleriyle bağlantılı odak modu
 - [ ] Unified notification history / Birleşik bildirim geçmişi
 - [ ] Physical Windows 10, mixed-DPI and multiple-monitor verification / Fiziksel Windows 10, karma DPI ve çoklu monitör doğrulaması
 

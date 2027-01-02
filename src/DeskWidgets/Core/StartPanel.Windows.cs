@@ -26,6 +26,12 @@ public sealed partial class StartPanel
 
     private string? _group;
 
+    private static readonly (string Name, string? Glyph)[] GroupGlyphs =
+    [
+        ("Uygulama ikonları", null), ("Oyun", "\uE7FC"), ("İş", "\uE821"), ("Müzik", "\uE8D6"),
+        ("İnternet", "\uE774"), ("Kod", "\uE943"), ("Yıldız", "\uE734"),
+    ];
+
     // ---- Sabitlenen grupları ----
 
     /// <summary>Gruplar açılmış halde bütün sabitlenenler.</summary>
@@ -83,6 +89,8 @@ public sealed partial class StartPanel
     /// <summary>Grubun karosu: içindeki ilk dört ikon.</summary>
     private static FrameworkElement GroupIcon(DockItem group, double size)
     {
+        if (group.Glyph is { Length: > 0 } glyph)
+            return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size / 5), Background = ThemeService.Tone("#24FFFFFF"), Child = Glyph(glyph, size * .5) };
         var grid = new UniformGrid { Columns = 2, Rows = 2 };
         foreach (var child in group.Children!.Take(4)) grid.Children.Add(AppIcon(child.Id, size / 2 - 4));
         return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size / 5), Background = ThemeService.Tone("#24FFFFFF"), Child = grid, Padding = new Thickness(2) };
@@ -170,6 +178,17 @@ public sealed partial class StartPanel
             menu.Items.Add(into);
         }
         if (pinned || group) Add(menu, "Adını değiştir…", () => Rename(item));
+        if (group)
+        {
+            var icons = new MenuItem { Header = L.T("Grup simgesi") };
+            foreach (var (name, glyph) in GroupGlyphs)
+                Add(icons, L.T(name), () => ChangePins(list =>
+                {
+                    int at = list.FindIndex(p => p.Id == item.Id);
+                    if (at >= 0) list[at] = list[at] with { Glyph = glyph };
+                }));
+            menu.Items.Add(icons);
+        }
         if (group) return;
 
         menu.Items.Add(new Separator());
@@ -187,6 +206,7 @@ public sealed partial class StartPanel
             });
         // Kaldırma Windows'un kendi sayfasında yapılır; buradan hiçbir şey silinmez.
         bool onDisk = File.Exists(item.Id) || Directory.Exists(item.Id);
+        if (onDisk && !Runnable(item.Id)) Add(menu, "Telefona gönder (QR)", () => Run(() => DeskWidgets.Tools.PhoneShare.ShowFor(item.Id)));
         if (!onDisk || Runnable(item.Id))
             Add(menu, "Kaldır (Windows ayarları)", () => Run(() => Start("ms-settings:appsfeatures")));
     }

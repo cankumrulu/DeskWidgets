@@ -24,10 +24,12 @@ internal static class SettingsBackup
 {
     internal const int MaxBytes = 8 * 1024 * 1024;
     internal static readonly JsonSerializerOptions Json = new() { WriteIndented = true, MaxDepth = 32 };
-    private static readonly string[] OptionalDockKeys = { "DockMagnification", "DockShowDelayMs", "DockHideDelayMs", "DockBottomGap", "DockShowBackgroundApps" };
+    private static readonly string[] OptionalDockKeys = { "DockMagnification", "DockShowDelayMs", "DockHideDelayMs", "DockBottomGap", "DockShowRecent", "DockShowBackgroundApps" };
     private static readonly string[] DockKeys = new[] { "Dock", "DockAutoHide", "DockIconSize", "DockMonitor", "DockItems", "StartPins", "StartLook", "StartWinKey", "HideTaskbar" }.Concat(OptionalDockKeys).ToArray();
     private static readonly string[] WidgetKeys = { "Widgets", "Removed", "Profiles", "Locked", "HideOnFullscreen", "Workspaces" };
-    private static readonly string[] LookKeys = { "Language", "Accent", "CardColor", "BarColor", "Scale", "CardRadius", "FontName", "TopBar", "TopBarMonitor", "HiddenBarItems", "ProfileLooks" };
+    // Eski yedeklerde bulunmaz.
+    private static readonly string[] PowerKeys = { "PeripheralAlerts", "PeripheralPin", "EarbudScan", "PeripheralNames", "HiddenPeripherals", "PeripheralLow", "BatteryWarning" };
+    private static readonly string[] LookKeys = new[] { "Language", "Accent", "CardColor", "BarColor", "ThemeStyle", "ThemeTone", "WallpaperPalette", "CursorLight", "GlassOpacity", "GlassShine", "Scale", "CardRadius", "FontName", "TopBar", "TopBarMonitor", "HiddenBarItems", "BarOrder", "BarPinned", "BarCustomHidden", "BarProfile", "BarUsageMode", "IslandActivities", "HiddenActivities", "ProfileLooks" }.Concat(PowerKeys).ToArray();
     private static readonly string[] CalendarKeys = { "CalendarUrls", "CalendarUrl", "CalendarAlerts" };
     private static readonly string[] OptionalPersonalKeys = { "CommandFavorites", "PersonalCommands" };
     private static readonly string[] PersonalKeys = new[] { "Shelf", "Reminders" }.Concat(OptionalPersonalKeys).ToArray();
@@ -76,7 +78,7 @@ internal static class SettingsBackup
             document.Values is null || !document.Selection.Any || document.Selection.Personal && !document.Selection.Widgets)
             throw new InvalidDataException(L.T("Bu dosya desteklenen bir DeskWidgets ayar yedeği değil."));
         var keys = Keys(document.Selection).ToHashSet(StringComparer.Ordinal);
-        if (!keys.IsSupersetOf(document.Values.Keys) || !keys.Except(OptionalDockKeys).Except(OptionalPersonalKeys).Except(new[] { "Language", "Workspaces" }).All(document.Values.ContainsKey))
+        if (!keys.IsSupersetOf(document.Values.Keys) || !keys.Except(OptionalDockKeys).Except(OptionalPersonalKeys).Except(PowerKeys).Except(new[] { "Language", "Workspaces", "BarOrder", "BarPinned", "BarCustomHidden", "BarProfile", "BarUsageMode", "IslandActivities", "HiddenActivities", "ThemeStyle", "ThemeTone", "WallpaperPalette", "CursorLight", "GlassOpacity", "GlassShine" }).All(document.Values.ContainsKey))
             throw new InvalidDataException(L.T("Yedekte eksik veya desteklenmeyen ayarlar var."));
         foreach (var (key, value) in document.Values)
             if (value.ValueKind == JsonValueKind.Null && key is not ("DockItems" or "StartPins"))
@@ -134,6 +136,7 @@ internal static class SettingsBackup
             settings.DockHideDelayMs is >= 0 and <= 3000 && settings.DockBottomGap is >= 0 and <= 48);
         static bool Color(string? text) => text is not null && Regex.IsMatch(text, "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$");
         Require(Color(settings.Accent) && Color(settings.CardColor) && (settings.BarColor is "" or "accent" || Color(settings.BarColor)));
+        Require((settings.ThemeStyle is "glass" or "minimal" or "dynamic" || ThemeService.Presets.ContainsKey(settings.ThemeStyle ?? "")) && settings.ThemeTone is "" or "dark" or "light" or "clear");
         Require(settings.FontName is { Length: <= 200 } && settings.DockMonitor is { Length: <= 300 } && settings.TopBarMonitor is { Length: <= 300 });
         Require(settings.Widgets is not null && settings.Removed is not null && settings.Profiles is not null && settings.ProfileLooks is not null &&
             settings.Hotkeys is not null && settings.HiddenBarItems is not null && settings.StartLook is not null && settings.CalendarUrls is not null && settings.Shelf is not null && settings.Reminders is not null);
@@ -164,7 +167,10 @@ internal static class SettingsBackup
         Require(settings.CalendarUrl is not null && settings.CalendarUrls!.All(url => Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == "https"));
         Require(settings.CalendarUrl == "" || Uri.TryCreate(settings.CalendarUrl, UriKind.Absolute, out var calendar) && calendar.Scheme == "https");
         Require(settings.Shelf!.All(path => path is not null) && settings.Reminders!.All(reminder => reminder is not null && reminder.Text is not null));
+        Require(settings.HiddenActivities != null && settings.BarPinned != null && settings.BarOrder != null && settings.BarCustomHidden != null && settings.BarUsageMode is >= 0 and <= 3);
         Require(settings.HiddenBarItems!.All(item => item is not null));
+        Require(settings.PeripheralPin != null && settings.PeripheralNames?.Values.All(name => name is { Length: <= 60 }) == true &&
+            settings.HiddenPeripherals?.All(key => key is not null) == true && settings.PeripheralLow?.Values.All(level => level is >= 0 and <= 100) == true);
         foreach (var profile in settings.Profiles!)
         {
             Require(profile.Value is not null);

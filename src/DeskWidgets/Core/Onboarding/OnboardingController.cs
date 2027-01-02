@@ -164,6 +164,8 @@ internal sealed class OnboardingController
             case OnboardingStage.Download:
             case OnboardingStage.Wallpaper:
             case OnboardingStage.Screen:
+            case OnboardingStage.Phone:
+            case OnboardingStage.Focus:
             case OnboardingStage.Tray:
                 if (step.Stage == OnboardingStage.Dock)
                 {
@@ -184,6 +186,14 @@ internal sealed class OnboardingController
                     AddShortcut(details, L.T("Ekran görüntüsü"), Shortcuts.Capture);
                     AddShortcut(details, L.T("Yazıyı oku (OCR)"), Shortcuts.Ocr);
                     AddShortcut(details, L.T("Pencereyi sabitle"), Shortcuts.Pin);
+                }
+                if (step.Stage == OnboardingStage.Phone) AddShortcut(details, L.T("Telefona gönder (QR)"), Shortcuts.Phone);
+                if (step.Stage == OnboardingStage.Focus)
+                {
+                    AddShortcut(details, L.T("Odak modu"), Shortcuts.Focus);
+                    AddShortcut(details, L.T("Sinematik masaüstü"), Shortcuts.Cinema);
+                    AddShortcut(details, L.T("Pencere: sol yarı"), Shortcuts.Left);
+                    AddShortcut(details, L.T("Pencere: sağ yarı"), Shortcuts.Right);
                 }
                 if (step.Stage == OnboardingStage.Files) AddKeys(details, L.T("Dosya önizleme (Explorer’da)"), "Space");
                 break;

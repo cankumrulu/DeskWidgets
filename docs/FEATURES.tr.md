@@ -56,6 +56,13 @@ Saat ve Tarih · Hava Durumu · Şu An Çalan (sarma, ses, şarkı sözleri) · 
 ### 🎨 Kişiselleştirme
 Koyu ya da açık tema, vurgu ve kart rengi (özel renk dahil), üst çubuk/Dock zemini, köşe yuvarlaklığı, yazı tipi, boyut, saydamlık.
 
+### 🆕 Güncel kaynakta (henüz yayımlanmadı)
+- **Telefonla aktarım:** aynı Wi-Fi'de QR okutarak dosya, klasör (ZIP), metin ya da bağlantı gönder; **Telefondan al** ile telefondan yükle (`İndirilenler\Telefondan`). Var olan dosyanın üzerine yazılmaz. Bağlantı şifrelenmemiş HTTP'dir; ortak ağlarda hassas dosya gönderme.
+- **Odak ve sinema:** odak modu 25 dakikalık sayaçla üst çubuğu sadeleştirir ve Dock'u gizler; sinematik masaüstü her şeyi gizler (boş alana çift tık). Windows bildirimlerine dokunulmaz.
+- **Pencere düzeni:** öndeki pencereyi yarıya, köşeye, ortaya ya da sonraki ekrana taşı.
+- **Cihaz pilleri:** kablosuz fare, kulaklık ve kollar; desteklenenler ve sınırları [pil notlarında](../BATTERY.md).
+- **Görünüm:** cam temalar, duvar kâğıdından isteğe bağlı renk, widget boyutları, Takvim widget'ı.
+
 ## Klavye kısayolları
 
 Aşağıdakiler varsayılanlar; `Ctrl+Alt` kısayollarını **Widget paneli → Kısayollar** sekmesinden kendine göre değiştirebilir ya da kapatabilirsin.
@@ -71,6 +78,9 @@ Aşağıdakiler varsayılanlar; `Ctrl+Alt` kısayollarını **Widget paneli → 
 | `Ctrl+Alt+O` | Ekrandaki yazıyı oku |
 | `Ctrl+Alt+U` | Öndeki pencereyi üstte sabitle |
 | `Ctrl+Alt+W` | Widget'ları gizle / göster |
+| `Ctrl+Alt+G` | Telefona gönder / telefondan al *(henüz yayımlanmadı)* |
+| `Ctrl+Alt+F` · `Ctrl+Alt+H` | Odak modu · sinematik masaüstü *(henüz yayımlanmadı)* |
+| `Ctrl+Alt+oklar` · `Home` `PageUp` `End` `PageDown` · `N` | Pencere: yarım, kapla, ortala · köşeler · sonraki ekran *(henüz yayımlanmadı)* |
 | `Space` | Explorer ya da masaüstünde dosya önizleme (`Esc` / `Space` kapatır, oklar gezer, `Enter` açar) |
 | `Tab` · `Ctrl+P` · `Ctrl+D` | Pano geçmişinde: tür değiştir · sabitle · sil |
 
@@ -119,7 +129,7 @@ dotnet run --project tests/DeskWidgets.Tests
 .\publish.ps1
 ```
 
-`publish\DeskWidgets.exe` (tek dosya, .NET gerektirmez) ve `publish\DeskWidgets-<sürüm>-win-x64.zip` oluşur. Kurulum betikleri `dist\` klasöründedir; uygulama `%LocalAppData%\Programs\DeskWidgets` altına kurulur.
+`publish\DeskWidgets.exe` (tek dosya, .NET gerektirmez) ve `publish\DeskWidgets-<sürüm>-win-x64.zip` oluşur. `publish\DeskWidgets-Setup.exe` de üretilir (kaynağı `installer\`); uygulama `%LocalAppData%\Programs\DeskWidgets` altına kurulur.
 
 ### Proje yapısı
 

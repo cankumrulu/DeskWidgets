@@ -266,7 +266,8 @@ public sealed partial class StartPanel
         return new Border
         {
             Child = Scroll(panel), CornerRadius = new CornerRadius(Radius + 4), Padding = new Thickness(14, 4, 8, 4),
-            Background = ThemeService.Tone("#24000000"), VerticalAlignment = VerticalAlignment.Stretch,
+            Background = ThemeService.Tone("#17000000"), VerticalAlignment = VerticalAlignment.Stretch,
+            BorderBrush = ThemeService.Tone("#23FFFFFF"), BorderThickness = new Thickness(1),
         };
     }
 
@@ -370,7 +371,20 @@ public sealed partial class StartPanel
             panel.Children.Add(new TextBlock { Text = line.Title, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis });
         }
         if (lines.Count == 0) panel.Children.Add(Hint(today ? L.T("Bugün için bir şey yok.") : L.T("Bu günde bir şey yok.")));
+        if (lines.Count == 0 && today && Look.AgendaSummary && Summary(now) is { } summary) panel.Children.Add(Hint(summary));
         return panel;
+    }
+
+    /// <summary>Boş ajanda için: iki hafta içindeki ilk etkinlik, yoksa dizüstü pili.</summary>
+    private string? Summary(DateTime now)
+    {
+        var ev = CalendarFeed.Next(now, TimeSpan.FromDays(14));
+        var reminder = _manager!.Settings.Reminders.Where(r => r.When > now).MinBy(r => r.When);
+        if (ev != null && (reminder == null || ev.Start <= reminder.When)) return L.F($"Sıradaki: {ev.Start:d MMM HH:mm} · {ev.Title}");
+        if (reminder != null) return L.F($"Sıradaki: {reminder.When:d MMM HH:mm} · {reminder.Text}");
+        var power = System.Windows.Forms.SystemInformation.PowerStatus;
+        return Look.System || power.BatteryChargeStatus.HasFlag(System.Windows.Forms.BatteryChargeStatus.NoSystemBattery) ? null
+            : L.F($"Pil %{power.BatteryLifePercent * 100:F0}");
     }
 
     // ---- Hızlı araçlar ----
@@ -380,7 +394,9 @@ public sealed partial class StartPanel
         var row = new UniformGrid { Rows = 1 };
         void Tool(string glyph, string title, Action action)
         {
-            var circle = new Border { Width = 42, Height = 42, CornerRadius = new CornerRadius(21), Background = ThemeService.Tone("#1AFFFFFF"), Child = Glyph(glyph, 17), HorizontalAlignment = HorizontalAlignment.Center };
+            var circle = new Border { Width = 42, Height = 42, CornerRadius = new CornerRadius(15),
+                BorderBrush = ThemeService.Tone("#36FFFFFF"), BorderThickness = new Thickness(1),
+                Background = ThemeService.Tone("#1AFFFFFF"), Child = Glyph(glyph, 17), HorizontalAlignment = HorizontalAlignment.Center };
             var stack = new StackPanel();
             stack.Children.Add(circle);
             stack.Children.Add(new TextBlock { Text = title, FontSize = 10.5, Opacity = 0.7, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 5, 0, 0) });

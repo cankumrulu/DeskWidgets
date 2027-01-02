@@ -159,6 +159,13 @@ public sealed class ShelfView : UserControl
             };
             _actions.Children.Add(convert);
         }
+        if (items.Count > 0)
+            _actions.Children.Add(ActionButton("\uE8B7", L.T("ZIP yap"), L.T("Raftaki her şeyi tek ZIP dosyası yapar (kaynaklar yerinde kalır)"),
+                async () => AddResults(await MediaConverter.ConvertWithToastAsync(items.ToList(), "zip"))));
+        var documents = items.Where(OfficeConverter.IsDocument).ToList();
+        if (documents.Count > 0)
+            _actions.Children.Add(ActionButton("\uE8A5", L.T("Belgeleri PDF yap"), L.F($"Raftaki {documents.Count} belge Office ile PDF olur (yeni dosya)"),
+                async () => AddResults(await OfficeConverter.ConvertWithToastAsync(documents))));
         var pdfs = items.Where(PdfTools.IsPdf).ToList();
         if (pdfs.Count > 1)
             _actions.Children.Add(ActionButton("\uE8A5", L.T("PDF'leri birleştir"), L.F($"Raftaki {pdfs.Count} PDF raftaki sırayla tek dosya olur"),
@@ -193,8 +200,31 @@ public sealed class ShelfView : UserControl
         };
 
         if (FileConverter.IsImage(path)) stack.ContextMenu = ConvertMenu(new[] { path });
-        else if (GifConverter.IsVideo(path)) stack.ContextMenu = GifMenu(path);
-        else if (PdfTools.IsPdf(path)) stack.ContextMenu = PdfMenu(path);
+        else if (OfficeConverter.IsDocument(path)) stack.ContextMenu = OfficeMenu(path, "PDF yap");
+        else if (GifConverter.IsVideo(path))
+        {
+            stack.ContextMenu = GifMenu(path);
+            stack.ContextMenu.Items.Add(MediaItem(path, "mp3", "Sesini MP3 yap"));
+            stack.ContextMenu.Items.Add(MediaItem(path, "mp4", "MP4'e çevir"));
+        }
+        else if (MediaConverter.IsAudio(path))
+        {
+            stack.ContextMenu = new ContextMenu();
+            foreach (var format in new[] { "mp3", "m4a", "wav" })
+                if (!path.EndsWith("." + format, StringComparison.OrdinalIgnoreCase))
+                    stack.ContextMenu.Items.Add(MediaItem(path, format, format.ToUpperInvariant() + " yap"));
+        }
+        else if (PdfTools.IsPdf(path))
+        {
+            stack.ContextMenu = PdfMenu(path);
+            stack.ContextMenu.Items.Add(OfficeItem(path, "Word'e çevir"));
+        }
+        if (File.Exists(path) || Directory.Exists(path))
+        {
+            var send = new MenuItem { Header = L.T("Telefona gönder (QR)") };
+            send.Click += (_, _) => PhoneShare.ShowFor(path);
+            (stack.ContextMenu ??= new ContextMenu()).Items.Add(send);
+        }
         var tile = new Grid { Margin = new Thickness(2) };
         tile.Children.Add(stack);
         tile.Children.Add(remove);
@@ -232,6 +262,22 @@ public sealed class ShelfView : UserControl
         };
         return border;
     }
+
+    private MenuItem MediaItem(string path, string format, string header)
+    {
+        var item = new MenuItem { Header = L.T(header) };
+        item.Click += async (_, _) => AddResults(await MediaConverter.ConvertWithToastAsync(new[] { path }, format));
+        return item;
+    }
+
+    private MenuItem OfficeItem(string path, string header)
+    {
+        var item = new MenuItem { Header = L.T(header) };
+        item.Click += async (_, _) => AddResults(await OfficeConverter.ConvertWithToastAsync(new[] { path }));
+        return item;
+    }
+
+    private ContextMenu OfficeMenu(string path, string header) => new() { Items = { OfficeItem(path, header) } };
 
     private ContextMenu GifMenu(string video)
     {

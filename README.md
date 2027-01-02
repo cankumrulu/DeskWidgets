@@ -17,9 +17,9 @@ Launch apps. Find copied text. Move files. See what matters.<br>
 [![MIT license](https://img.shields.io/badge/License-MIT-1DB954)](LICENSE)
 [![Built with WPF](https://img.shields.io/badge/Built%20with-WPF%20%2F%20.NET%208-512BD4)](#for-developers)
 
-[![Download for Windows](https://img.shields.io/badge/Download%20for%20Windows-x64%20ZIP-1DB954?style=for-the-badge)](https://github.com/cankumrulu/DeskWidgets/releases/latest)
+[![Download for Windows](https://img.shields.io/badge/Download%20for%20Windows-x64%20EXE-1DB954?style=for-the-badge)](https://github.com/cankumrulu/DeskWidgets/releases/latest/download/DeskWidgets-Setup.exe)
 
-[Direct ZIP · v0.4.0](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.4.0/DeskWidgets-0.4.0-win-x64.zip) · [Release notes](https://github.com/cankumrulu/DeskWidgets/releases/latest) · [SHA-256](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.4.0/SHA256SUMS.txt) · [Report a bug](https://github.com/cankumrulu/DeskWidgets/issues/new/choose)
+[Download installer](https://github.com/cankumrulu/DeskWidgets/releases/latest/download/DeskWidgets-Setup.exe) · [Release notes](https://github.com/cankumrulu/DeskWidgets/releases/latest) · [SHA-256](https://github.com/cankumrulu/DeskWidgets/releases/latest/download/SHA256SUMS.txt) · [Report a bug](https://github.com/cankumrulu/DeskWidgets/issues/new/choose)
 
 Free and open source · Windows 10/11 · .NET included in the download<br>
 **Interface and documentation available in English and Turkish.**
@@ -31,6 +31,8 @@ Choose **English** or **Türkçe** in **Widget panel → General → Interface l
 **Workspaces** bring your apps back to the screens, positions and sizes you saved. [Set up a workspace](docs/WORKSPACES.md).
 
 > **New in 0.4.0** — Import live wallpapers into your local library, check video links before downloading and see private RAM usage in Programs. [Release notes →](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.4.0)
+
+> **In the current source, not released yet:** QR transfer to and from your phone, focus mode and cinematic desktop, keyboard window placement, wireless device batteries, glass themes and redesigned widgets. [All changes →](CHANGELOG.md)
 
 ## Take a look
 
@@ -86,6 +88,8 @@ Your clock, music, notes, copied items and quick tools do not need to live behin
 | Collect files before moving them somewhere else | **Shelf** · `Ctrl+Alt+R` |
 | Switch between music, calendar, clipboard and system tools | **Top panel** · `Ctrl+Alt+P` |
 | Capture a region or copy text from the screen | **Screenshot** · `Ctrl+Alt+X` / **OCR** · `Ctrl+Alt+O` |
+| Exchange files or text with your phone *(not released yet)* | **Send to / receive from phone** · `Ctrl+Alt+G` |
+| Hide distractions *(not released yet)* | **Focus** · `Ctrl+Alt+F` / **Cinema** · `Ctrl+Alt+H` |
 | Look inside a file before opening it | Select it in Explorer or on the desktop, then press **Space** |
 | Keep your workspace visible and organised | **Desktop widgets, Dock and top bar** |
 
@@ -93,18 +97,17 @@ Shortcuts can be changed or disabled in **Widget paneli → Kısayollar**. Some 
 
 ## Download and get started
 
-1. **Get the Windows x64 ZIP** from [Releases](https://github.com/cankumrulu/DeskWidgets/releases/latest), or use the [direct v0.4.0 download](https://github.com/cankumrulu/DeskWidgets/releases/download/v0.4.0/DeskWidgets-0.4.0-win-x64.zip). Choose the `DeskWidgets-…-win-x64.zip` asset, not GitHub's **Source code** archive.
-2. **Extract the entire ZIP** to a folder. Do not run the installer from inside the archive.
-3. **Open `Kur.cmd`** to install. No separate .NET installation or administrator rights are required for normal installation.
+1. **Download [`DeskWidgets-Setup.exe`](https://github.com/cankumrulu/DeskWidgets/releases/latest/download/DeskWidgets-Setup.exe)** from the latest release.
+2. **Open it.** It downloads DeskWidgets and, if missing, Microsoft's .NET 8 Desktop Runtime (Windows asks for permission only for that). An internet connection is required.
 
-The app is installed under `%LocalAppData%\Programs\DeskWidgets`. Use the built-in tour, then open the widget panel and keep only what you want. Before updating, let transfers finish and exit DeskWidgets normally; then extract a newer release and run `Kur.cmd` again. `Kaldir.cmd` uninstalls the app and keeps saved settings.
+The app is installed under `%LocalAppData%\Programs\DeskWidgets`. Use the built-in tour, then open the widget panel and keep only what you want. To update, run **Update DeskWidgets** from the Start menu; it downloads only when there is a newer release. Uninstall from Windows **Installed apps**; saved settings are kept.
 
 <details>
 <summary><b>Windows shows a warning, or installation does not work?</b></summary>
 
-The executable is not code-signed yet, so Windows SmartScreen may show a warning. Check that you downloaded the ZIP from this repository's official Releases page before deciding whether to run it. If you choose to continue, Windows may offer **More info → Run anyway**. Do not disable Windows security protections.
+The executable is not code-signed yet, so Windows SmartScreen may show a warning. Check that you downloaded the installer from this repository's official Releases page before deciding whether to run it. If you choose to continue, Windows may offer **More info → Run anyway**. Do not disable Windows security protections.
 
-If `Kur.cmd` cannot find `DeskWidgets.exe`, extract all files first. If a keyboard shortcut is taken by another app, change it in **Widget paneli → Kısayollar**. Still stuck? [Open an installation report](https://github.com/cankumrulu/DeskWidgets/issues/new/choose) with your Windows version and the release you downloaded.
+If setup fails, check your internet connection and run it again. If a keyboard shortcut is taken by another app, change it in **Widget paneli → Kısayollar**. Still stuck? [Open an installation report](https://github.com/cankumrulu/DeskWidgets/issues/new/choose) with your Windows version and the release you downloaded.
 
 </details>
 
@@ -149,7 +152,7 @@ If `Kur.cmd` cannot find `DeskWidgets.exe`, extract all files first. If a keyboa
 
 ## Quick answers
 
-**Can I use DeskWidgets in English?** Yes. Choose English in General settings and restart. The installer filename is `Kur.cmd` in both languages.
+**Can I use DeskWidgets in English?** Yes. Choose English in General settings and restart. The installer follows your Windows language.
 
 **Which Windows versions are supported?** The project targets Windows 10 1809+ and Windows 11. The downloadable package is **x64**. Physical Windows 10 and mixed-DPI multi-monitor verification remain open for the new improvements.
 
@@ -163,6 +166,6 @@ If it makes your desktop more useful, **[give the repository a star](https://git
 
 ## For developers
 
-Native **C# / WPF / .NET 8**. The current source passed **504 automated checks**, plus targeted WPF flows; this does not imply every hardware/Windows combination has been tested. See [build and contribution instructions](CONTRIBUTING.md), [release/source changes](CHANGELOG.md) and the [roadmap](ROADMAP.md).
+Native **C# / WPF / .NET 8**. The current source passed **607 automated checks**, plus targeted WPF flows; this does not imply every hardware/Windows combination has been tested. See [build and contribution instructions](CONTRIBUTING.md), [release/source changes](CHANGELOG.md) and the [roadmap](ROADMAP.md).
 
 **License:** [MIT](LICENSE). Bundled libraries retain their own licenses, including [GuideLine.WPF](src/ThirdParty/GuideLine/LICENSE).

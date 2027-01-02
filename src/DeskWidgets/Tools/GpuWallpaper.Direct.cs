@@ -199,6 +199,7 @@ public sealed partial class GpuWallpaper
             var clock = new Stopwatch();
             long origin = 0, skipUntil = 0;
             bool first = true;
+            long paceUntil = 0;
             while (!_closed)
             {
                 long seek = Interlocked.Exchange(ref _seek,-1);
@@ -206,6 +207,10 @@ public sealed partial class GpuWallpaper
                 {
                     Check(Method<Move>(_reader,8)(_reader,Guid.Empty,new Stamp { Type=20, Value=seek }));
                     skipUntil = seek;
+                    // Rapidly decoding discarded pre-roll frames can queue hundreds
+                    // of MiB on 4K clips. Pace only the seek, never displayed frames.
+                    // Bound the delay even on systems with coarse timer resolution.
+                    paceUntil = Environment.TickCount64 + 450;
                     clock.Reset();
                 }
                 Check(read(_reader,Video,0,out _,out var flags,out long time,out var sample));
@@ -219,7 +224,12 @@ public sealed partial class GpuWallpaper
                         Interlocked.CompareExchange(ref _seek,0,-1);
                         continue;
                     }
-                    if (sample == 0 || time < skipUntil) continue;
+                    if (sample == 0) continue;
+                    if (time < skipUntil)
+                    {
+                        if (Environment.TickCount64 < paceUntil) _wake.WaitOne(1);
+                        continue;
+                    }
                     skipUntil = 0;
                     if (!clock.IsRunning) { origin = time; clock.Restart(); }
                     while (!_closed && Interlocked.Read(ref _seek) < 0)

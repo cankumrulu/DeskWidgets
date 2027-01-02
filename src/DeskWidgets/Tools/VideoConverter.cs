@@ -68,7 +68,7 @@ public static class VideoConverter
         if (!File.Exists(ffmpeg) || !File.Exists(video)) return null;
         var folder = Path.GetDirectoryName(Path.GetFullPath(video))!;
         // Yarım kalan çıktı görünmesin: önce geçici ada yazılır.
-        var temp = Path.Combine(folder, $".dw-{Guid.NewGuid():N}.mp4");
+        var temp = FileConverter.TempPath(folder, ".mp4");
         var info = new ProcessStartInfo(ffmpeg)
             { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in new[] { "-hide_banner", "-nostats", "-progress", "pipe:1", "-n", "-i", video,
@@ -114,7 +114,7 @@ public static class VideoConverter
         }
         finally
         {
-            try { File.Delete(temp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            FileConverter.Discard(temp);
         }
     }
 }

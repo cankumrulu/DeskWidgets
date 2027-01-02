@@ -15,11 +15,13 @@ public sealed class ToastWindow : Window
     /// <param name="sticky">true ise tıklanana kadar ekranda kalır (hatırlatıcılar).</param>
     public static void Show(string title, string message, bool sticky = false)
     {
+        IslandEvents.Send("notice",title);
         var toast = new ToastWindow(title, message);
         Open.Add(toast);
         toast.Show();
         Place();
-        SystemSounds.Asterisk.Play();
+        // Odakta yalnızca kalıcı bildirimler (hatırlatıcı, pil) ses çıkarır.
+        if (sticky || !FocusMode.Active) SystemSounds.Asterisk.Play();
 
         if (sticky) return;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
@@ -34,6 +36,7 @@ public sealed class ToastWindow : Window
     /// <summary>Düğmeli bildirim: 30 sn sonra (fare üstünde değilse) kapanır. confirm=true olan düğme iki tık ister.</summary>
     public static void Ask(string title, string message, params (string Label, bool Confirm, Action Run)[] actions)
     {
+        IslandEvents.Send("notice",title);
         var toast = new ToastWindow(title, message);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
         foreach (var (label, confirm, run) in actions)

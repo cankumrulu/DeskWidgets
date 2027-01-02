@@ -4,6 +4,8 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
+using DeskWidgets.Core;
+
 namespace DeskWidgets.Tools;
 
 public enum ImageKind { Png, Jpg }
@@ -20,6 +22,23 @@ public static class FileConverter
     public static bool IsImage(string path) => File.Exists(path) && Extensions.Contains(Path.GetExtension(path));
 
     /// <summary>İstenen ad doluysa "ad (2).uzantı", "ad (3).uzantı"… olarak ilk boş olanı verir.</summary>
+    internal const string TempPrefix = ".dw-";
+
+    /// <summary>Kaynağın klasöründe yarım kalırsa tanınan geçici ad.</summary>
+    internal static string TempPath(string folder, string extension = "") => Path.Combine(folder, $"{TempPrefix}{Guid.NewGuid():N}{extension}");
+
+    internal static void Discard(string temp)
+    {
+        try { File.Delete(temp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    internal static void ReportConverted(IReadOnlyList<string> made, string? error = null) =>
+        ToastWindow.Show(made.Count > 0 ? L.T("Dönüştürüldü") : L.T("Dönüştürülemedi"),
+            made.Count == 0 ? error ?? L.T("Yeni dosya yazılamadı.")
+            : error is not null ? L.F($"{made.Count} dosya oluşturuldu, bazıları çevrilemedi.")
+            : made.Count == 1 ? L.F($"{Path.GetFileName(made[0])} kaynağın yanında oluşturuldu.")
+            : L.F($"{made.Count} yeni dosya oluşturuldu."));
+
     public static string UniquePath(string desired)
     {
         if (!File.Exists(desired) && !Directory.Exists(desired)) return desired;

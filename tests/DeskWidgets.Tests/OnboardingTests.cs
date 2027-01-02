@@ -151,6 +151,7 @@ internal static class OnboardingTests
                 Pump();
                 Check(settings.Accent == "#1DB954" && panel.Resources["Accent"] is not null, "Tema denemesi ayarlara yazılmamalı.");
             }
+            if (stage is OnboardingStage.Phone or OnboardingStage.Focus) SaveSnapshot(tooltip, snapshots, stage.ToString().ToLowerInvariant());
             Click(Find(tooltip, stage == OnboardingStage.Complete ? "DeskWidgets’i kullanmaya başla" : "İleri"));
         }
         Pump(350);

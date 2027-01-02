@@ -17,7 +17,10 @@ public sealed record ShortcutInfo(string Id, string NameText, string Default)
 public static class Shortcuts
 {
     public const string Command = "command", Start = "start", Panel = "panel", Clipboard = "clipboard",
-        Shelf = "shelf", Capture = "capture", Ocr = "ocr", Pin = "pin", Hide = "hide";
+        Shelf = "shelf", Capture = "capture", Ocr = "ocr", Pin = "pin", Hide = "hide",
+        Left = "win-left", Right = "win-right", Max = "win-max", Center = "win-center", TopLeft = "win-top-left",
+        TopRight = "win-top-right", BottomLeft = "win-bottom-left", BottomRight = "win-bottom-right", NextScreen = "win-next-screen",
+        Focus = "focus", Cinema = "cinema", Phone = "phone";
 
     // Ctrl+Alt Türkçe klavyede AltGr demek: varsayılanlarda AltGr'li karakteri olmayan harfler seçildi.
     public static readonly ShortcutInfo[] All =
@@ -31,6 +34,18 @@ public static class Shortcuts
         new(Ocr, "Ekrandaki yazıyı kopyala", "Ctrl+Alt+O"),
         new(Pin, "Öndeki pencereyi üstte sabitle", "Ctrl+Alt+U"),
         new(Hide, "Widget'ları gizle / göster", "Ctrl+Alt+W"),
+        new(Focus, "Odak modu", "Ctrl+Alt+F"),
+        new(Cinema, "Sinematik masaüstü", "Ctrl+Alt+H"),
+        new(Phone, "Telefona gönder (QR)", "Ctrl+Alt+G"),
+        new(Left, "Pencere: sol yarı", "Ctrl+Alt+Left"),
+        new(Right, "Pencere: sağ yarı", "Ctrl+Alt+Right"),
+        new(Max, "Pencere: ekranı kapla", "Ctrl+Alt+Up"),
+        new(Center, "Pencere: ortala", "Ctrl+Alt+Down"),
+        new(TopLeft, "Pencere: sol üst köşe", "Ctrl+Alt+Home"),
+        new(TopRight, "Pencere: sağ üst köşe", "Ctrl+Alt+PageUp"),
+        new(BottomLeft, "Pencere: sol alt köşe", "Ctrl+Alt+End"),
+        new(BottomRight, "Pencere: sağ alt köşe", "Ctrl+Alt+PageDown"),
+        new(NextScreen, "Pencere: sonraki ekrana taşı", "Ctrl+Alt+N"),
     };
 
     private static AppSettings _settings = new();
@@ -211,6 +226,10 @@ public static class Shortcuts
             Key.Next => "PageDown",
             Key.Prior => "PageUp",
             Key.Snapshot => "PrtSc",
+            Key.Left => "←",
+            Key.Right => "→",
+            Key.Up => "↑",
+            Key.Down => "↓",
             Key.Capital => "CapsLock",
             _ => name,
         };

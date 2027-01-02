@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -41,7 +41,7 @@ public sealed partial class StartPanel : Window
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="12" Padding="{TemplateBinding Padding}" BorderThickness="1" BorderBrush="Transparent">
                             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -50,6 +50,7 @@ public sealed partial class StartPanel : Window
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Ink1F}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource GlassRim}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.7" />
@@ -98,6 +99,12 @@ public sealed partial class StartPanel : Window
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <!-- Fare kaydırma alanında değilken çubuk gizlenir -->
+                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Value="False">
+                    <Setter Property="Opacity" Value="0" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
         """);
 
@@ -156,15 +163,13 @@ public sealed partial class StartPanel : Window
             try
             {
                 panel = new StartPanel();
-                // İlk Show sırasında WPF şablonları ve pencere yüzeyi hazırlanır.
-                panel.ShowActivated = false;
-                panel.Opacity = 0;
-                panel.IsHitTestVisible = false;
-                panel.Show();
-                panel.Hide();
-                panel.IsHitTestVisible = true;
-                panel.Opacity = 1;
-                panel.ShowActivated = true;
+                // Prepare templates and layout without retaining a hidden layered HWND.
+                if (panel.Content is FrameworkElement content)
+                {
+                    var size = new Size(panel.Width, panel.Height);
+                    content.Measure(size);
+                    content.Arrange(new Rect(size));
+                }
                 _ready = panel;
             }
             catch (Exception ex)
@@ -238,11 +243,11 @@ public sealed partial class StartPanel : Window
         var searchBox = new Border
         {
             Child = line, Height = 44, Padding = new Thickness(18, 0, 16, 0), CornerRadius = new CornerRadius(22),
-            Background = ThemeService.Tone("#26000000"), BorderBrush = ThemeService.Tone("#22FFFFFF"), BorderThickness = new Thickness(1),
+            Background = ThemeService.Tone("#390B1222"), BorderBrush = (Brush)FindResource("GlassRim"), BorderThickness = new Thickness(1),
         };
         // Yazarken çerçeve vurgu rengine döner.
         _search.GotKeyboardFocus += (_, _) => searchBox.SetResourceReference(Border.BorderBrushProperty, "Accent");
-        _search.LostKeyboardFocus += (_, _) => searchBox.BorderBrush = ThemeService.Tone("#22FFFFFF");
+        _search.LostKeyboardFocus += (_, _) => searchBox.SetResourceReference(Border.BorderBrushProperty, "GlassRim");
 
         var head = new DockPanel { Margin = new Thickness(24, 16, 24, 14) };
         DockPanel.SetDock(_clock, Dock.Right);
@@ -269,6 +274,8 @@ public sealed partial class StartPanel : Window
         var card = _card = new Border { Style = (Style)Application.Current.FindResource("WidgetCard"), Padding = new Thickness(0), Background = Brushes.Transparent, Child = layers };
         // Kartın DropShadowEffect'i her karede tüm paneli yeniden bulanıklaştırır (yazılım çiziminde çok ağır).
         card.Effect = null;
+        card.SetResourceReference(Border.BorderBrushProperty, "GlassRim");
+        card.BorderThickness = new Thickness(1);
         var frame = new Grid();
         frame.Children.Add(_shadow);
         frame.Children.Add(card);
@@ -278,6 +285,7 @@ public sealed partial class StartPanel : Window
 
         _search.TextChanged += (_, _) =>
         {
+            _chosen = null;
             placeholder.Visibility = _search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             Render();
         };
@@ -325,9 +333,10 @@ public sealed partial class StartPanel : Window
             case Key.Escape when _search.Text.Length > 0: _search.Clear(); break;
             case Key.Escape when _customizing: _customizing = false; Render(); break;
             case Key.Escape when _group is not null: _group = null; Render(); break;
+            case Key.Escape when _category is not null: _category = null; Render(); break;
             case Key.Escape: Dismiss(); break;
-            case Key.Down when _results.Count > 0: Select(_selected + 1); break;
-            case Key.Up when _results.Count > 0: Select(_selected - 1); break;
+            case Key.Down when _results.Count > 0: Select(_selected + 1); _chosen = KeyOf(_selected); break;
+            case Key.Up when _results.Count > 0: Select(_selected - 1); _chosen = KeyOf(_selected); break;
             // Ctrl+Shift+Enter seçili programı yönetici olarak açar.
             case Key.Enter when _results.Count > 0 && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)
                     && _targets[_selected] is { } id && TargetOf(id) is { } target && Runnable(target):
@@ -374,7 +383,9 @@ public sealed partial class StartPanel : Window
         var columns = new Grid();
         columns.ColumnDefinitions.Add(new ColumnDefinition());
         var opened = _group is null ? null : Pins().FirstOrDefault(p => p.Id == _group);
-        columns.Children.Add(_allApps ? AllApps() : opened?.Children is not null ? GroupView(opened) : Home());
+        _lazy.Clear();
+        columns.Children.Add(_allApps ? AllApps() : opened?.Children is not null ? GroupView(opened)
+            : _category is not null ? CategoryView(_category) : Home());
         if (Side() is { } right)
         {
             columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(SideWidth) });
@@ -400,18 +411,20 @@ public sealed partial class StartPanel : Window
 
         var color = ThemeService.Tone(look.Background switch
         {
-            "card" => _manager!.Settings.CardColor,
-            "accent" => ThemeService.BarHex(new AppSettings { Accent = _manager!.Settings.Accent, BarColor = "accent" }),
+            "card" => ThemeService.CardHex,
+            "accent" => ThemeService.BarHex(new AppSettings { Accent = ThemeService.AccentHex, BarColor = "accent" }),
             "night" => "#142038",
             "violet" => "#261A38",
             "forest" => "#14281F",
-            _ => "#1A1A20",
+            // Hazır cam temalarda panel de temanın zeminini alır.
+            _ => ThemeService.SurfaceStyle is "crystal-obsidian" or "crystal" or "obsidian" or "frost" ? ThemeService.CardHex : "#1A1A20",
         }).Color;
         color.A = look.Glass switch { 1 => 0xDA, 2 => 0xA6, _ => 0xFF };
+        // Açık temada ince cam, koyu duvar kâğıdı üstünde grileşip yazıları boğuyor.
+        if (ThemeService.Light) color.A = Math.Max(color.A, (byte)0xE8);
         // Üstten alta hafif bir ışık geçişi düz zemini derinleştirir.
-        var light = Color.FromArgb(color.A, (byte)Math.Min(255, color.R + 16), (byte)Math.Min(255, color.G + 16), (byte)Math.Min(255, color.B + 20));
-        _tint.Background = new LinearGradientBrush(light, color, 90);
-        _card.CornerRadius = new CornerRadius(look.Corners switch { 0 => 8, 2 => 30, _ => 18 });
+        _tint.Background = Glass.Surface(color, ThemeService.SurfaceStyle, ThemeService.Brush(ThemeService.AccentHex).Color);
+        _card.CornerRadius = new CornerRadius(look.Corners switch { 0 => 8, 2 => 34, _ => 26 });
         _greeting.Text = L.F($"{Greeting(DateTime.Now.Hour)}, {Environment.UserName}");
         _greeting.Visibility = look.Greeting ? Visibility.Visible : Visibility.Collapsed;
         _clock.Visibility = look.Clock ? Visibility.Visible : Visibility.Collapsed;
@@ -473,19 +486,31 @@ public sealed partial class StartPanel : Window
         header.Children.Add(Heading(L.T("Başlat panelini özelleştir")));
         panel.Children.Add(header);
 
+        // Başlık kendi sütununda satır kırar; düğmeler sığmayınca başlığın altına değil kendi sütununda alta geçer.
+        WrapPanel Line(string title)
+        {
+            var line = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(176) });
+            line.ColumnDefinitions.Add(new ColumnDefinition());
+            line.Children.Add(new TextBlock { Text = title, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 12, 4), VerticalAlignment = VerticalAlignment.Center });
+            var chips = new WrapPanel();
+            Grid.SetColumn(chips, 1);
+            line.Children.Add(chips);
+            panel.Children.Add(line);
+            return chips;
+        }
+
         void Choice(string title, int current, string[] names, Action<StartLook, int> set)
         {
-            var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
-            row.Children.Add(new TextBlock { Text = title, Width = 130, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center });
+            var row = Line(title);
             for (int i = 0; i < names.Length; i++)
             {
                 int value = i;
-                var chip = Small(names[i], () => SetLook(l => set(l, value)));
+                var chip = Small(L.T(names[i]), () => SetLook(l => set(l, value)));
                 chip.Margin = new Thickness(0, 0, 6, 4);
                 chip.Tag = i == current ? "selected" : null;
                 row.Children.Add(chip);
             }
-            panel.Children.Add(row);
         }
 
         Choice(L.T("Panel boyutu"), look.Size, new[] { "Küçük", "Orta", "Büyük" }, (l, v) => l.Size = v);
@@ -495,6 +520,8 @@ public sealed partial class StartPanel : Window
         Choice(L.T("Zemin"), Math.Max(0, Array.IndexOf(backgrounds, look.Background)), new[] { "Koyu", "Tema kartı", "Vurgu tonu", "Gece", "Mor", "Orman" }, (l, v) => l.Background = backgrounds[v]);
         Choice(L.T("Cam efekti"), look.Glass, new[] { "Kapalı", "Buzlu", "İnce cam" }, (l, v) => l.Glass = v);
         Choice(L.T("Köşeler"), look.Corners, new[] { "Keskin", "Yumuşak", "Yuvarlak" }, (l, v) => l.Corners = v);
+        Choice(L.T("Sabitlenen sütunu"), look.Columns is >= 4 and <= 6 ? look.Columns - 3 : 0, new[] { "Otomatik", "4", "5", "6" }, (l, v) => l.Columns = v == 0 ? 0 : v + 3);
+        Choice(L.T("Tüm uygulamalar bölümü"), look.AllView, new[] { "Kategori", "Liste", "Gizle" }, (l, v) => l.AllView = v);
         Choice(L.T("Sık kullanılanlar"), look.Frequent ? 0 : 1, new[] { "Göster", "Gizle" }, (l, v) => l.Frequent = v == 0);
         Choice(L.T("Son dosyalar"), look.Recent ? 0 : 1, new[] { "Göster", "Gizle" }, (l, v) => l.Recent = v == 0);
         void Toggle(string title, bool shown, Action<StartLook, bool> set) =>
@@ -506,11 +533,17 @@ public sealed partial class StartPanel : Window
         Toggle(L.T("Çalan müzik"), look.Media, (l, v) => l.Media = v);
         Toggle(L.T("Sistem durumu"), look.System, (l, v) => l.System = v);
         Toggle(L.T("Ajanda"), look.Agenda, (l, v) => l.Agenda = v);
-        var folders = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
-        folders.Children.Add(new TextBlock { Text = L.T("Klasör kısayolları"), Width = 130, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center });
+        Toggle(L.T("Boş ajandada özet"), look.AgendaSummary, (l, v) => l.AgendaSummary = v);
+        var learn = _manager!.Settings.LearnAppSearch;
+        Choice(L.T("Aramada öğrenme"), learn ? 0 : 1, new[] { "Açık", "Kapalı" }, (_, v) => _manager.Settings.LearnAppSearch = v == 0);
+        var forget = Small(L.T("Öğrenilen sıralamayı sıfırla"), () => { AppLearning.Clear(); Render(); });
+        forget.HorizontalAlignment = HorizontalAlignment.Left;
+        forget.Margin = new Thickness(0, 0, 0, 8);
+        panel.Children.Add(forget);
+        var folders = Line(L.T("Klasör kısayolları"));
         foreach (var folder in FolderShortcuts)
         {
-            var chip = Small(folder.Name, () => SetLook(l =>
+            var chip = Small(L.T(folder.Name), () => SetLook(l =>
             {
                 if (!l.Folders.Remove(folder.Key)) l.Folders.Add(folder.Key);
             }));
@@ -518,7 +551,6 @@ public sealed partial class StartPanel : Window
             chip.Tag = look.Folders.Contains(folder.Key) ? "selected" : null;
             folders.Children.Add(chip);
         }
-        panel.Children.Add(folders);
         if (_manager!.Settings.StartHidden is { Count: > 0 } hidden)
         {
             var restore = Small(L.F($"Listelerden kaldırılan {hidden.Count} öğeyi geri getir"), () =>
@@ -532,6 +564,7 @@ public sealed partial class StartPanel : Window
             panel.Children.Add(restore);
         }
         panel.Children.Add(Hint(L.T("Karoları sürükleyerek sırala; sağ tıklayıp adını değiştirebilir ya da kaldırabilirsin. Vurgu rengi ve yazı tipi widget panelindeki \"Görünüm\" sekmesinden gelir.")));
+        panel.Margin = new Thickness(0, 0, 14, 0); // Kaydırma çubuğu düğmelerin üstüne binmesin.
         return Scroll(panel);
     }
 
@@ -552,9 +585,14 @@ public sealed partial class StartPanel : Window
             _targets.Add(target);
             list.Children.Add(row);
         }
-        if (_results.Count > 0) Select(0);
+        // Uygulama listesi geç gelince kullanıcının okla seçtiği satır değişmez.
+        if (_results.Count > 0) Select(Math.Max(0, Enumerable.Range(0, _results.Count).FirstOrDefault(i => KeyOf(i) == _chosen)));
         return Scroll(list);
     }
+
+    private string? _chosen;
+
+    private string KeyOf(int index) => _targets[index] ?? ((TextBlock)((StackPanel)((Grid)_results[index].Row.Content).Children[1]).Children[0]).Text;
 
     private void Select(int index)
     {
@@ -576,19 +614,22 @@ public sealed partial class StartPanel : Window
         panel.Children.Add(Header(L.T("Sabitlenenler"), add, Link(L.T("Tüm uygulamalar  ›"), () => { _allApps = true; Render(); })));
 
         // Karolar satırı tam doldursun diye sütun sayısı genişlikten hesaplanır.
-        double available = Width - 24 - 40 - 24 - (Side() is null ? 0 : SideWidth);
+        double available = Width - 24 - 40 - 48 - (Side() is null ? 0 : SideWidth);
         var pins = Pins();
-        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = Math.Max(3, (int)(available / (IconSize + 58))) };
+        var grid = new System.Windows.Controls.Primitives.UniformGrid
+            { Columns = Look.Columns > 0 ? Look.Columns : Math.Max(3, (int)(available / (IconSize + 58))) };
         foreach (var pin in pins) grid.Children.Add(Tile(pin));
         _first = grid.Children.Count > 0 ? grid.Children[0] : null;
         panel.Children.Add(grid);
         if (pins.Count == 0)
             panel.Children.Add(Hint(L.T("Henüz sabitlenen yok. \"Tüm uygulamalar\"da bir uygulamaya sağ tıklayıp sabitle.")));
 
+        foreach (var part in AllSection()) panel.Children.Add(part);
+
         if (Look.Tools)
         {
             var tools = QuickTools();
-            tools.Margin = new Thickness(0, 14, 0, 2);
+            tools.Tag = "section";
             panel.Children.Add(tools);
         }
 
@@ -599,7 +640,8 @@ public sealed partial class StartPanel : Window
             var two = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };
             foreach (var (item, seconds) in frequent)
             {
-                var row = Row(item.Label, $"Son 7 günde {ScreenTime.Format(seconds)}", AppIcon(item.Id, 28), () => Run(() => Launch(item.Id)));
+                var row = Row(AppNames.Short(item.Label), $"Son 7 günde {ScreenTime.Format(seconds)}", AppIcon(item.Id, 28), () => Run(() => Launch(item.Id)), wrap: true);
+                row.ToolTip = item.Label;
                 row.ContextMenu = Suggestion(item);
                 two.Children.Add(row);
             }
@@ -624,13 +666,38 @@ public sealed partial class StartPanel : Window
             }
             panel.Children.Add(files);
         }
-        return Scroll(panel);
+        return LazyScroll(Cards(panel));
+    }
+
+    /// <summary>Her bölümü (başlığıyla birlikte) yuvarlatılmış bir cam karta koyar.</summary>
+    private static StackPanel Cards(StackPanel flat)
+    {
+        var cards = new StackPanel { Margin = flat.Margin };
+        StackPanel? current = null;
+        foreach (var child in flat.Children.OfType<FrameworkElement>().ToList())
+        {
+            flat.Children.Remove(child);
+            // Başlık ve hızlı araçlar yeni bir kart başlatır.
+            if (current is null || child.Tag is "section")
+            {
+                current = new StackPanel();
+                cards.Children.Add(new Border
+                {
+                    Child = current, CornerRadius = new CornerRadius(18), Padding = new Thickness(10, 2, 10, 10), Margin = new Thickness(0, 0, 0, 10),
+                    Background = ThemeService.Tone("#12FFFFFF"), BorderBrush = ThemeService.Tone("#1CFFFFFF"), BorderThickness = new Thickness(1),
+                });
+                // Hızlı araçların başlığı yok; üstten de aynı boşluk kalsın.
+                if (child is not DockPanel) child.Margin = new Thickness(0, 8, 0, 0);
+            }
+            current.Children.Add(child);
+        }
+        return cards;
     }
 
     /// <summary>Küçük başlık; sağındaki bağlantılar aynı hizada durur.</summary>
     private static FrameworkElement Header(string title, params Button[] links)
     {
-        var header = new DockPanel { Height = 28, Margin = new Thickness(0, 8, 0, 4) };
+        var header = new DockPanel { Height = 28, Margin = new Thickness(0, 4, 0, 4), Tag = "section" };
         foreach (var link in links.Reverse())
         {
             DockPanel.SetDock(link, Dock.Right);
@@ -757,7 +824,8 @@ public sealed partial class StartPanel : Window
         var icon = item.Children is null ? AppIcon(item.Id, size) : GroupIcon(item, size);
         icon.HorizontalAlignment = HorizontalAlignment.Center;
         stack.Children.Add(icon);
-        stack.Children.Add(new TextBlock { Text = item.Label, FontSize = 11, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 5, 0, 0) });
+        var label = item.Renamed || item.Children is not null ? item.Label : AppNames.Short(item.Label);
+        stack.Children.Add(new TextBlock { Text = label, FontSize = 11, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 5, 0, 0) });
         var button = new Button { Content = stack, ToolTip = item.Label, Height = size + 42, Style = FlatStyle, HorizontalContentAlignment = HorizontalAlignment.Center };
         button.Click += (_, _) =>
         {
@@ -850,10 +918,10 @@ public sealed partial class StartPanel : Window
     private static void Launch(string id)
     {
         if (File.Exists(id) || Directory.Exists(id)) Start(id);
-        else Start("explorer.exe", $"shell:AppsFolder\\{id}");
+        else if (Start("explorer.exe", $"shell:AppsFolder\\{id}") && _manager!.Settings.LearnAppSearch) AppLearning.Record(id);
     }
 
-    private static void Start(string file, string arguments = "", bool elevated = false)
+    private static bool Start(string file, string arguments = "", bool elevated = false)
     {
         try
         {
@@ -861,10 +929,12 @@ public sealed partial class StartPanel : Window
             if (elevated) info.Verb = "runas"; // Windows kendi onay penceresini gösterir.
             if (File.Exists(file)) info.WorkingDirectory = Path.GetDirectoryName(file) ?? "";
             Process.Start(info);
+            return true;
         }
         catch (Exception ex)
         {
             Logger.Error("Başlat panelinden açılamadı", ex);
+            return false;
         }
     }
 
@@ -890,13 +960,14 @@ public sealed partial class StartPanel : Window
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
     };
 
-    private static Button Row(string title, string detail, FrameworkElement icon, Action click)
+    private static Button Row(string title, string detail, FrameworkElement icon, Action click, bool wrap = false)
     {
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = title, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(new TextBlock { Text = title, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis,
+            TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap });
         if (detail.Length > 0) text.Children.Add(new TextBlock { Text = detail, FontSize = 11, Opacity = 0.55, TextTrimming = TextTrimming.CharacterEllipsis });
         Grid.SetColumn(text, 1);
         grid.Children.Add(icon);
@@ -908,7 +979,9 @@ public sealed partial class StartPanel : Window
 
     private static Button Small(string text, Action click)
     {
-        var button = new Button { Content = new TextBlock { Text = text, FontSize = 11.5 }, Style = (Style)Application.Current.FindResource("PanelButton"), Height = 28, VerticalAlignment = VerticalAlignment.Center };
+        // Yükseklik sabitlenmez: kuyruklu harfler (p, y, ğ, ç) kesilmesin diye yazıya göre büyür.
+        var button = new Button { Content = new TextBlock { Text = text, FontSize = 11.5 }, Style = (Style)Application.Current.FindResource("PanelButton"),
+            MinHeight = 30, Padding = new Thickness(13, 4, 13, 5), Margin = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
         button.Click += (_, _) => click();
         return button;
     }

@@ -53,7 +53,11 @@ public partial class TimerWidget : WidgetBase
         Render();
     }
 
-    public override void OnStop() => _timer.Stop();
+    public override void OnStop()
+    {
+        _timer.Stop();
+        LiveTimers.Remove(this);
+    }
 
     private void BuildButtons()
     {
@@ -118,20 +122,32 @@ public partial class TimerWidget : WidgetBase
         if (_watch.IsRunning)
         {
             _watch.Stop();
+            IslandEvents.Send("timer", L.T("Zamanlayıcı duraklatıldı"));
             _timer.Stop();
         }
         else
         {
             _watch.Start();
+            IslandEvents.Send("timer", L.T("Zamanlayıcı başladı"));
             _timer.Start();
         }
+        Share();
         Render();
+    }
+
+    /// <summary>Üst çubuktaki balon çalışan geri sayımı gösterir; kronometre gösterilmez.</summary>
+    private void Share()
+    {
+        if (_watch.IsRunning && Mode != Stopwatch_)
+            LiveTimers.Set(this, L.T(Mode == Countdown ? "Geri sayım" : _break ? "Mola" : "Odaklanma"), Target - _watch.Elapsed, Target);
+        else LiveTimers.Remove(this);
     }
 
     private void Reset()
     {
         _watch.Reset();
         _timer.Stop();
+        LiveTimers.Remove(this);
         Card.BorderBrush = (Brush)FindResource("CardBorder");
         Render();
     }
@@ -148,6 +164,7 @@ public partial class TimerWidget : WidgetBase
         else Reset();
 
         // Süre doldu: ses çal, kartın kenarını yak, widget gizliyse ya da altta kaldıysa öne getir.
+        IslandEvents.Send("timer", L.T("Süre doldu"), 100);
         SystemSounds.Exclamation.Play();
         Card.BorderBrush = (Brush)FindResource("Accent");
         if (Window.GetWindow(this) is { } window)

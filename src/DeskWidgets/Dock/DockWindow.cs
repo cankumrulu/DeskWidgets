@@ -14,7 +14,7 @@ using Forms = System.Windows.Forms;
 namespace DeskWidgets.Docking;
 
 /// <summary>macOS tarzı Dock: sabitlenen uygulamalar, açık olanlar, fare yaklaşınca büyüyen ikonlar.</summary>
-public sealed class DockWindow : Window
+public sealed partial class DockWindow : Window
 {
     private double Magnify => DockBehavior.Magnification(_manager.Settings);
     private int BottomGap => DockBehavior.BottomGap(_manager.Settings);
@@ -37,6 +37,8 @@ public sealed class DockWindow : Window
         public FrameworkElement Holder { get; } = holder;
         public FrameworkElement Art { get; } = art;
         public Border Dot { get; } = dot;
+        public Color? Tint { get; } = art is Image { Source: System.Windows.Media.Imaging.BitmapSource src } ? Glass.IconColor(src) : null;
+        public bool Lit { get; set; }
         public bool Bouncing { get; set; }
     }
 
@@ -49,7 +51,16 @@ public sealed class DockWindow : Window
     private readonly Grid _root = new() { RenderTransform = new TranslateTransform() };
     private readonly DockVisibilityDelay _visibilityDelay = new();
     private readonly long _startedAt = Stopwatch.GetTimestamp();
-    private readonly List<(FrameworkElement Element, ScaleTransform Scale)> _scalers = new();
+    private sealed class ZoomSlot(FrameworkElement element)
+    {
+        public readonly FrameworkElement Element = element;
+        public readonly MatrixTransform Transform = new();
+        public double Growth;
+    }
+    private readonly List<ZoomSlot> _scalers = new();
+    private readonly ScaleTransform _glassWidth = new();
+    private readonly ScaleTransform _contentWidth = new();
+    private double _zoomExtra;
     private string _signature = "";
     private double _desiredWidth = 400;
     private int _ticks;
@@ -95,18 +106,21 @@ public sealed class DockWindow : Window
         UseLayoutRounding = true;
         RenderOptions.SetBitmapScalingMode(_icons, BitmapScalingMode.HighQuality);
 
-        var shelf = new Border
+        var shelf = new GlassBorder
         {
             Child = _icons,
-            CornerRadius = new CornerRadius(20),
+            CornerRadius = new CornerRadius(24),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(8, 5, 8, 3),
+            Padding = new Thickness(12, 6, 12, 4),
             Margin = new Thickness(0, 0, 0, 6),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Bottom,
         };
-        shelf.SetResourceReference(Border.BackgroundProperty, "BarBackground");
-        shelf.SetResourceReference(Border.BorderBrushProperty, "CardBorder");
+        shelf.SetResourceReference(Border.BackgroundProperty, "GlassSurface");
+        shelf.SetResourceReference(Border.BorderBrushProperty, "GlassRim");
+        shelf.RenderTransformOrigin = _icons.RenderTransformOrigin = new Point(.5, .5);
+        shelf.RenderTransform = _glassWidth;
+        _icons.RenderTransform = _contentWidth;
         _root.Children.Add(shelf);
         Content = _root;
 
@@ -115,8 +129,10 @@ public sealed class DockWindow : Window
         Drop += OnDrop;
         // Basılan ikon sürüklenir; fare hızlı çekilince altına gelen başka ikon değil.
         PreviewMouseMove += (_, e) => StartDrag(e);
+        DragLeave += (_, _) => Highlight(null);
         DragOver += (_, e) =>
         {
+            Highlight(e.Data.GetData(ReorderFormat) is DockSlot moving ? GroupTarget(moving,e) : null);
             e.Effects = e.Data.GetDataPresent(ReorderFormat) ? DragDropEffects.Move
                 : e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Link : DragDropEffects.None;
             e.Handled = true;
@@ -146,13 +162,16 @@ public sealed class DockWindow : Window
         _timer.Tick += (_, _) => Tick();
         DpiChanged += (_, _) => Dispatcher.BeginInvoke(Place);
         _manager.Changed += Refresh;
+        PanelWindow.PresenceChanged += Refresh;
         Closed += (_, _) =>
         {
             _closed = true;
+            CloseFan();
             _edge.Stop();
             _timer.Stop();
             ClosePreview();
             _manager.Changed -= Refresh;
+            PanelWindow.PresenceChanged -= Refresh;
         };
     }
 
@@ -184,12 +203,14 @@ public sealed class DockWindow : Window
         var entries = new List<Entry>();
         foreach (var item in _manager.Settings.DockItems ?? new())
         {
-            var match = running.FirstOrDefault(app => Matches(item, app));
+            var match = item.Children != null ? null : running.FirstOrDefault(app => Matches(item, app));
             if (match is not null) running.Remove(match);
             entries.Add(new Entry(item, match));
         }
         entries.AddRange(running.Where(app => DockBehavior.ShowUnpinned(app, _manager.Settings.DockShowBackgroundApps))
             .Select(app => new Entry(null, app)));
+        // Kendi pencerelerimiz taranmaz; yalnızca ayarlar penceresi geçici bir girdi alır.
+        if (PanelWindow.DockApp is { } settings) entries.Add(new Entry(null, settings));
         return entries;
     }
 
@@ -225,7 +246,7 @@ public sealed class DockWindow : Window
          Path.GetFileName(item.Id).Equals(Path.GetFileName(app.ExePath), StringComparison.OrdinalIgnoreCase));
 
     private readonly DispatcherTimer _edge = new(System.Windows.Threading.DispatcherPriority.Input)
-        { Interval = TimeSpan.FromMilliseconds(16) };
+        { Interval = TimeSpan.FromMilliseconds(40) }; // Gizli Dock'ta kenarı yoklar; 40 ms gecikme fark edilmez.
     private List<RunningApp> _running = new();
     private bool _scanning, _rescan, _closed;
 
@@ -242,7 +263,7 @@ public sealed class DockWindow : Window
         _scanning = true;
         try
         {
-            var pins = (_manager.Settings.DockItems ?? new()).ToArray();
+            var pins = StartPanel.Flatten(_manager.Settings.DockItems ?? new()).ToArray();
             var paths = pins.Select(p => p.Id).Distinct().ToDictionary(id => id,
                 id => Path.IsPathFullyQualified(id) ? id : TargetPath(id));
             var result = await Task.Run(() => (_applications.Read(pins, id => paths[id]), TrashCount()));
@@ -250,6 +271,7 @@ public sealed class DockWindow : Window
             {
                 if (_closed || _rescan) return;
                 _running = result.Item1;
+                RememberActive();
                 if (!_dragging && Mouse.LeftButton != MouseButtonState.Pressed) ApplyEntries();
                 UpdateTrash(result.Item2 > 0);
             }, System.Windows.Threading.DispatcherPriority.Background);
@@ -269,10 +291,10 @@ public sealed class DockWindow : Window
     {
         if (_dragging) return;
         ((FrameworkElement)_root.Children[0]).Margin = new Thickness(0, 0, 0, BottomGap);
-        if (!_manager.Settings.DockAutoHide) { _visibilityDelay.Reset(); SetHidden(false); }
+        if (!_manager.Settings.DockAutoHide && !FocusMode.Active) { _visibilityDelay.Reset(); SetHidden(false); }
         var entries = Entries();
         var active = GetForegroundWindow();
-        var signature = IconSize + ":" + Magnify + ":" + BottomGap + "|" + string.Join("|", entries.Select(e => e.Pinned?.Id ?? "~" + e.Running!.Key));
+        var signature = _manager.Settings.DockShowRecent + ":" + IconSize + ":" + Magnify + ":" + BottomGap + "|" + string.Join("|", entries.Select(e => e.Pinned?.Id ?? "~" + e.Running!.Key));
         if (signature == _signature)
         {
             for (int i = 0; i < entries.Count; i++) Update(_slots[i], entries[i], active);
@@ -281,9 +303,13 @@ public sealed class DockWindow : Window
         _signature = signature;
         ClosePreview();
         _hovered = null;
+        CloseFan();
+        _lit = null;
         _slots.Clear();
         _icons.Children.Clear();
         _scalers.Clear();
+        _zoomExtra = 0;
+        _glassWidth.ScaleX = _contentWidth.ScaleX = 1;
         Height = IconSize * (1 + Magnify) + 52 + BottomGap;
         if (_hidden)
         {
@@ -293,28 +319,16 @@ public sealed class DockWindow : Window
         }
 
         _icons.Children.Add(StartButton());
-        bool separated = false;
         foreach (var entry in entries)
-        {
-            if (entry.Pinned is null && !separated)
-            {
-                separated = true;
-                _icons.Children.Add(Divider());
-            }
             _icons.Children.Add(ItemView(entry, active));
-        }
-        _icons.Children.Add(Divider());
+        if (_manager.Settings.DockShowRecent) _icons.Children.Add(RecentButton());
+        else _recent.Clear();
+        _icons.Children.Add(DownloadsButton());
         _icons.Children.Add(TrashButton());
 
-        _desiredWidth = (entries.Count + 2) * Slot * 1.2 + 160;
+        _desiredWidth = _icons.Children.Count * Slot * 1.2 + 160;
         Place();
     }
-
-    private FrameworkElement Divider() => new Border
-    {
-        Width = 1, Height = IconSize - 8, Margin = new Thickness(6, 0, 6, 8),
-        VerticalAlignment = VerticalAlignment.Bottom, Background = ThemeService.Tone("#40FFFFFF"),
-    };
 
     /// <summary>İkon ve altındaki noktadan oluşan, fare yaklaşınca büyüyen kutu.</summary>
     private Grid Holder(FrameworkElement art, Border dot, string? tip)
@@ -327,7 +341,7 @@ public sealed class DockWindow : Window
         ToolTipService.SetPlacement(holder, System.Windows.Controls.Primitives.PlacementMode.Top);
         ToolTipService.SetInitialShowDelay(holder, 150);
 
-        var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom };
+        var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 1) };
         holder.PreviewMouseLeftButtonDown += (_, _) => stack.Opacity = .72;
         holder.PreviewMouseLeftButtonUp += (_, _) => stack.Opacity = 1;
         holder.MouseLeave += (_, _) => stack.Opacity = 1;
@@ -335,9 +349,10 @@ public sealed class DockWindow : Window
         stack.Children.Add(dot);
         holder.Children.Add(stack);
 
-        var scale = new ScaleTransform(1, 1);
-        holder.LayoutTransform = scale;
-        _scalers.Add((holder, scale));
+        var slot = new ZoomSlot(holder);
+        holder.RenderTransformOrigin = new Point(.5, 1);
+        holder.RenderTransform = slot.Transform;
+        _scalers.Add(slot);
         return holder;
     }
 
@@ -413,7 +428,7 @@ public sealed class DockWindow : Window
     private FrameworkElement ItemView(Entry entry, IntPtr active)
     {
         var id = entry.Pinned?.Id ?? entry.Running!.Key;
-        var image = ShellIcon.Get(File.Exists(id) ? id : $"shell:AppsFolder\\{id}")
+        var image = entry.Pinned?.Children != null ? null : ShellIcon.Get(File.Exists(id) || Directory.Exists(id) ? id : $"shell:AppsFolder\\{id}")
                     ?? (entry.Running is { ExePath.Length: > 0 } running ? ShellIcon.Get(running.ExePath) : null);
 
         FrameworkElement art = image is null
@@ -426,7 +441,9 @@ public sealed class DockWindow : Window
         art.RenderTransform = new TranslateTransform();
 
         var dot = Dot();
+        if (entry.Pinned?.Children is { } children) art = GroupArt(children);
         var holder = Holder(art, dot, null);
+        if (art is Image icon) Reflect(holder,icon);
         var slot = new DockSlot(entry, holder, art, dot);
         _slots.Add(slot);
         Update(slot, entry, active);
@@ -437,7 +454,10 @@ public sealed class DockWindow : Window
             _hovered = slot;
             _hoverTicks = 0;
         };
-        holder.PreviewMouseLeftButtonDown += (_, e) => _pressed = (slot, e.GetPosition(this));
+        // Basılma hissi: animasyonsuz, anında.
+        holder.PreviewMouseLeftButtonDown += (_, e) => { _pressed = (slot, e.GetPosition(this)); art.Opacity = .65; };
+        holder.PreviewMouseLeftButtonUp += (_, _) => art.Opacity = 1;
+        holder.MouseLeave += (_, _) => art.Opacity = 1;
         holder.MouseLeftButtonUp += (_, _) =>
         {
             _pressed = null;
@@ -461,15 +481,40 @@ public sealed class DockWindow : Window
         bool active = entry.Running?.Windows.Contains(activeWindow) == true;
         bool background = entry.Running is { Windows.Count: 0 };
         if ((background || entry.Running is null) && _hovered == slot) ClosePreview();
-        slot.Dot.Width = active ? 14 : background ? 6 : 5;
+        slot.Dot.Width = active ? IconSize * .72 : background ? 6 : 4;
         slot.Dot.Height = background ? 6 : 4;
+        slot.Dot.Margin = new Thickness(0, background ? 3 : 5, 0, 0);
         slot.Dot.CornerRadius = new CornerRadius(background ? 3 : 2);
         slot.Dot.BorderThickness = new Thickness(background ? 1.3 : 0);
         slot.Dot.BorderBrush = ThemeService.Tone("#B0FFFFFF");
-        if (entry.Running is null) slot.Dot.Background = Brushes.Transparent;
-        else if (background) slot.Dot.Background = Brushes.Transparent;
-        else if (active) slot.Dot.SetResourceReference(Border.BackgroundProperty, "Accent");
-        else slot.Dot.Background = ThemeService.Tone("#B0FFFFFF");
+        if (active && !slot.Lit)
+        {
+            var color = slot.Tint ?? ((SolidColorBrush)FindResource("Accent")).Color;
+            var highlight = Glass.Mix(color,Colors.White,.32);
+            var fill = new LinearGradientBrush(new GradientStopCollection
+            {
+                new(color,0), new(highlight,.5), new(color,1)
+            },0);
+            fill.Freeze();
+            slot.Dot.Background = fill;
+            // Only the tiny indicator gets a glow, never the complete shelf.
+            slot.Dot.Effect = new System.Windows.Media.Effects.DropShadowEffect
+                { Color = color, ShadowDepth = 0, BlurRadius = 8, Opacity = .82 };
+            if (SystemParameters.ClientAreaAnimation)
+            {
+                var scale = new ScaleTransform();
+                slot.Dot.RenderTransformOrigin = new Point(.5,.5);
+                SlideLight(slot,scale);
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(.22,1,TimeSpan.FromMilliseconds(190))
+                    { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop });
+            }
+        }
+        if (!active)
+        {
+            if (slot.Lit) { slot.Dot.Effect = null; slot.Dot.RenderTransform = Transform.Identity; }
+            slot.Dot.Background = entry.Running is null || background ? Brushes.Transparent : ThemeService.Tone("#D8FFFFFF");
+        }
+        slot.Lit = active;
         // Açık uygulamada ad yerine pencere önizlemesi çıkıyor.
         slot.Holder.ToolTip = background ? L.F($"{entry.Name} · Arka planda çalışıyor") : entry.Running is null ? entry.Name : null;
         if (entry.Running is not null && slot.Bouncing)
@@ -484,6 +529,7 @@ public sealed class DockWindow : Window
     private void StartDrag(MouseEventArgs e)
     {
         if (_pressed is not var (slot, start) || e.LeftButton != MouseButtonState.Pressed) return;
+        if (slot.Entry.Running?.Key == PanelWindow.DockKey) return; // Geçici girdi sıralanmaz ve sabitlenmez.
         var moved = e.GetPosition(this) - start;
         if (Math.Abs(moved.X) < 8 && Math.Abs(moved.Y) < 8) return;
 
@@ -497,7 +543,9 @@ public sealed class DockWindow : Window
         }
         finally
         {
+            Highlight(null);
             slot.Holder.Opacity = 1;
+            slot.Art.Opacity = 1;
             _dragging = false;
             Refresh();
         }
@@ -545,9 +593,14 @@ public sealed class DockWindow : Window
         if (_dragging || _hovered is not { Entry.Running: { Windows.Count: > 0 } app } slot || !slot.Holder.IsMouseOver) return;
         if (++_hoverTicks < 4) return;
 
+        ShowPreview(slot, app.Windows);
+    }
+
+    private void ShowPreview(DockSlot slot, IReadOnlyList<IntPtr> windows)
+    {
         var center = slot.Holder.PointToScreen(new Point(slot.Holder.ActualWidth / 2, 0));
         var bottom = PointToScreen(new Point(0, ActualHeight - IconSize * (1 + Magnify) - 24 - BottomGap));
-        var preview = new DockPreview(app.Windows, new System.Drawing.Point((int)center.X, (int)bottom.Y));
+        var preview = new DockPreview(windows, new System.Drawing.Point((int)center.X, (int)bottom.Y));
         preview.Closed += (_, _) =>
         {
             if (_preview == preview) _preview = null;
@@ -568,14 +621,37 @@ public sealed class DockWindow : Window
     /// <summary>Fareye yakın ikonları büyütür; x, ikon dizisinin solundan uzaklık.</summary>
     private void Zoom(double? x)
     {
-        double position = 0;
-        foreach (var (element, scale) in _scalers)
+        double strength = Magnify;
+        if ((x is null || strength == 0) && _zoomExtra == 0) return;
+
+        // Use resting centres: the previous frame's expansion must not feed back into hit testing.
+        double reach = Reach, extra = 0;
+        foreach (var slot in _scalers)
         {
-            // Büyümüş genişlikle konum hesaplanır ki imleç altındaki ikon kaymasın.
-            double width = Slot * scale.ScaleX;
-            position = element.TranslatePoint(new Point(0, 0), _icons).X + width / 2;
-            double factor = x is null ? 0 : Math.Max(0, 1 - Math.Abs(x.Value - position) / Reach);
-            scale.ScaleX = scale.ScaleY = 1 + Magnify * factor * factor * (3 - 2 * factor);
+            double width = slot.Element.ActualWidth;
+            double center = VisualTreeHelper.GetOffset(slot.Element).X + width / 2;
+            double t = x is double px ? Math.Max(0, 1 - Math.Abs(px - center) / reach) : 0;
+            slot.Growth = strength * t * t * (3 - 2 * t);
+            extra += width * slot.Growth;
+        }
+
+        // Expand only the glass, then cancel that scale for its content. All slots
+        // stay bottom-aligned and retain their original measure/arrange bounds.
+        _zoomExtra = extra;
+        double stretch = 1 + extra / Math.Max(1, OnboardingShelf.ActualWidth);
+        if (_glassWidth.ScaleX != stretch)
+        {
+            _glassWidth.ScaleX = stretch;
+            _contentWidth.ScaleX = 1 / stretch;
+        }
+        double offset = -extra / 2;
+        foreach (var slot in _scalers)
+        {
+            double scale = 1 + slot.Growth;
+            double added = slot.Element.ActualWidth * slot.Growth;
+            var matrix = new Matrix(scale, 0, 0, scale, offset + added / 2, 0);
+            if (slot.Transform.Matrix != matrix) slot.Transform.Matrix = matrix;
+            offset += added;
         }
     }
 
@@ -584,11 +660,23 @@ public sealed class DockWindow : Window
     private void Activate(DockSlot slot)
     {
         var entry = slot.Entry;
-        if (entry.Running is { Windows.Count: > 0 } app)
+        if (entry.Pinned?.Children is { } children) { Fan(slot.Holder,children); return; }
+        if (entry.Pinned is { } folder && Path.IsPathFullyQualified(folder.Id) && Directory.Exists(folder.Id))
+        { FolderFan(slot.Holder,folder.Id); return; }
+        // Tarama aralığında kapanmış pencereler elenir.
+        var open = entry.Running?.Windows.Where(IsWindow).ToList();
+        if (open is { Count: > 1 })
         {
-            // Zaten öndeyse küçült, değilse öne getir.
-            if (app.Windows.Contains(_lastActive) && !IsIconic(_lastActive)) WindowArranger.Minimize(_lastActive);
-            else DockPreview.Bring(app.Windows[0]);
+            // Hangisine dönüleceği bilinemez: görev çubuğu gibi küçük görüntülerden seçtirilir.
+            _hovered = slot;
+            ShowPreview(slot, open);
+            return;
+        }
+        if (open is { Count: 1 })
+        {
+            // Yalnızca gerçekten şu an öndeyse küçült. Tıklama Dock'a odak vermez.
+            if (GetForegroundWindow() == open[0] && !IsIconic(open[0])) WindowArranger.Minimize(open[0]);
+            else DockPreview.Bring(open[0]);
             return;
         }
         // Açılana kadar ikon zıplar.
@@ -643,8 +731,23 @@ public sealed class DockWindow : Window
     {
         var menu = Menu(anchor);
         menu.Items.Add(new MenuItem { Header = entry.Name, IsEnabled = false });
+        if (entry.Running is { Key: PanelWindow.DockKey })
+        {
+            // Yalnızca pencere kapanır; uygulamadan çıkma eylemi bu girdide yoktur.
+            Add(menu, L.T("Aç / Öne getir"), () => PanelWindow.Open(_manager));
+            Add(menu, L.T("Ayarları kapat"), PanelWindow.CloseOpen);
+            Open(menu, anchor);
+            return;
+        }
         if (entry.Pinned is { } pinned)
         {
+            if (pinned.Children is { } children)
+                Add(menu,L.T("Grubu dağıt"),()=> Change(items => {
+                    int index = items.IndexOf(pinned);
+                    if (index < 0) return;
+                    items.RemoveAt(index);
+                    items.InsertRange(index,children);
+                }));
             Add(menu, L.T("Dock'tan çıkar"), () => Change(items => items.Remove(pinned)));
             Add(menu, L.T("Sola taşı"), () => Move(pinned, -1));
             Add(menu, L.T("Sağa taşı"), () => Move(pinned, 1));
@@ -738,7 +841,13 @@ public sealed class DockWindow : Window
     {
         if (e.Data.GetData(ReorderFormat) is DockSlot slot)
         {
-            Reorder(slot, e);
+            Highlight(null);
+            if (GroupTarget(slot,e)?.Entry.Pinned is { } target && slot.Entry.Pinned is { } source)
+            {
+                _dragging = false;
+                Change(items => StartPanel.DropOn(items, source.Id, target.Id, true, "group:" + Guid.NewGuid().ToString("N")));
+            }
+            else Reorder(slot, e);
             return;
         }
         if (e.Data.GetData(DataFormats.FileDrop) is not string[] files) return;
@@ -753,6 +862,13 @@ public sealed class DockWindow : Window
 
     private void Tick()
     {
+        if (_manager.Cinema)
+        {
+            if (IsVisible) { ClosePreview(); CloseFan(); Hide(); }
+            return;
+        }
+        // Decide visibility once. Showing a hidden shelf before the check recreated
+        // its render surface on every tick during full-screen video and games.
         bool fullscreen = FullscreenDetector.IsFullscreenAppActive(monitorDeviceName: DisplayLayout.Resolve(_manager.Settings.DockMonitor).DeviceName);
         var visibility = fullscreen ? Visibility.Hidden : Visibility.Visible;
         if (Visibility != visibility) Visibility = visibility;
@@ -765,22 +881,34 @@ public sealed class DockWindow : Window
         }
 
         Place();
-        TickPreview();
+        if (_fan == null) TickPreview();
         var active = GetForegroundWindow();
         GetWindowThreadProcessId(active, out var processId);
-        if (processId != Environment.ProcessId) _lastActive = active;
+        bool switched = processId != Environment.ProcessId && active != _lastActive;
+        if (switched)
+        {
+            _lastActive = active;
+            RememberActive();
+            foreach (var slot in _slots) Update(slot,slot.Entry,active);
+        }
 
-        if (_ticks++ % 8 == 0 && !_scanning) Scan();
+        if (_ticks % 8 == 0) UpdateDownloads();
+        // Tarama tüm süreçleri gezer: pencere değişince hemen, yoksa ~3 saniyede bir.
+        if (_ticks++ % 24 == 0 || switched)
+        {
+            if (!_scanning) Scan();
+            _otherCovered = _manager.Settings.DockAutoHide && _running.Any(app => app.Windows.Any(h => h != _lastActive && IsCovered(h)));
+        }
         _edge.IsEnabled = _hidden && DockBehavior.ShowDelay(_manager.Settings) == 0;
 
         bool menuOpen = _icons.Children.OfType<FrameworkElement>().Any(c => c.ContextMenu?.IsOpen == true);
-        if (!_manager.Settings.DockAutoHide || _peek || menuOpen || _dragging || _preview is not null)
+        if (!_manager.Settings.DockAutoHide && !FocusMode.Active || _peek || _fan != null || menuOpen || _dragging || _preview is not null)
         {
             _visibilityDelay.Reset();
             SetHidden(false);
         }
         else
-            SetHidden(_visibilityDelay.Update(_hidden, !IsMouseNear() && IsCovered(_lastActive),
+            SetHidden(_visibilityDelay.Update(_hidden, !IsMouseNear() && (FocusMode.Active || _otherCovered || IsCovered(_lastActive)),
                 Stopwatch.GetElapsedTime(_startedAt), DockBehavior.ShowDelay(_manager.Settings), DockBehavior.HideDelay(_manager.Settings)));
     }
 
@@ -805,16 +933,20 @@ public sealed class DockWindow : Window
     {
         var cursor = Forms.Cursor.Position;
         var point = PointFromScreen(new Point(cursor.X, cursor.Y));
-        double half = (_icons.ActualWidth + 40) / 2, center = ActualWidth / 2;
+        double half = (_icons.ActualWidth + _zoomExtra + 40) / 2, center = ActualWidth / 2;
         // Gizliyken yalnızca en alt kenar çağırır; görünürken Dock'un üstünde kalmak yeter.
         double top = _hidden ? ActualHeight - 4 : ActualHeight - ShelfHeight;
         return Math.Abs(point.X - center) <= half && point.Y >= top && point.Y <= ActualHeight;
     }
 
     /// <summary>Kullanılan pencere Dock'un yerini kaplıyor mu?</summary>
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr window,int attribute,out int value,int size);
+
     private bool IsCovered(IntPtr window)
     {
         if (window == IntPtr.Zero || !IsWindowVisible(window) || IsIconic(window)) return false;
+        if (DwmGetWindowAttribute(window,14,out int cloaked,sizeof(int)) == 0 && cloaked != 0) return false;
         var name = new System.Text.StringBuilder(64);
         GetClassName(window, name, name.Capacity);
         if (name.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd") return false;
@@ -822,7 +954,7 @@ public sealed class DockWindow : Window
 
         var bounds = DisplayLayout.Bounds(this);
         var dpi = VisualTreeHelper.GetDpi(this);
-        double half = (_icons.ActualWidth + 20) * dpi.DpiScaleX / 2;
+        double half = (_icons.ActualWidth + _zoomExtra + 20) * dpi.DpiScaleX / 2;
         double center = bounds.Left + bounds.Width / 2.0, top = bounds.Bottom - (IconSize + 22 + BottomGap) * dpi.DpiScaleY;
         return rect.Bottom > top && rect.Top < bounds.Bottom && rect.Left < center + half && rect.Right > center - half;
     }
@@ -865,6 +997,7 @@ public sealed class DockWindow : Window
     [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out Rect32 rect);

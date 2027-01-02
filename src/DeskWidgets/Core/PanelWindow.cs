@@ -10,7 +10,21 @@ namespace DeskWidgets.Core;
 public sealed partial class PanelWindow : Window
 {
     private static readonly string[] Tabs = { "Widget'lar", "Görünüm", "Düzenler", "Genel", "Kısayollar" };
+    private static readonly string[] TabGlyphs = { "\uF0E2", "\uE790", "\uE81E", "\uE713", "\uE765" };
     private static PanelWindow? _open;
+
+    /// <summary>Dock'un ayarlar penceresi için gösterdiği geçici girdinin kimliği.</summary>
+    internal const string DockKey = "deskwidgets.settings";
+
+    /// <summary>Ayarlar penceresi açıldı ya da kapandı.</summary>
+    internal static event Action? PresenceChanged;
+
+    /// <summary>Yalnızca ana ayarlar penceresi açıkken (küçültülmüş de olsa) dolu.</summary>
+    internal static Docking.RunningApp? DockApp => _open is { IsVisible: true } window
+        ? new(DockKey, Environment.ProcessPath ?? "", L.T("DeskWidgets ayarları"), new[] { new System.Windows.Interop.WindowInteropHelper(window).Handle })
+        : null;
+
+    internal static void CloseOpen() => _open?.Close();
 
     private readonly WidgetManager _manager;
     private readonly AppSettings? _appearancePreview;
@@ -27,6 +41,7 @@ public sealed partial class PanelWindow : Window
         {
             _open = new PanelWindow(manager);
             _open.Show();
+            PresenceChanged?.Invoke();
         }
         if (tab is not null) _open.SelectTab(tab);
         if (_open.WindowState == WindowState.Minimized) _open.WindowState = WindowState.Normal;
@@ -61,8 +76,6 @@ public sealed partial class PanelWindow : Window
         Height = 560;
         ResizeMode = ResizeMode.CanMinimize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Background = ThemeService.Tone("#FF17171C");
-        Foreground = ThemeService.Ink;
         FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI");
 
         var root = new DockPanel();
@@ -79,7 +92,9 @@ public sealed partial class PanelWindow : Window
         Closed += (_, _) =>
         {
             _manager.Changed -= Build;
-            if (_open == this) _open = null;
+            if (_open != this) return;
+            _open = null;
+            PresenceChanged?.Invoke();
         };
     }
 
@@ -94,9 +109,22 @@ public sealed partial class PanelWindow : Window
     private void Build()
     {
         _closeColorEditor = null;
+        // Açık temada metinler koyu olur; zemin de onunla birlikte açılır.
+        Background = ThemeService.Brush(ThemeService.Light ? "#FFF3F3F6" : "#FF17171C");
+        Foreground = ThemeService.Ink;
+        DarkChrome.Apply(this); // Tema pencere açıkken değişirse başlık çubuğu da değişsin.
         _tabBar.Children.Clear();
         foreach (var tab in _appearancePreview is null ? Tabs : new[] { "Görünüm" })
-            _tabBar.Children.Add(Button(L.T(tab), () => SelectTab(tab), tab == _tab));
+        {
+            var glyph = new TextBlock { Text = TabGlyphs[Array.IndexOf(Tabs, tab)], FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 14, Margin = new Thickness(0, 1, 7, 0), VerticalAlignment = VerticalAlignment.Center };
+            var label = new TextBlock { Text = L.T(tab), VerticalAlignment = VerticalAlignment.Center };
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Children = { glyph, label } };
+            var button = Button(content, () => SelectTab(tab), tab == _tab);
+            button.Style = (Style)FindResource("PanelTab");
+            System.Windows.Automation.AutomationProperties.SetName(button, L.T(tab));
+            button.Uid = tab;
+            _tabBar.Children.Add(button);
+        }
 
         _body.Children.Clear();
         _appearanceTargets.Clear();
@@ -126,6 +154,7 @@ public sealed partial class PanelWindow : Window
             DockPanel.SetDock(toggle, Dock.Right);
             row.Children.Add(toggle);
 
+            bool on = _manager.Has(type);
             var icon = new TextBlock
             {
                 Text = descriptor.Icon,
@@ -142,7 +171,10 @@ public sealed partial class PanelWindow : Window
             texts.Children.Add(Text(descriptor.Description, 11, faded: true));
             row.Children.Add(texts);
 
-            grid.Children.Add(Card(row, new Thickness(0, 0, 8, 8), minHeight: 68));
+            var card = Card(row, new Thickness(0, 0, 8, 8), minHeight: 68);
+            // Açık widget'lar vurgu renkli çerçeveyle bir bakışta ayrılır.
+            if (on) card.SetResourceReference(Border.BorderBrushProperty, "Accent");
+            grid.Children.Add(card);
         }
         _body.Children.Add(grid);
         _body.Children.Add(Wrap(Button(L.T("Tümünü otomatik hizala"), _manager.Arrange)));
@@ -168,6 +200,7 @@ public sealed partial class PanelWindow : Window
                 Margin = new Thickness(0, 10, 8, 3), Opacity = _previewOpacity,
                 LayoutTransform = new ScaleTransform(settings.Scale, settings.Scale) });
         }
+        if (_appearancePreview is null) BuildSurfaceOptions(settings);
         AppearanceHeading("Vurgu rengi");
         AddColorRow(ThemeService.Accents, settings.Accent, hex => ApplyAppearance(accent: hex), ColorTarget.Accent);
 
@@ -215,11 +248,60 @@ public sealed partial class PanelWindow : Window
         _body.Children.Add(Wrap(Button(L.T("Görünümü varsayılana döndür"), () =>
         {
             var defaults = new AppSettings();
-            _manager.SetTheme(defaults.Accent, defaults.CardColor, defaults.BarColor, defaults.CardRadius, defaults.FontName);
+            _manager.SetTheme(defaults.Accent, defaults.CardColor, defaults.BarColor, defaults.CardRadius, defaults.FontName,
+                defaults.ThemeStyle, defaults.ThemeTone, defaults.WallpaperPalette, defaults.CursorLight);
         })));
     }
 
     private double _previewOpacity = 1;
+
+    private void BuildSurfaceOptions(AppSettings settings)
+    {
+        AppearanceHeading("Görünüm stili");
+        _body.Children.Add(Wrap(new[] { (L.T("Cam"), "glass"), ("Crystal × Obsidian", "crystal-obsidian"), ("Crystal", "crystal"), ("Obsidian", "obsidian"), ("Frost", "frost"), ("Minimal", "minimal"), (L.T("Dinamik"), "dynamic") }
+            .Select(s => (UIElement)Button(s.Item1, () => _manager.SetTheme(style: s.Item2), settings.ThemeStyle == s.Item2)).ToArray()));
+
+        AppearanceHeading("Cam tonu");
+        _body.Children.Add(Wrap(new[] { (L.T("Kart rengine göre"), ""), (L.T("Koyu"), "dark"), (L.T("Açık", "Theme"), "light"), (L.T("Saydam"), "clear") }
+            .Select(t => (UIElement)Button(t.Item1, () => _manager.SetTheme(tone: t.Item2), settings.ThemeTone == t.Item2)).ToArray()));
+
+        AppearanceHeading("Uyarlanan renk ve ışık");
+        _body.Children.Add(Wrap(
+            Button(L.T("Duvar kâğıdından renk al"), () => _manager.SetTheme(palette: !settings.WallpaperPalette), settings.WallpaperPalette),
+            Button(L.T("İmleç ışığı"), () => _manager.SetTheme(cursorLight: !settings.CursorLight), settings.CursorLight)));
+        AppearanceHeading("Cam ayarı");
+        var shown = ThemeService.Brush(ThemeService.CardHex).Color.A * 100 / 255;
+        GlassSlider(L.T("Opaklık"), 35, 100, settings.GlassOpacity > 0 ? settings.GlassOpacity : shown, value => settings.GlassOpacity = value);
+        GlassSlider(L.T("Parlaklık"), 0, 200, settings.GlassShine, value => settings.GlassShine = value);
+        _body.Children.Add(Wrap(Button(L.T("Temanın değerine dön"), () =>
+        {
+            settings.GlassOpacity = 0;
+            settings.GlassShine = 100;
+            _manager.SetTheme();
+        })));
+        _body.Children.Add(Text(L.T("Seçtiğin renkler silinmez. Bir vurgu ya da kart rengine tıklayınca otomatik renk kapanır. Minimal stilde ve Windows animasyonları kapalıyken imleç ışığı görünmez."), 12, faded: true));
+    }
+
+    /// <summary>Sürüklerken görünüm anında değişir; ayar fare ya da tuş bırakılınca kaydedilir.</summary>
+    private void GlassSlider(string label, int minimum, int maximum, int value, Action<int> set)
+    {
+        var number = new TextBlock { Text = $"%{value}", Width = 44, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        var slider = new Slider { Minimum = minimum, Maximum = maximum, Value = value, Width = 260, VerticalAlignment = VerticalAlignment.Center,
+            IsMoveToPointEnabled = true, SmallChange = 5, Style = (Style)Application.Current.FindResource("FlatSlider") };
+        slider.ValueChanged += (_, e) =>
+        {
+            set((int)Math.Round(e.NewValue));
+            number.Text = $"%{(int)Math.Round(e.NewValue)}";
+            ThemeService.Apply(_manager.Settings);
+        };
+        slider.PreviewMouseLeftButtonUp += (_, _) => _manager.Save();
+        slider.KeyUp += (_, _) => _manager.Save();
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 4) };
+        row.Children.Add(new TextBlock { Text = label, Width = 90, VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(slider);
+        row.Children.Add(number);
+        _body.Children.Add(row);
+    }
 
     private void AppearanceHeading(string name)
     {
@@ -328,6 +410,9 @@ public sealed partial class PanelWindow : Window
             OnboardingService.TryClose();
             _manager.Restart();
         })));
+        _body.Children.Add(Option(L.T("Düşük bellekli arayüz"),
+            L.T("Arayüzü işlemciyle çizer. RAM kullanımı düşebilir, işlemci yükü artabilir. Yeniden başlatınca uygulanır."),
+            _manager.Settings.LowMemoryUi, on=>{ _manager.Settings.LowMemoryUi=on; _manager.Save(); }));
         _body.Children.Add(Heading(L.T("Ayar yedekleri")));
         _body.Children.Add(Text(L.T("Dock, widget, görünüm ve kısayollarını dışa aktar; otomatik yedeklerden geri yükle. Kişisel içerikleri sen seçersin."), 12, faded: true));
         _body.Children.Add(Wrap(Button(L.T("Yedekleme ve geri yükleme"), () => new SettingsBackupWindow(_manager) { Owner = this }.ShowDialog())));
@@ -337,9 +422,8 @@ public sealed partial class PanelWindow : Window
         {
             AddMonitorChoice(L.T("Üst çubuğun ekranı"), _manager.Settings.TopBarMonitor, value => _manager.SetMonitor(value, dock: false));
             _body.Children.Add(Heading(L.T("Üst çubukta göster")));
-            foreach (var (key, name, description) in TopBarWindow.Items)
-                _body.Children.Add(Option(name, description, !_manager.Settings.HiddenBarItems.Contains(key),
-                    on => _manager.SetBarItem(key, on)));
+            ActivityEditor();
+            BarEditor();
             _body.Children.Add(Heading(L.T("Davranış")));
         }
         _body.Children.Add(Option(L.T("Dock"), L.T("Altta uygulama simgeleri. Sağ tık: sabitle, çıkar, taşı. Dosya sürükleyip bırakabilirsin."),
@@ -372,6 +456,9 @@ public sealed partial class PanelWindow : Window
         _body.Children.Add(Option(L.T("Windows ile başlat"), L.T("Bilgisayar açılınca DeskWidgets de açılır."),
             StartupHelper.IsEnabled, StartupHelper.SetEnabled));
 
+        _body.Children.Add(Option(L.T("Gezgin'in \"Gönder\" menüsünde telefon"), L.T("Dosyaya sağ tık → Gönder → DeskWidgets QR. Birden çok dosya tek ZIP olur."),
+            DeskWidgets.Tools.PhoneShare.InExplorerMenu, DeskWidgets.Tools.PhoneShare.SetExplorerMenu));
+
         var settings = _manager.Settings;
         _body.Children.Add(Option(L.T("Space ile önizleme"), L.T("Gezgin'de ya da masaüstünde dosya seçiliyken Space içine bakar."),
             settings.SpacePreview, on => { settings.SpacePreview = on; _manager.Save(); }));
@@ -394,6 +481,11 @@ public sealed partial class PanelWindow : Window
             settings.WaterReminder, on => { settings.WaterReminder = on; _manager.Save(); }));
         _body.Children.Add(Option(L.T("Pil uyarısı"), L.T("Pil %20'nin altına inince bildir."),
             settings.BatteryWarning, on => { settings.BatteryWarning = on; _manager.Save(); }));
+        _body.Children.Add(Option(L.T("Aygıt pili uyarıları"), L.T("Bağlı cihazların pilini beş dakikada bir kontrol et."),
+            settings.PeripheralAlerts, on=>{settings.PeripheralAlerts=on; _manager.Save();}));
+        _body.Children.Add(Option(L.T("Kulaklık ayrıntıları"), L.T("Bağlı Galaxy Buds ve AirPods için ek pil bilgisi ara."),
+            settings.EarbudScan, on=>{settings.EarbudScan=on; _manager.Save();}));
+        _body.Children.Add(Wrap(Button(L.T("Cihazlar ve pil"),()=>OpenBatteries())));
 
         _body.Children.Add(Heading(L.T("Kısayollar ve ipuçları")));
         _body.Children.Add(Text(L.T("Sağ tık  ·  widget'a özel ayarlar\n") +
@@ -467,7 +559,9 @@ public sealed partial class PanelWindow : Window
     private static Border Card(UIElement child, Thickness margin, double minHeight = 0) => new()
     {
         Background = ThemeService.Tone("#12FFFFFF"),
-        CornerRadius = new CornerRadius(12),
+        BorderBrush = ThemeService.Tone("#14FFFFFF"),
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(14),
         Padding = new Thickness(12, 10, 12, 10),
         Margin = margin,
         MinHeight = minHeight,
@@ -485,7 +579,7 @@ public sealed partial class PanelWindow : Window
     };
 
     private static TextBlock Heading(string text) =>
-        new() { Text = Localization.T(text), FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 8) };
+        new() { Text = Localization.T(text), FontSize = 14.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(2, 16, 0, 8) };
 
     private static TextBlock Text(string text, double size, bool faded = false) =>
         new() { Text = Localization.T(text), FontSize = size, Opacity = faded ? 0.65 : 1, TextWrapping = TextWrapping.Wrap };

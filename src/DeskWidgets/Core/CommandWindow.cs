@@ -96,6 +96,8 @@ public sealed class CommandWindow : Window
         _input.TextChanged += (_, _) => Update();
         PreviewKeyDown += OnKey;
         if (!practice) Deactivated += (_, _) => Dismiss();
+        // Alt+F4 ile kapanırken de odak kaybı gelir; ikinci Close() uygulamayı düşürür.
+        Closing += (_, _) => _closing = true;
         Closed += (_, _) =>
         {
             _closing = true;
@@ -180,6 +182,12 @@ public sealed class CommandWindow : Window
                 var menu = new ContextMenu(); var alias = new MenuItem { Header = L.T("Takma ad / birlikte açma komutu oluştur…") };
                 alias.Click += (_, _) => { Dismiss(); _engine.OpenLibrary(new CommandLink(command.Title, target)); };
                 menu.Items.Add(alias); item.ContextMenu = menu;
+                if (File.Exists(target) || Directory.Exists(target))
+                {
+                    var phone = new MenuItem { Header = L.T("Telefona gönder (QR)") };
+                    phone.Click += (_, _) => { Dismiss(); PhoneShare.ShowFor(target); };
+                    menu.Items.Add(phone);
+                }
             }
             _list.Children.Add(item);
         }

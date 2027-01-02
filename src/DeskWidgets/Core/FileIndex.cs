@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace DeskWidgets.Core;
@@ -48,15 +50,37 @@ public static class FileIndex
     };
 
     private static Task<IReadOnlyList<FileEntry>>? _load;
+    private static Task<Catalog>? _preload;
     private static DateTime _loadedAt;
+
+    // Only the UI dispatcher starts scans. Keep the startup scan packed until
+    // a search surface opens. Never publish a partially inflated catalog.
+    internal static Task Preload()
+    {
+        if (_load != null) return _load;
+        if (_preload != null) return _preload;
+        _loadedAt = DateTime.UtcNow;
+        return _preload = Task.Run(() => Scan(true));
+    }
 
     /// <summary>Dizin hazırsa verir; eskimişse arka planda yeniler (arayüzü bekletmez).</summary>
     public static Task<IReadOnlyList<FileEntry>> GetAsync()
     {
+        if (_preload is { } pending)
+        {
+            _preload = null;
+            if (!pending.IsCompleted || DateTime.UtcNow - _loadedAt <= MaxAge)
+                return _load = Task.Run<IReadOnlyList<FileEntry>>(async () =>
+                {
+                    var catalog = await pending.ConfigureAwait(false);
+                    catalog.Expand();
+                    return catalog;
+                });
+        }
         if (_load is null || (_load.IsCompleted && DateTime.UtcNow - _loadedAt > MaxAge))
         {
             _loadedAt = DateTime.UtcNow;
-            _load = Task.Run(Scan);
+            _load = Task.Run<IReadOnlyList<FileEntry>>(() => Scan(false));
         }
         return _load;
     }
@@ -64,9 +88,9 @@ public static class FileIndex
     /// <summary>Tarama bitmişse sonuçlar; bitmediyse boş (komut kutusu beklemesin).</summary>
     public static IReadOnlyList<FileEntry> Ready => _load is { IsCompletedSuccessfully: true } done ? done.Result : Array.Empty<FileEntry>();
 
-    private static IReadOnlyList<FileEntry> Scan()
+    private static Catalog Scan(bool pack)
     {
-        var entries = new Catalog();
+        var entries = new Catalog(pack);
         var roots = new[]
         {
             Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.MyPictures,
@@ -85,18 +109,67 @@ public static class FileIndex
                 Logger.Error($"Klasör taranamadı: {root}", ex);
             }
         }
+        entries.Finish();
         return entries;
     }
 
     // Store names in contiguous blocks. Only search hits need public FileEntry objects.
     internal sealed class Catalog : IReadOnlyList<FileEntry>
     {
-        private readonly record struct Row(int Offset, int Length, int FoldLength, int Folder, DateTime Modified);
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, Pack = 4)]
+        private readonly record struct Row(int Offset, ushort Length, short FoldLength, int Folder, DateTime Modified);
+        private const short CaseMask = -2;
         private const int Block = 2048;
         private const int Page = 32768;
         private readonly List<Row[]> _rows = new();
-        private readonly List<char[]> _names = new();
+        private readonly List<byte[]> _names = new();
         private readonly List<string> _roots = new();
+        private readonly List<byte[]> _packedRows = new();
+        private readonly List<byte[]> _packedNames = new();
+        private bool _packing;
+        internal Catalog(bool pack = false) => _packing = pack;
+
+        // Reuse one scratch block per stream while walking the directory tree.
+        private static byte[] Pack(Span<byte> source)
+        {
+            Span<byte> buffer = stackalloc byte[BrotliEncoder.GetMaxCompressedLength(source.Length)];
+            if (!BrotliEncoder.TryCompress(source, buffer, out int size, 1, 16))
+                throw new InvalidOperationException("Index compression failed");
+            return buffer[..size].ToArray();
+        }
+
+        internal void Finish()
+        {
+            if (!_packing || Count == 0) return;
+            _packedRows.Add(Pack(MemoryMarshal.AsBytes(_rows[0].AsSpan())));
+            _packedNames.Add(Pack(_names[0]));
+            _rows.Clear();
+            _names.Clear();
+        }
+
+        internal void Expand()
+        {
+            static void Decode(byte[] block, Span<byte> destination)
+            {
+                if (!BrotliDecoder.TryDecompress(block, destination, out int size) || size != destination.Length)
+                    throw new InvalidDataException("Invalid index block");
+            }
+            foreach (var block in _packedRows)
+            {
+                var rows = new Row[Block];
+                Decode(block, MemoryMarshal.AsBytes(rows.AsSpan()));
+                _rows.Add(rows);
+            }
+            foreach (var block in _packedNames)
+            {
+                var page = new byte[Page];
+                Decode(block, page);
+                _names.Add(page);
+            }
+            _packedRows.Clear();
+            _packedNames.Clear();
+            _packing = false;
+        }
         private int _next;
         public int Count { get; private set; }
 
@@ -121,17 +194,41 @@ public static class FileIndex
         private void Append(int folder, ReadOnlySpan<char> name, ReadOnlySpan<char> folded, bool directory, DateTime modified)
         {
             bool same = name.SequenceEqual(folded);
-            int length = name.Length + (same ? 0 : folded.Length);
+            int original = Encoding.UTF8.GetByteCount(name);
+            // Search the lower-case bytes directly. Mixed-case ASCII needs just
+            // one extra bit per character to reconstruct the exact original path.
+            bool masked = !same && original == name.Length && original <= 256 && folded.Length == original;
+            int normalized = same ? 0 : masked ? (original + 7) / 8 : Encoding.UTF8.GetByteCount(folded);
+            int length = original + normalized;
             if (_names.Count == 0 || _next + length > Page)
             {
-                _names.Add(new char[Page]);
+                if (_packing && _names.Count != 0)
+                {
+                    _packedNames.Add(Pack(_names[0]));
+                    Array.Clear(_names[0]);
+                }
+                else _names.Add(new byte[Page]);
                 _next = 0;
             }
-            name.CopyTo(_names[^1].AsSpan(_next));
-            if (!same) folded.CopyTo(_names[^1].AsSpan(_next + name.Length));
-            if (Count % Block == 0) _rows.Add(new Row[Block]);
-            _rows[^1][Count % Block] = new Row((_names.Count - 1) * Page + _next, name.Length,
-                same ? -1 : folded.Length, directory ? ~folder : folder, modified);
+            var target = _names[^1].AsSpan(_next, length);
+            Encoding.UTF8.GetBytes(masked ? folded : name, target);
+            if (masked)
+            {
+                for (int i = 0; i < original; i++)
+                    if (folded[i] != name[i]) target[original + i / 8] |= (byte)(1 << (i % 8));
+            }
+            else if (!same) Encoding.UTF8.GetBytes(folded, target[original..]);
+            if (Count % Block == 0)
+            {
+                if (_packing && _rows.Count != 0)
+                {
+                    _packedRows.Add(Pack(MemoryMarshal.AsBytes(_rows[0].AsSpan())));
+                    Array.Clear(_rows[0]);
+                }
+                else _rows.Add(new Row[Block]);
+            }
+            _rows[^1][Count % Block] = new Row((_packedNames.Count + _names.Count - 1) * Page + _next, checked((ushort)original),
+                checked((short)(same ? -1 : masked ? CaseMask : normalized)), directory ? ~folder : folder, modified);
             _next += length;
             Count++;
         }
@@ -143,7 +240,20 @@ public static class FileIndex
         {
             if (folder >= MaxEntries) return _roots[folder - MaxEntries];
             ref readonly var row = ref At(folder);
-            return Path.Join(ParentPath(~row.Folder), _names[row.Offset / Page].AsSpan(row.Offset % Page, row.Length));
+            return Path.Join(ParentPath(~row.Folder), Original(row));
+        }
+
+        private string Original(in Row row)
+        {
+            var page = _names[row.Offset / Page];
+            int offset = row.Offset % Page;
+            if (row.FoldLength != CaseMask) return Encoding.UTF8.GetString(page, offset, row.Length);
+            return string.Create(row.Length, (page, offset), static (chars, state) =>
+            {
+                var bytes = state.page.AsSpan(state.offset);
+                for (int i = 0; i < chars.Length; i++)
+                    chars[i] = (char)(bytes[i] - (((bytes[chars.Length + i / 8] >> (i % 8)) & 1) << 5));
+            });
         }
 
         public FileEntry this[int index]
@@ -152,7 +262,7 @@ public static class FileIndex
             {
                 if ((uint)index >= Count) throw new ArgumentOutOfRangeException(nameof(index));
                 ref readonly var item = ref At(index);
-                var name = new string(_names[item.Offset / Page], item.Offset % Page, item.Length);
+                var name = Original(item);
                 return FileEntry.In(ParentPath(item.Folder < 0 ? ~item.Folder : item.Folder), name, item.Folder < 0, item.Modified);
             }
         }
@@ -167,16 +277,18 @@ public static class FileIndex
         {
             // Same stable ordering as Search, without sorting or allocating every match.
             var best = new List<(int Index, int Rank, DateTime Modified)>(take);
+            var encoded = words.Select(Encoding.UTF8.GetBytes).ToArray();
             for (int i = 0; i < Count; i++)
             {
                 ref readonly var item = ref At(i);
-                ReadOnlySpan<char> name = _names[item.Offset / Page].AsSpan(item.Offset % Page +
+                ReadOnlySpan<byte> name = _names[item.Offset / Page].AsSpan(item.Offset % Page +
                     (item.FoldLength < 0 ? 0 : item.Length), item.FoldLength < 0 ? item.Length : item.FoldLength);
                 bool match = true;
-                foreach (var word in words)
-                    if (!name.Contains(word, StringComparison.Ordinal)) { match = false; break; }
+                foreach (var word in encoded)
+                    if (name.IndexOf(word) < 0) { match = false; break; }
                 if (!match) continue;
-                int rank = (name.StartsWith(words[0], StringComparison.Ordinal) ? 0 : 2) + (name.Length > 40 ? 1 : 0);
+                int rank = (name.StartsWith(encoded[0]) ? 0 : 2) +
+                    (name.Length > 40 && Encoding.UTF8.GetCharCount(name) > 40 ? 1 : 0);
                 int pos = best.Count;
                 while (pos > 0)
                 {

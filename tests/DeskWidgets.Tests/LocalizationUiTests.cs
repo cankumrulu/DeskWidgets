@@ -34,11 +34,13 @@ internal static class LocalizationUiTests
         var preview = new Window { Content = widgets, Width = 400, SizeToContent = SizeToContent.Height };
         var tour = new OnboardingTooltip(() => { }, () => { }, () => { }, () => { });
         void Check(bool ok, string message) { if (!ok) throw new Exception(message); Console.WriteLine("PASS: " + message); }
-        void Click(string label) => Descendants(panel).OfType<Button>().Single(button => Equals(button.Content, label)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        // Sekme düğmeleri simge ve yazı taşır; adları otomasyon adındadır.
+        bool Named(Button button, string label) => Equals(button.Content, label) || System.Windows.Automation.AutomationProperties.GetName(button) == label;
+        void Click(string label) => Descendants(panel).OfType<Button>().Single(button => Named(button, label)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         try
         {
             panel.Show(); preview.Show(); Pump();
-            Check(Descendants(panel).OfType<Button>().Any(b => Equals(b.Content, L.T("Genel"))), language + ": settings navigation translated");
+            Check(Descendants(panel).OfType<Button>().Any(b => Named(b, L.T("Genel"))), language + ": settings navigation translated");
             Click(L.T("Genel")); Pump();
             Check(Descendants(panel).OfType<TextBlock>().Any(t => t.Text == L.T("Ayar yedekleri")), language + ": General content translated");
             Check(Descendants(preview).OfType<TextBlock>().Any(t => t.Text == L.T("Not")), language + ": embedded XAML widget text translated");
@@ -59,8 +61,24 @@ internal static class LocalizationUiTests
                 Directory.CreateDirectory(output); Save(panel, Path.Combine(output, "general-" + language + ".png"));
                 Click(L.T("Görünüm")); Pump(); Save(panel, Path.Combine(output, "appearance-" + language + ".png"));
                 Check(Descendants(panel).OfType<TextBlock>().Any(t => t.Text == L.T("Vurgu rengi")), language + ": appearance controls translated");
-                ThemeService.Apply(new AppSettings { CardColor = "#FFF7F7F7" }); Pump(); Save(panel, Path.Combine(output, "appearance-light-" + language + ".png"));
-                ThemeService.Apply(settings); Click(L.T("Genel")); Pump();
+                ThemeService.Apply(new AppSettings { CardColor = "#FFF7F7F7" }); Click(L.T("Görünüm")); Pump(); Save(panel, Path.Combine(output, "appearance-light-" + language + ".png"));
+                ThemeService.Apply(settings);
+                Click(L.T("Widget'lar")); Pump(); Save(panel, Path.Combine(output, "widgets-" + language + ".png"));
+                Click(L.T("Düzenler")); Pump(); Save(panel, Path.Combine(output, "profiles-" + language + ".png"));
+                Click(L.T("Kısayollar")); Pump(); Save(panel, Path.Combine(output, "shortcuts-" + language + ".png"));
+                Click(L.T("Genel")); Pump();
+                // Dock girdisi yalnızca PanelWindow.Open ile açılan ana pencere için vardır.
+                Check(PanelWindow.DockApp is null, language + ": no Dock entry for other windows");
+                int changes = 0; Action count = () => changes++;
+                PanelWindow.PresenceChanged += count;
+                PanelWindow.Open(manager); Pump();
+                var entry = PanelWindow.DockApp;
+                Check(entry is { Key: PanelWindow.DockKey, Windows.Count: 1 } && entry.Windows[0] != IntPtr.Zero, language + ": open settings has one Dock entry");
+                PanelWindow.Open(manager); Pump();
+                Check(changes == 1, language + ": reopening keeps a single entry");
+                PanelWindow.CloseOpen(); Pump();
+                Check(PanelWindow.DockApp is null && changes == 2, language + ": closing settings removes the Dock entry");
+                PanelWindow.PresenceChanged -= count;
             }
             string next = language == "en" ? "tr" : "en";
             Click(next == "en" ? "English" : "Türkçe");

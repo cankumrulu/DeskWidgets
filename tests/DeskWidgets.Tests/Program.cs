@@ -5,6 +5,49 @@ using DeskWidgets.Core;
 using DeskWidgets.Tools;
 
 int failed = 0;
+if (args.Contains("--window-live"))
+{
+    System.Windows.Forms.Application.SetHighDpiMode(System.Windows.Forms.HighDpiMode.PerMonitorV2);
+    return WindowArrangerTests.Live();
+}
+if (args.Contains("--peripheral-ui"))
+{
+    PeripheralWindowTest.Run();
+    return 0;
+}
+if (args.Contains("--peripheral-check"))
+{
+    foreach (var d in await DeviceBattery.ReadAsync()) Console.WriteLine($"{d.Source} {d.Name} {d.Label}");
+    var report=await HidBattery.Diagnostics();
+    Console.WriteLine($"HID: {report.Split(Environment.NewLine).Length}");
+    Console.WriteLine(string.Join(Environment.NewLine,report.Split(Environment.NewLine).Where(line=>line.Contains("1532"))));
+    if (report.Contains('#') || report.Contains((char)92)) throw new Exception("Device path exposed");
+    return 0;
+}
+if (args.Contains("--component-memory"))
+{
+    ComponentMemory.Run();
+    return 0;
+}
+if (args.Contains("--sensor-memory"))
+{
+    var exe = Path.GetFullPath(args[Array.IndexOf(args, "--sensor-memory") + 1]);
+    using var host = new DeskWidgets.Widgets.SystemMonitor.GpuSensorHost(exe);
+    int? SensorId() => (typeof(DeskWidgets.Widgets.SystemMonitor.GpuSensorHost)
+        .GetField("_child", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+        .GetValue(host) as System.Diagnostics.Process)?.Id;
+    var initial = host.Read() ?? throw new Exception("No NVIDIA sensor");
+    using var sensor = System.Diagnostics.Process.GetProcessById(SensorId()!.Value);
+    host.ReleaseIdle();
+    if (sensor.HasExited) throw new Exception("Released active sensor");
+    await Task.Delay(15500);
+    host.ReleaseIdle();
+    if (!sensor.WaitForExit(3000)) throw new Exception("Idle sensor process still running");
+    var again = host.Read();
+    if (again == null || again.MemoryTotal != initial.MemoryTotal) throw new Exception("Sensor resume");
+    Console.WriteLine("Sensor resume OK");
+    return 0;
+}
 if (args.Contains("--process-memory"))
 {
     var list = new ProcessList();
@@ -82,6 +125,48 @@ if (args.Contains("--clipboard-ui"))
     return 0;
 }
 
+if (args.Contains("--office"))
+    return OfficeConvertCheck.Run(args.SkipWhile(arg => arg != "--office").Skip(1).First());
+
+// Elle denetim: ses çıkışlarını listeler, zaten varsayılan olanı yeniden seçer (bir şey değişmez).
+if (args.Contains("--audio-outputs"))
+{
+    var outputs = DeskWidgets.Tools.AudioOutputs.List();
+    foreach (var output in outputs) Console.WriteLine($"{(output.Current ? "*" : " ")} {output.Name}");
+    var current = outputs.FirstOrDefault(o => o.Current);
+    Console.WriteLine(current is not null && DeskWidgets.Tools.AudioOutputs.SetDefault(current.Id) ? "GEÇTİ varsayılan ayarlanabiliyor" : "KALDI");
+    return 0;
+}
+
+// Elle denetim: klasördeki bir ses dosyasını çevirir ve klasörü sıkıştırır (ffmpeg gerekir).
+if (args.Contains("--media"))
+{
+    var folder = args.SkipWhile(arg => arg != "--media").Skip(1).First();
+    var wav = Directory.GetFiles(folder, "*.wav").First();
+    foreach (var format in new[] { "mp3", "m4a" })
+        Console.WriteLine(DeskWidgets.Tools.MediaConverter.ToAudioAsync(wav, format).Result is { } made ? $"GEÇTİ {Path.GetFileName(made)} ({new FileInfo(made).Length} bayt)" : $"KALDI {format}");
+    var zip = DeskWidgets.Tools.MediaConverter.Zip(new[] { wav, folder });
+    Console.WriteLine(zip is null ? "KALDI zip" : $"GEÇTİ {Path.GetFileName(zip)}: {System.IO.Compression.ZipFile.OpenRead(zip).Entries.Count} giriş");
+    return 0;
+}
+
+if (args.Contains("--start-ui"))
+{
+    StartDesignTests.Run(args.SkipWhile(arg => arg != "--start-ui").Skip(1).First());
+    return 0;
+}
+
+if (args.Contains("--control-ui"))
+{
+    ControlCenterUiTests.Run(args.SkipWhile(arg => arg != "--control-ui").Skip(1).FirstOrDefault());
+    return 0;
+}
+if (args.Contains("--widgets-ui"))
+{
+    WidgetDesignTests.Run(args.SkipWhile(arg => arg != "--widgets-ui").Skip(1).First());
+    return 0;
+}
+
 if (args.Contains("--topbar-ui"))
 {
     TopBarOverflowUiTests.Run(args.SkipWhile(arg => arg != "--topbar-ui").Skip(1).FirstOrDefault());
@@ -153,16 +238,60 @@ if (args.Contains("--shelf-ui"))
 
 OnboardingTests.RunState(Verify);
 ShortcutTests.Run(Verify);
+WindowArrangerTests.Run(Verify);
+{
+    // "+" çalıyor demek.
+    string? Media(string? shown, string? current, bool spotifyFirst, params string[] sessions)
+    {
+        string? Find(string? name) => sessions.FirstOrDefault(s => s.TrimEnd('+') == name);
+        return DeskWidgets.Widgets.NowPlaying.MediaService.Pick(sessions, Find(shown), Find(current), s => s.EndsWith('+'),
+            s => spotifyFirst && s.StartsWith("spotify"), (a, b) => a.TrimEnd('+') == b.TrimEnd('+'))?.TrimEnd('+');
+    }
+    Verify("İlk çalan gösterimde kalır", Media("opera", "spotify", true, "spotify+", "opera+") == "opera");
+    Verify("Duraklayınca çalan uygulamaya geçilir", Media("opera", "opera", false, "spotify+", "opera") == "spotify"
+        && Media("spotify", "spotify", true, "spotify", "opera+") == "opera");
+    Verify("Hiçbiri çalmıyorsa gösterilen kalır", Media("opera", "spotify", true, "spotify", "opera") == "opera"
+        && Media("opera", "spotify", true, "spotify") == "spotify" && Media(null, null, true) == null);
+}
 DockAppTests.Run(Verify);
+PeripheralTests.Run(Verify);
 DockBehaviorTests.Run(Verify);
 DisplayLayoutTests.Run(Verify);
 ShelfTransferTests.Run(Verify);
 UsageTests.Run(Verify);
 SettingsBackupTests.Run(Verify);
 CommandLibraryTests.Run(Verify);
+StartSearchTests.Run(Verify);
 TopBarOverflowTests.Run(Verify);
+{
+    const string fullLink="https://www.youtube.com/shorts/Abc123?si=test&list=items";
+    Verify("İndirici bırakılan bağlantıyı eksiksiz korur", TopBarWindow.DroppedAddress(fullLink)==fullLink);
+    Verify("İndirici geçersiz bırakmayı reddeder", new[]{"file:///a.mp4","https://www.youtube.com/","https://a.com/\nhttps://b.com/","javascript:alert(1)","https://a:b@example.com"}.All(s=>TopBarWindow.DroppedAddress(s)==null));
+    double wheel=0;
+    Verify("Hassas tekerlek ve çoklu adım",TopBarWindow.WheelChange(30,true,ref wheel)==0 && TopBarWindow.WheelChange(90,true,ref wheel)==.01 && TopBarWindow.WheelChange(-240,false,ref wheel)==-.08);
+    Verify("Pil tahmini yalnızca geçerli veride", TopBarWindow.BatteryEstimate(false,5400).Contains(ScreenTime.Format(5400)) && TopBarWindow.BatteryEstimate(true,5400)!=TopBarWindow.BatteryEstimate(false,5400) && !TopBarWindow.BatteryEstimate(false,-1).Contains("-1"));
+    var editor = new AppSettings { HiddenBarItems = ["media","title"] };
+    PanelWindow.SelectBarProfile(editor,"minimal");
+    PanelWindow.SelectBarProfile(editor,"developer");
+    Verify("Geliştirici profili limitleri gösterir", !editor.HiddenBarItems.Contains("codex") && !editor.HiddenBarItems.Contains("claude"));
+    PanelWindow.SelectBarProfile(editor,"");
+    Verify("Özel görünüm kaybolmaz", editor.HiddenBarItems.SequenceEqual(new[]{"media","title"}));
+    editor.BarOrder=PanelWindow.MoveBarItem(editor,"clock","media",false);
+    Verify("Saat sola taşınır",TopBarWindow.Groups(editor).First().Last()=="clock");
+    Verify("Öncelikli öğe korunur",TopBarOverflowPolicy.Fit(80,0,[new("clock",60),new("title",60)],10,["title"]).Contains("clock"));
+    var ordered = new AppSettings { BarOrder = ["clock","download","tools","clock","missing"] };
+    var sections = TopBarWindow.Groups(ordered).ToArray();
+    Verify("Kapsüller: sırayı koru, bilinmeyen ve yinelenen anahtarları at",
+        sections[0].Take(2).SequenceEqual(new[]{"download","tools"}) && sections[1].Single()=="media" &&
+        sections[2].First()=="clock" && sections.SelectMany(x=>x).Order().SequenceEqual(TopBarWindow.Items.Select(i=>i.Key).Order()));
+    var icon = System.Windows.Media.Imaging.BitmapSource.Create(2,1,96,96,System.Windows.Media.PixelFormats.Bgra32,
+        null,new byte[]{0,190,20,255,0,0,255,0},8);
+    Verify("Dock: saydam piksel ışık rengini etkilemez", Glass.IconColor(icon) is { G: > 220, R: < 80, B: < 80 });
+}
 ClipboardHistoryTests.Run(Verify);
 LocalizationTests.Run(Verify);
+AdaptiveThemeTests.Run(Verify);
+WidgetLayoutTests.Run(Verify);
 WorkspaceTests.Run(Verify);
 VideoLinkTests.Run(Verify);
 KeepAwakeTests.Run(Verify);
@@ -298,18 +427,43 @@ Find("Kelime sırası önemsiz", "2025 rapor", "Yıllık rapor 2025.xlsx");
 Find("Eşleşmeyen boş döner", "yok böyle", new string[0]);
 {
     var catalog = new FileIndex.Catalog();
+    var masks = new FileIndex.Catalog();
+    int rootId = masks.Folder(@"C:\test");
+    foreach (int length in new[] { 1, 7, 8, 9, 63, 127, 255, 256, 257 })
+    {
+        string mixed = new string('z', length - 1) + "A";
+        masks.Add(rootId, mixed, false, DateTime.Today);
+        Verify($"Dizin: harf maskesi {length}", masks[masks.Count - 1].Name == mixed);
+    }
+    var sharedBrush = ThemeService.Brush("#123456");
+    Verify("Tema: dondurulan renk paylaşılır", sharedBrush.IsFrozen && ReferenceEquals(sharedBrush, ThemeService.Brush("#123456")));
     var parent = catalog.Folder(@"C:\b");
     foreach (var item in files) catalog.Add(parent, item.Name, item.IsFolder, item.Modified);
     for (int i = 0; i < 5000; i++)
         catalog.Add(parent, $"DOSYA {i:D4} " + new string('x', i % 49), i % 7 == 0, new DateTime(2026, 1, 1).AddHours(i % 17));
     catalog.Add(3, "İç klasör", true, DateTime.Today);
     catalog.Add(5004, "ödev.txt", false, DateTime.Today);
+    catalog.Add(5004, "📁 東京 " + new string('ş', 30), false, DateTime.Today);
     Verify("Dizin: iç içe klasör yolu", catalog[5005].Path == @"C:\b\İşler\İç klasör\ödev.txt");
     var reference = catalog.ToArray();
-    Verify("Dizin: blok sınırı, klasör ve tarih", catalog.Count == 5006 && catalog[2055].IsFolder &&
+    var packedIndex = new FileIndex.Catalog(true);
+    int packedRoot = packedIndex.Folder(@"C:\b");
+    for (int i = 0; i < reference.Length; i++)
+    {
+        var f = reference[i];
+        packedIndex.Add(i == 5004 ? 3 : i >= 5005 ? 5004 : packedRoot, f.Name, f.IsFolder, f.Modified);
+    }
+    packedIndex.Finish();
+    packedIndex.Expand();
+    Verify("Dizin: sıkıştırma sonrası ad, yol, tarih ve tür korunur",
+        packedIndex.Zip(reference).All(p => p.First.Path == p.Second.Path && p.First.Modified == p.Second.Modified &&
+            p.First.IsFolder == p.Second.IsFolder) && packedIndex.Count == reference.Length);
+    Verify("Dizin: açılan sayfalarda Türkçe arama", FileIndex.Search(packedIndex, "odev", 3).First().Path == reference[5005].Path);
+    Verify("Dizin: UTF-8 çok baytlı ad", catalog[5006].Name == "📁 東京 " + new string('ş', 30));
+    Verify("Dizin: blok sınırı, klasör ve tarih", catalog.Count == 5007 && catalog[2055].IsFolder &&
         catalog[2055].Path == Path.Join(@"C:\b", "DOSYA 2051 " + new string('x', 2051 % 49)) &&
         catalog[2055].Modified == new DateTime(2026, 1, 1).AddHours(2051 % 17));
-    foreach (var term in new[] { "isler", "sinav", "rapor", "dosya", "x dosya", "0", "  " })
+    foreach (var term in new[] { "isler", "sinav", "rapor", "dosya", "x dosya", "0", "  ", "東京", "📁 sss" })
         Verify("Dizin: sıralama ve eşleşme " + term, new[] { 0, 1, 3, 8, 100 }.All(limit =>
             FileIndex.Search(catalog, term, limit).Select(f => f.Path)
                 .SequenceEqual(FileIndex.Search(reference, term, limit).Select(f => f.Path))));
@@ -925,6 +1079,11 @@ Parse("Seçili gün varken göreli süre", "5 çay", new DateTime(2026, 12, 17, 
 
     Verify("Duvar kâğıdı: dosya türleri tanınır", Wallpaper.KindOf("a.JPG") == WallpaperKind.Image && Wallpaper.KindOf("b.webm") == WallpaperKind.Media && Wallpaper.KindOf("c.avi") == WallpaperKind.Legacy && Wallpaper.KindOf("d.html") == WallpaperKind.Web && Wallpaper.KindOf("e.exe") is null);
     var projects = Directory.CreateTempSubdirectory("deskwidgets-test-wp-").FullName;
+    var shown = Environment.ProcessPath!;
+    Verify("Duvar kâğıdı: açılışta geri koyma kararı",
+        !Wallpaper.Reverted(shown, shown, null) && !Wallpaper.Reverted(shown, @"C:\a.png", null) &&
+        Wallpaper.Reverted("", @"C:\a.png", null) && Wallpaper.Reverted(shown, @"C:\a.png", shown) &&
+        Wallpaper.Reverted(@"C:\Themes\WallpaperEngineOverride_x.jpg", @"C:\a.png", null));
     Verify("Retired wallpaper presets ignored", Wallpaper.Resolve("dwscene:Aurora") is null);
     var retired = Path.Combine(projects,"old.dwscene");
     File.WriteAllText(retired,"{}");

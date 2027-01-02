@@ -38,6 +38,7 @@ public sealed partial class PanelWindow
         foreach (var info in Shortcuts.All)
         {
             var id = info.Id;
+            if (id == Shortcuts.Left) _body.Children.Add(Heading(L.T("Pencere düzeni")));
             var chord = Button(Shortcuts.Text(id) is { Length: > 0 } text ? text : L.T("Kapalı"), () => { });
             chord.MinWidth = 170;
             chord.Click += (_, _) => StartCapture(id, chord);

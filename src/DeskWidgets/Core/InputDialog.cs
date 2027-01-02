@@ -93,7 +93,8 @@ public static class Dialogs
         }
         var ok = Make(yes, !defaultIsCancel);
         ok.IsDefault = !defaultIsCancel;
-        ok.Click += (_, _) => window.DialogResult = true;
+        // Show() ile açılan pencerede DialogResult atanamaz; orada düğme yalnızca kapatır.
+        ok.Click += (_, _) => { try { window.DialogResult = true; } catch (InvalidOperationException) { window.Close(); } };
         if (no is not null)
         {
             var cancel = Make(no, defaultIsCancel);

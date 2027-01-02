@@ -1,9 +1,10 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Threading;
+using DeskWidgets.Docking;
 using DeskWidgets.Tools;
 using DeskWidgets.Widgets.NowPlaying;
 using Windows.Devices.Radios;
@@ -11,21 +12,22 @@ using Windows.Devices.Radios;
 namespace DeskWidgets.Core;
 
 /// <summary>Üst çubuktan ve üst panelden açılan hızlı ayarlar paneli.</summary>
-public static class ControlCenter
+public static partial class ControlCenter
 {
-    private const string OffFill = "#1FFFFFFF";
-
     /// <param name="close">Paneli kapatır (ekran araçları gibi işlemlerden önce).</param>
     /// <param name="pinWindow">Son kullanılan pencereyi üstte sabitler.</param>
     public static FrameworkElement Build(WidgetManager manager, AssistantService assistant, Action close, Action pinWindow)
     {
-        var panel = new StackPanel { Width = 312 };
-        var tiles = new UniformGrid { Columns = 3 };
+        // Dar ekranda sütun azalır; genişte 16 kutu 4×4 durur.
+        var width = Math.Clamp(SystemParameters.WorkArea.Width - 48, 200, 360);
+        var panel = new StackPanel { Width = width };
+        var board = new TileBoard(manager.Settings, manager.Save);
+        board.Grid.Columns = Math.Clamp((int)(width / 86), 2, 4);
         // Dışarıdan değişebilen durumlar (mikrofon, ses…) panel açıkken saniyede bir yenilenir.
         var live = new List<Action>();
 
         // Aç/kapa karosu: açıkken vurgu rengi, altında "Açık / Kapalı" yazar.
-        Button Toggle(string icon, string text, Func<bool> isOn, Action toggle, Func<bool, string>? status = null)
+        Button Toggle(string id, string icon, string text, Func<bool> isOn, Action toggle, Func<bool, string>? status = null)
         {
             var tile = Tile(icon, text);
             void Refresh()
@@ -41,12 +43,12 @@ public static class ControlCenter
             };
             Refresh();
             live.Add(Refresh);
-            tiles.Children.Add(tile);
+            board.Add(id, tile);
             return tile;
         }
 
         // Tek seferlik işlem karosu: tıklayınca panel kapanır ve işlem yapılır.
-        void Act(string icon, string text, Action action, string? status = null)
+        void Act(string id, string icon, string text, Action action, string? status = null)
         {
             var tile = Tile(icon, text);
             Paint(tile, false);
@@ -56,11 +58,11 @@ public static class ControlCenter
                 close();
                 action();
             };
-            tiles.Children.Add(tile);
+            board.Add(id, tile);
         }
 
         // Telsiz karosu: durumu Windows'tan okur; telsiz ya da erişim yoksa karo hiç görünmez.
-        void Radio(string icon, string text, Func<Task<bool?>> read, Func<bool, Task> write, Action? openSettings = null)
+        void Radio(string id, string icon, string text, Func<Task<bool?>> read, Func<bool, Task> write, Action? openSettings = null)
         {
             var tile = Tile(icon, text);
             bool on = false, busy = false;
@@ -73,7 +75,7 @@ public static class ControlCenter
             {
                 if (await read() is not { } state)
                 {
-                    tile.Visibility = Visibility.Collapsed;
+                    board.Unavailable(id);
                     return;
                 }
                 on = state;
@@ -96,32 +98,51 @@ public static class ControlCenter
                 busy = false;
             };
             Paint(tile, false);
-            tiles.Children.Add(tile);
+            board.Add(id, tile);
             _ = Load();
         }
 
+        var outputs = new DevicePicker(input: false);
+        var inputs = new DevicePicker(input: true);
         if (SystemControls.MicrophoneMuted() is not null)
-            Toggle("", L.T("Mikrofon"), () => SystemControls.MicrophoneMuted() == false, SystemControls.ToggleMicrophone);
-        Toggle("", L.T("Koyu mod"), () => SystemControls.DarkMode, () => SystemControls.DarkMode = !SystemControls.DarkMode);
-        Toggle("", L.T("Uyanık tut"), () => assistant.KeepAwake, () => assistant.SetKeepAwake(!assistant.KeepAwake));
-        Toggle("", L.T("Widget'lar"), () => !manager.Hidden, () => manager.SetHidden(!manager.Hidden), on => on ? "Görünür" : "Gizli");
-        Radio("", "Wi-Fi", () => SystemControls.RadioOnAsync(RadioKind.WiFi), _ => Task.CompletedTask, () => Open("ms-availablenetworks:"));
-        Radio("", "Bluetooth", () => SystemControls.RadioOnAsync(RadioKind.Bluetooth), on => SystemControls.SetRadioAsync(RadioKind.Bluetooth, on));
-        Radio("", "Uçak modu", SystemControls.AirplaneModeAsync, SystemControls.SetAirplaneModeAsync);
-        Act("", "Ses çıkışı", () => Open("ms-settings:sound"), SystemControls.OutputDeviceName());
-        Act("", "Enerji tasarrufu", () => Open("ms-settings:batterysaver"), "Ayarlarda aç");
+        {
+            var mic = Toggle("mic", "\uE720", L.T("Mikrofon"), () => SystemControls.MicrophoneMuted() == false, SystemControls.ToggleMicrophone);
+            mic.ToolTip = L.T("Mikrofon") + " · " + L.T("Sağ tık: aygıt seç");
+            mic.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; inputs.Toggle(); };
+        }
+        Toggle("dark", "\uE708", L.T("Koyu mod"), () => SystemControls.DarkMode, () => SystemControls.DarkMode = !SystemControls.DarkMode);
+        Toggle("awake", "\uE7E8", L.T("Uyanık tut"), () => assistant.KeepAwake, () => assistant.SetKeepAwake(!assistant.KeepAwake));
+        Toggle("focus", "\uE7ED", L.T("Odak"), () => FocusMode.Active, FocusMode.Toggle,
+            on => on ? "Açık" : L.F($"{FocusMode.Minutes} dk"));
+        Toggle("widgets", "\uE7B3", L.T("Widget'lar"), () => !manager.Hidden, () => manager.SetHidden(!manager.Hidden), on => on ? "Görünür" : "Gizli");
+        Radio("wifi", "\uE701", "Wi-Fi", () => SystemControls.RadioOnAsync(RadioKind.WiFi), _ => Task.CompletedTask, () => Open("ms-availablenetworks:"));
+        Radio("bluetooth", "\uE702", "Bluetooth", () => SystemControls.RadioOnAsync(RadioKind.Bluetooth), on => SystemControls.SetRadioAsync(RadioKind.Bluetooth, on));
+        Radio("airplane", "\uE709", "Uçak modu", SystemControls.AirplaneModeAsync, SystemControls.SetAirplaneModeAsync);
+        Act("output", "\uE767", "Ses çıkışı", () => Open("ms-settings:sound"), SystemControls.OutputDeviceName());
+        Act("saver", "\uEBB7", "Tasarruf", () => Open("ms-settings:batterysaver"), "Ayarlarda aç");
+        Act("night", "\uE708", "Gece ışığı", () => Open("ms-settings:nightlight"), "Ayarlarda aç");
         // Canlı altyazı Windows 11 22H2 ile geldi; eskisinde düğme hiçbir şey yapmaz.
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621))
-            Act("", "Canlı altyazı", SystemControls.ToggleLiveCaptions, "Win+Ctrl+L");
-        Act("", "Ekran görüntüsü", () => _ = ScreenTools.CaptureAsync(), "Alan seç");
-        Act("", "Yazı kopyala", () => _ = ScreenTools.ReadTextAsync(), "Ekrandan oku");
-        Act("", "Renk seç", () => _ = ScreenTools.PickColorAsync(), "Kodu kopyala");
-        Act("", "Pencereyi sabitle", pinWindow, "Üstte tut");
-        panel.Children.Add(tiles);
+            Act("captions", "\uE7F0", "Canlı altyazı", SystemControls.ToggleLiveCaptions, "Win+Ctrl+L");
+        Act("capture", "\uE722", "Görüntü al", () => _ = ScreenTools.CaptureAsync(), "Alan seç");
+        Act("ocr", "\uE8D2", "Yazı oku", () => _ = ScreenTools.ReadTextAsync(), "Ekrandan");
+        Act("color", "\uEF3C", "Renk seç", () => _ = ScreenTools.PickColorAsync(), "Kodu kopyala");
+        Act("pin", "\uE718", "Sabitle", pinWindow, "Üstte tut");
+        board.Show();
+        panel.Children.Add(board.Grid);
+        panel.Children.Add(board.Footer());
 
         panel.Children.Add(Label(L.T("Ses")));
-        panel.Children.Add(VolumeRow(live));
+        panel.Children.Add(VolumeRow(live, outputs.Toggle));
         panel.Children.Add(BrightnessRow());
+        panel.Children.Add(outputs.View);
+        panel.Children.Add(inputs.View);
+        panel.Children.Insert(0, DeviceCards(manager, false, out _));
+        if (BatteryRow(live) is { } battery)
+        {
+            battery.Margin = new Thickness(0, 0, 0, 6);
+            panel.Children.Insert(0, battery);
+        }
 
         panel.Children.Add(Label(L.T("Hızlı zamanlayıcı")));
         var timers = new UniformGrid { Columns = 4 };
@@ -137,7 +158,8 @@ public static class ControlCenter
             button.Click += (_, _) =>
             {
                 close();
-                assistant.AddReminder(DateTime.Now.AddMinutes(minutes), $"{minutes} dakika doldu");
+                assistant.AddReminder(DateTime.Now.AddMinutes(minutes), LiveTimers.QuickText(minutes));
+                LiveTimers.SetQuick(minutes, TimeSpan.FromMinutes(minutes));
                 ToastWindow.Show(L.T("Zamanlayıcı kuruldu"), L.F($"{minutes} dakika sonra haber vereceğim."));
             };
             timers.Children.Add(button);
@@ -152,11 +174,16 @@ public static class ControlCenter
     }
 
     /// <summary>Hoparlör düğmesi (sustur), kaydırıcı ve yüzde. Ses dışarıdan değişirse kaydırıcı da oynar.</summary>
-    private static FrameworkElement VolumeRow(List<Action> live)
+    private static FrameworkElement VolumeRow(List<Action> live, Action? chooseDevice = null)
     {
         var slider = Slider(0);
         var percent = new TextBlock { Width = 36, TextAlignment = TextAlignment.Right, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
-        var icon = IconButton("", L.T("Sustur / aç"));
+        var icon = IconButton("\uE767", L.T("Sustur / aç"));
+        if (chooseDevice != null)
+        {
+            icon.ToolTip = L.T("Sustur / aç") + " · " + L.T("Sağ tık: aygıt seç");
+            icon.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; chooseDevice(); };
+        }
         bool syncing = false;
 
         void Sync()
@@ -222,6 +249,159 @@ public static class ControlCenter
         return row;
     }
 
+    /// <summary>Üst çubuktaki ses düğmesinin paneli: ana ses, her uygulamanın sesi ve çıkış aygıtı.</summary>
+    internal static FrameworkElement Mixer()
+    {
+        var live = new List<Action>();
+        var panel = new StackPanel { Width = 312, Margin = new Thickness(4) };
+        panel.Children.Add(Label(L.T("Ana ses")));
+        var outputs = new DevicePicker(input: false);
+        panel.Children.Add(VolumeRow(live, outputs.Toggle));
+        panel.Children.Add(Label(L.T("Uygulamalar")));
+
+        var apps = new StackPanel();
+        panel.Children.Add(new ScrollViewer { Content = apps, MaxHeight = 300, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        var rows = new Dictionary<string, Action<VolumeService.App>>(StringComparer.OrdinalIgnoreCase);
+        void Sync()
+        {
+            var now = VolumeService.Apps();
+            // Satırlar yalnızca uygulama listesi değişince yeniden kurulur; sürgü elinin altından kaçmasın.
+            if (now.Count != rows.Count || now.Any(a => !rows.ContainsKey(a.Key)))
+            {
+                rows.Clear();
+                apps.Children.Clear();
+                foreach (var app in now) apps.Children.Add(AppRow(app, rows));
+            }
+            foreach (var app in now) rows[app.Key](app);
+        }
+        Sync();
+        live.Add(Sync);
+
+        panel.Children.Add(outputs.View);
+        var tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        tick.Tick += (_, _) => live.ForEach(refresh => refresh());
+        panel.Loaded += (_, _) => tick.Start();
+        panel.Unloaded += (_, _) => tick.Stop();
+        return panel;
+    }
+
+    private static Grid AppRow(VolumeService.App app, Dictionary<string, Action<VolumeService.App>> rows)
+    {
+        var slider = Slider(0);
+        var percent = new TextBlock { Width = 36, TextAlignment = TextAlignment.Right, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
+        var mute = IconButton("", app.Name + "  ·  " + L.T("Sustur / aç"));
+        if (app.Path is { } path && ShellIcon.Get(path) is { } source)
+            mute.Content = new Image { Source = ShellIcon.Fit(source, 20), Width = 20, Height = 20 };
+        else mute.Content = "\uE767";
+        bool syncing = false, muted = false;
+
+        void Show(VolumeService.App state)
+        {
+            muted = state.Muted;
+            syncing = true;
+            if (!slider.IsMouseCaptureWithin) slider.Value = state.Level * 100;
+            syncing = false;
+            percent.Text = muted ? L.T("Sessiz") : $"%{Math.Round(state.Level * 100)}";
+            slider.Opacity = mute.Opacity = muted ? 0.45 : 1;
+        }
+        slider.ValueChanged += (_, e) =>
+        {
+            if (syncing) return;
+            VolumeService.SetApp(app.Key, e.NewValue / 100, muted: false);
+            Show(app with { Level = (float)(e.NewValue / 100), Muted = false });
+        };
+        slider.MouseWheel += (_, e) =>
+        {
+            e.Handled = true;
+            slider.Value = Math.Clamp(slider.Value + Math.Sign(e.Delta) * 4, 0, 100);
+        };
+        mute.Click += (_, _) =>
+        {
+            VolumeService.SetApp(app.Key, muted: !muted);
+            Show(app with { Level = (float)(slider.Value / 100), Muted = !muted });
+        };
+        rows[app.Key] = Show;
+
+        var middle = new StackPanel();
+        middle.Children.Add(new TextBlock { Text = app.Name, FontSize = 11.5, Opacity = .75, Margin = new Thickness(4, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+        middle.Children.Add(slider);
+        return Row(mute, middle, percent);
+    }
+
+    /// <summary>
+    /// Ses çıkışı ya da mikrofon için açılır liste. İkinci bir açılır pencere yerine yerinde genişler;
+    /// aygıt çıkarıldıysa liste yeniden okunur.
+    /// </summary>
+    private sealed class DevicePicker
+    {
+        private readonly bool _input;
+        private readonly StackPanel _list = new() { Visibility = Visibility.Collapsed };
+        private readonly TextBlock _name = new() { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        private readonly Button _header;
+
+        public DevicePicker(bool input)
+        {
+            _input = input;
+            var mark = Glyph(input ? "\uE720" : "\uE7F5");
+            mark.Width = 26;
+            var arrow = Glyph("\uE70D");
+            arrow.FontSize = 10;
+            System.Windows.Controls.DockPanel.SetDock(arrow, System.Windows.Controls.Dock.Right);
+            var line = new DockPanel { Width = 280, Children = { mark, arrow, _name } };
+            _header = Line(line, L.T(input ? "Mikrofon seç" : "Ses çıkışı seç"));
+            _header.Click += (_, _) => Toggle();
+            View = new StackPanel { Margin = new Thickness(0, 2, 0, 0), Children = { _header, _list } };
+            // Mikrofon listesi yalnızca istenince görünür; tek çıkış varsa seçecek bir şey yoktur.
+            var devices = Fill();
+            View.Visibility = !input && devices > 1 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        public FrameworkElement View { get; }
+
+        public void Toggle()
+        {
+            bool open = _list.Visibility != Visibility.Visible;
+            if (open && Fill() == 0) return;
+            View.Visibility = Visibility.Visible;
+            _list.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private static Button Line(UIElement content, string tip) => new()
+        {
+            Style = (Style)Application.Current.FindResource("TileButton"), Content = content, Height = 30,
+            Margin = new Thickness(2, 1, 2, 1), Padding = new Thickness(4, 0, 8, 0), ToolTip = tip,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, Focusable = true,
+        };
+
+        private int Fill()
+        {
+            var devices = AudioOutputs.List(_input);
+            _name.Text = devices.FirstOrDefault(d => d.Current)?.Name ?? L.T("Aygıt yok");
+            _list.Children.Clear();
+            foreach (var device in devices)
+            {
+                var mark = Glyph(device.Current ? "\uE73E" : "");
+                mark.Width = 26;
+                mark.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+                var text = new TextBlock
+                {
+                    Text = device.Name, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    FontWeight = device.Current ? FontWeights.SemiBold : FontWeights.Normal,
+                };
+                var button = Line(new DockPanel { Width = 280, Children = { mark, text } }, device.Name);
+                button.Click += (_, _) =>
+                {
+                    if (!device.Current) AudioOutputs.SetDefault(device.Id);
+                    Fill();
+                    _list.Visibility = Visibility.Collapsed;
+                };
+                _list.Children.Add(button);
+            }
+            return devices.Count;
+        }
+    }
+
     private static Grid Row(FrameworkElement left, FrameworkElement middle, FrameworkElement right)
     {
         var row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
@@ -248,17 +428,32 @@ public static class ControlCenter
         Style = (Style)Application.Current.FindResource("IconButton"),
     };
 
+    // Açık kutu: tonlu zemin, vurgu renkli simge ve çerçeve. Yüksek karşıtlıkta sistemin seçim renkleri.
     private static void Paint(Button tile, bool on)
     {
-        if (on)
+        if (tile.Tag is bool current && current == on) return;
+        tile.Tag = on;
+        var icon = (TextBlock)((StackPanel)tile.Content).Children[0];
+        var status = (TextBlock)((StackPanel)tile.Content).Children[2];
+        status.Opacity = on ? 1 : 0.7;
+        if (on && SystemParameters.HighContrast)
         {
-            tile.SetResourceReference(Control.BackgroundProperty, "Accent");
-            tile.SetResourceReference(Control.ForegroundProperty, "OnAccent");
+            tile.Background = SystemColors.HighlightBrush;
+            tile.Foreground = SystemColors.HighlightTextBrush;
+        }
+        else if (on)
+        {
+            tile.SetResourceReference(Control.BackgroundProperty, "AccentSoft");
+            tile.SetResourceReference(Control.BorderBrushProperty, "Accent");
+            // Açık temada açık renkli vurgu soluk kalır; simge yazı rengini alır, çerçeve vurguyu taşır.
+            icon.SetResourceReference(TextBlock.ForegroundProperty, ThemeService.Light ? "TextPrimary" : "Accent");
         }
         else
         {
-            tile.Background = ThemeService.Tone(OffFill);
+            tile.SetResourceReference(Control.BackgroundProperty, "SubtleFill");
+            tile.SetResourceReference(Control.BorderBrushProperty, "CardBorder");
             tile.ClearValue(Control.ForegroundProperty);
+            icon.ClearValue(TextBlock.ForegroundProperty);
         }
     }
 
@@ -271,7 +466,7 @@ public static class ControlCenter
 
     private static Button Tile(string icon, string text)
     {
-        var content = new StackPanel { Width = 84 };
+        var content = new StackPanel { Width = 74 };
         content.Children.Add(new TextBlock
         {
             Text = icon,
@@ -284,23 +479,22 @@ public static class ControlCenter
             Text = L.T(text),
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 4, 0, 0),
+            Margin = new Thickness(0, 5, 0, 1),
             TextAlignment = TextAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
         });
         content.Children.Add(new TextBlock
         {
             FontSize = 10,
-            Opacity = 0.7,
             TextAlignment = TextAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
         });
         return new Button
         {
-            Style = (Style)Application.Current.FindResource("TileButton"),
+            Style = (Style)Application.Current.FindResource("ControlTile"),
             Content = content,
-            ToolTip = text,
-            Height = 66,
+            ToolTip = L.T(text),
+            Height = 68,
             Margin = new Thickness(3),
             Padding = new Thickness(2),
         };

@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Windows.Threading;
 
 namespace DeskWidgets.Core;
@@ -124,17 +123,15 @@ public sealed class TaskbarHider
         SHAppBarMessage(AbmSetState, ref data);
     }
 
+    private static readonly string[] Taskbars = ["Shell_TrayWnd", "Shell_SecondaryTrayWnd"];
+
     private static void Show(bool visible)
     {
-        EnumWindows((window, _) =>
-        {
-            var name = new StringBuilder(64);
-            GetClassName(window, name, name.Capacity);
-            // Birincil ve ikinci ekranların görev çubukları.
-            if (name.ToString() is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" && IsWindowVisible(window) != visible)
-                ShowWindow(window, visible ? SwShowNoActivate : SwHide);
-            return true;
-        }, IntPtr.Zero);
+        // Birincil ve ikinci ekranların görev çubukları. Sınıfla aranır: tüm pencereleri gezmek her turda bellek ayırıyordu.
+        foreach (var kind in Taskbars)
+            for (var window = FindWindowEx(IntPtr.Zero, IntPtr.Zero, kind, null); window != IntPtr.Zero;
+                 window = FindWindowEx(IntPtr.Zero, window, kind, null))
+                if (IsWindowVisible(window) != visible) ShowWindow(window, visible ? SwShowNoActivate : SwHide);
     }
 
     private static AppBarData NewData() => new()
@@ -152,11 +149,9 @@ public sealed class TaskbarHider
         public nint LParam;
     }
 
-    private delegate bool EnumProc(IntPtr window, IntPtr parameter);
 
     [DllImport("shell32.dll")] private static extern nint SHAppBarMessage(int message, ref AppBarData data);
-    [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc callback, IntPtr parameter);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder name, int max);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string? title);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string className, string? title);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
