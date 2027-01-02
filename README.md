@@ -96,7 +96,7 @@ Shortcuts can be changed or disabled in **Widget paneli → Kısayollar**. Some 
 ## Download and get started
 
 1. **Download [`DeskWidgets-Setup.exe`](https://github.com/cankumrulu/DeskWidgets/releases/latest/download/DeskWidgets-Setup.exe)** from the latest release.
-2. **Open it.** It downloads DeskWidgets and, if missing, Microsoft's .NET 8 Desktop Runtime (Windows asks for permission only for that). An internet connection is required.
+2. **Open it** and pick your options (start with Windows, desktop shortcut, video tools). It downloads DeskWidgets and, if missing, Microsoft's .NET 8 Desktop Runtime (Windows asks for permission only for that). An internet connection is required.
 
 The app is installed under `%LocalAppData%\Programs\DeskWidgets`. Use the built-in tour, then open the widget panel and keep only what you want. To update, run **Update DeskWidgets** from the Start menu; it downloads only when there is a newer release. Uninstall from Windows **Installed apps**; saved settings are kept.
 

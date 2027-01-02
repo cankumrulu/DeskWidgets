@@ -30,6 +30,7 @@ internal static class Program
             PhoneShare.Forward(files);
             return 0;
         }
+        if (args is [ToolsSetup.Argument]) return ToolsSetup.Run();
         return RunDesktop();
     }
 

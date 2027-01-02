@@ -96,7 +96,7 @@ Kısayollar **Widget paneli → Kısayollar** bölümünden değiştirilebilir v
 ## İndir ve başla
 
 1. Son sürümden **[`DeskWidgets-Setup.exe`](https://github.com/cankumrulu/DeskWidgets/releases/latest/download/DeskWidgets-Setup.exe)** dosyasını indir.
-2. **Dosyayı aç.** DeskWidgets'i ve eksikse Microsoft'un .NET 8 Desktop Runtime bileşenini kendisi indirir (Windows yalnızca bunun için izin ister). İnternet bağlantısı gerekir.
+2. **Dosyayı aç ve seçeneklerini işaretle** (Windows ile başlat, masaüstü kısayolu, video araçları). DeskWidgets'i ve eksikse Microsoft'un .NET 8 Desktop Runtime bileşenini kendisi indirir (Windows yalnızca bunun için izin ister). İnternet bağlantısı gerekir.
 
 Uygulama `%LocalAppData%\Programs\DeskWidgets` altına kurulur. İlk kullanım turunu takip et; ardından widget panelinden yalnızca istediğin parçaları açık bırak. Güncellemek için Başlat menüsünden **DeskWidgets Güncelle**'yi çalıştır; yalnızca yeni sürüm varsa indirir. Kaldırmak için Windows **Yüklü uygulamalar** listesini kullan; ayarların korunur.
 

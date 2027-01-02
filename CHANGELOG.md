@@ -2,6 +2,10 @@
 
 [English](README.md) · [Türkçe](README.tr.md)
 
+## [0.5.1](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.5.1) — 2027-01-02
+
+- Redesigned installer with options for start with Windows, desktop shortcut and video tools; installs WebView2 if missing. / Yenilenen kurulum ekranı: Windows ile başlat, masaüstü kısayolu ve video araçları seçenekleri; eksikse WebView2 kurulur.
+
 ## [0.5.0](https://github.com/cankumrulu/DeskWidgets/releases/tag/v0.5.0) — 2027-01-02
 
 | English | Türkçe |
